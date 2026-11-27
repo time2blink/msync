@@ -266,7 +266,8 @@ input:focus-visible, textarea:focus-visible, select:focus-visible { outline-offs
   field-sizing: content; min-height: 2.9rem; line-height: 1.45;
 }
 .handoff textarea::placeholder { color: color-mix(in srgb, var(--accent-text) 55%, transparent); }
-.handoff-at { position: absolute; right: 1.1rem; top: 0.9rem; font-size: 0.75rem; color: var(--text-3); }
+/* Время правки — под текстом справа, а не поверх него: длинная строка больше не наезжает на подпись. */
+.handoff-at { display: block; margin-top: 0.3rem; text-align: right; font-size: 0.75rem; color: var(--text-3); }
 
 /* ---------- списки и задачи ---------- */
 .list { margin-bottom: 1.75rem; }
