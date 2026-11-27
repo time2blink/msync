@@ -1,0 +1,905 @@
+/* ---------- темы «Material You» (светлая и тёмная) ----------
+   Внутренние имена material и material-dark. Вид приложения Android на Material 3:
+   палитра целиком выводится из цвета спейса (как Material You из обоев), поверхности тональные,
+   слева на компьютере — навигационная рейка и панель спейсов, на телефоне — нижняя панель вкладок,
+   карточки и списки плитками, кнопки-пилюли, плавающая кнопка, снекбар, волна от касания.
+   Все правила только под :root[data-theme^='material'], остальные темы файл не трогает.
+   Шрифт — Roboto Flex с оптическим размером (основной шрифт Material 3, есть кириллица). */
+
+@font-face {
+  font-family: 'Roboto Flex M'; font-style: normal; font-display: swap; font-weight: 100 1000;
+  src: url(fonts/roboto-flex-cyrillic-opsz-normal.woff2) format('woff2');
+  unicode-range: U+0301, U+0400-045F, U+0490-0491, U+04B0-04B1, U+2116;
+}
+@font-face {
+  font-family: 'Roboto Flex M'; font-style: normal; font-display: swap; font-weight: 100 1000;
+  src: url(fonts/roboto-flex-latin-opsz-normal.woff2) format('woff2');
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+
+/* Сила слоя состояния (наведение, нажатие, фокус). Отдельное свойство, чтобы его можно было плавно менять. */
+@property --m-o { syntax: '<number>'; inherits: false; initial-value: 0; }
+
+/* ---------- цвета: роли Material 3 ----------
+   Сначала запасная палитра через color-mix (старые браузеры), ниже — тональная палитра через
+   относительные цвета oklch: светлота задаёт тон (как тона 40/90/98 в HCT), насыщенность и оттенок
+   берутся из цвета спейса. При смене спейса --accent плавно перетекает, и вместе с ним вся тема. */
+:root[data-theme^='material'] {
+  --m-primary: color-mix(in srgb, var(--accent) 82%, #000);
+  --m-on-primary: #fff;
+  --m-primary-container: color-mix(in srgb, var(--accent) 18%, #fff);
+  --m-on-primary-container: color-mix(in srgb, var(--accent) 45%, #000);
+  --m-secondary: color-mix(in srgb, var(--accent) 25%, #50525e);
+  --m-secondary-container: color-mix(in srgb, var(--accent) 14%, #eceef4);
+  --m-on-secondary-container: color-mix(in srgb, var(--accent) 22%, #1a1b22);
+  --m-tertiary-container: #f6dcf0;
+  --m-on-tertiary-container: #4a2843;
+  --m-surface: color-mix(in srgb, var(--accent) 2%, #fbfbfe);
+  --m-surface-lowest: #fff;
+  --m-surface-low: color-mix(in srgb, var(--accent) 4%, #f5f5f8);
+  --m-surface-container: color-mix(in srgb, var(--accent) 5%, #efeff2);
+  --m-surface-high: color-mix(in srgb, var(--accent) 6%, #e9e9ec);
+  --m-surface-highest: color-mix(in srgb, var(--accent) 7%, #e3e3e6);
+  --m-on-surface: #1b1b20;
+  --m-on-surface-variant: #45464f;
+  --m-outline: #65676f;
+  --m-outline-variant: #c5c6d0;
+  --m-inverse-surface: #303036;
+  --m-inverse-on-surface: #f2f0f5;
+  --m-inverse-primary: color-mix(in srgb, var(--accent) 45%, #fff);
+  --m-error: #ba1a1a;
+  --m-on-error: #fff;
+  --m-error-container: #ffdad6;
+  --m-on-error-container: #93000a;
+  --m-scrim: rgba(0, 0, 0, 0.32);
+  --m-shadow: 0, 0, 0;
+}
+:root[data-theme='material-dark'] {
+  --m-primary: color-mix(in srgb, var(--accent) 45%, #fff);
+  --m-on-primary: color-mix(in srgb, var(--accent) 40%, #000);
+  --m-primary-container: color-mix(in srgb, var(--accent) 55%, #000);
+  --m-on-primary-container: color-mix(in srgb, var(--accent) 15%, #fff);
+  --m-secondary: color-mix(in srgb, var(--accent) 25%, #c4c6d4);
+  --m-secondary-container: color-mix(in srgb, var(--accent) 22%, #2c2e38);
+  --m-on-secondary-container: color-mix(in srgb, var(--accent) 12%, #e2e2ec);
+  --m-tertiary-container: #5c3a55;
+  --m-on-tertiary-container: #ffd7f3;
+  --m-surface: color-mix(in srgb, var(--accent) 4%, #121316);
+  --m-surface-lowest: #0d0e11;
+  --m-surface-low: color-mix(in srgb, var(--accent) 5%, #1a1b1f);
+  --m-surface-container: color-mix(in srgb, var(--accent) 6%, #1e1f23);
+  --m-surface-high: color-mix(in srgb, var(--accent) 6%, #292a2e);
+  --m-surface-highest: color-mix(in srgb, var(--accent) 7%, #343539);
+  --m-on-surface: #e4e2e8;
+  --m-on-surface-variant: #c6c6d0;
+  --m-outline: #90909a;
+  --m-outline-variant: #45464f;
+  --m-inverse-surface: #e4e2e8;
+  --m-inverse-on-surface: #303036;
+  --m-inverse-primary: color-mix(in srgb, var(--accent) 82%, #000);
+  --m-error: #ffb4ab;
+  --m-on-error: #690005;
+  --m-error-container: #93000a;
+  --m-on-error-container: #ffdad6;
+  --m-scrim: rgba(0, 0, 0, 0.5);
+  --m-shadow: 0, 0, 0;
+}
+
+@supports (color: oklch(from red l c h)) {
+  :root[data-theme^='material'] {
+    --m-primary: oklch(from var(--accent) 0.48 min(c, 0.17) h);
+    --m-primary-container: oklch(from var(--accent) 0.91 min(c * 0.42, 0.075) h);
+    --m-on-primary-container: oklch(from var(--accent) 0.33 min(c, 0.12) h);
+    --m-secondary: oklch(from var(--accent) 0.5 min(c * 0.3, 0.04) h);
+    --m-secondary-container: oklch(from var(--accent) 0.915 min(c * 0.34, 0.05) h);
+    --m-on-secondary-container: oklch(from var(--accent) 0.31 min(c * 0.45, 0.055) h);
+    --m-tertiary-container: oklch(from var(--accent) 0.925 min(c * 0.3, 0.045) calc(h + 60));
+    --m-on-tertiary-container: oklch(from var(--accent) 0.33 min(c * 0.7, 0.09) calc(h + 60));
+    --m-surface: oklch(from var(--accent) 0.985 min(c * 0.05, 0.006) h);
+    --m-surface-low: oklch(from var(--accent) 0.965 min(c * 0.08, 0.009) h);
+    --m-surface-container: oklch(from var(--accent) 0.947 min(c * 0.1, 0.011) h);
+    --m-surface-high: oklch(from var(--accent) 0.929 min(c * 0.1, 0.012) h);
+    --m-surface-highest: oklch(from var(--accent) 0.91 min(c * 0.11, 0.014) h);
+    --m-on-surface: oklch(from var(--accent) 0.22 min(c * 0.1, 0.012) h);
+    --m-on-surface-variant: oklch(from var(--accent) 0.41 min(c * 0.16, 0.022) h);
+    --m-outline: oklch(from var(--accent) 0.5 min(c * 0.16, 0.022) h); /* мелкий текст: 4.5:1 и выше и на плитках, и в окне */
+    --m-outline-variant: oklch(from var(--accent) 0.84 min(c * 0.13, 0.018) h);
+    --m-inverse-surface: oklch(from var(--accent) 0.3 min(c * 0.1, 0.012) h);
+    --m-inverse-on-surface: oklch(from var(--accent) 0.95 min(c * 0.06, 0.008) h);
+    --m-inverse-primary: oklch(from var(--accent) 0.82 min(c, 0.11) h);
+  }
+  :root[data-theme='material-dark'] {
+    --m-primary: oklch(from var(--accent) 0.82 min(c, 0.11) h);
+    --m-on-primary: oklch(from var(--accent) 0.3 min(c, 0.1) h);
+    --m-primary-container: oklch(from var(--accent) 0.39 min(c, 0.12) h);
+    --m-on-primary-container: oklch(from var(--accent) 0.92 min(c * 0.4, 0.06) h);
+    --m-secondary: oklch(from var(--accent) 0.8 min(c * 0.3, 0.04) h);
+    --m-secondary-container: oklch(from var(--accent) 0.36 min(c * 0.4, 0.055) h);
+    --m-on-secondary-container: oklch(from var(--accent) 0.91 min(c * 0.3, 0.04) h);
+    --m-tertiary-container: oklch(from var(--accent) 0.37 min(c * 0.55, 0.07) calc(h + 60));
+    --m-on-tertiary-container: oklch(from var(--accent) 0.92 min(c * 0.4, 0.05) calc(h + 60));
+    --m-surface: oklch(from var(--accent) 0.165 min(c * 0.1, 0.01) h);
+    --m-surface-lowest: oklch(from var(--accent) 0.13 min(c * 0.08, 0.008) h);
+    --m-surface-low: oklch(from var(--accent) 0.2 min(c * 0.11, 0.012) h);
+    --m-surface-container: oklch(from var(--accent) 0.216 min(c * 0.12, 0.013) h);
+    --m-surface-high: oklch(from var(--accent) 0.257 min(c * 0.12, 0.014) h);
+    --m-surface-highest: oklch(from var(--accent) 0.297 min(c * 0.13, 0.015) h);
+    --m-on-surface: oklch(from var(--accent) 0.915 min(c * 0.07, 0.009) h);
+    --m-on-surface-variant: oklch(from var(--accent) 0.82 min(c * 0.14, 0.018) h);
+    --m-outline: oklch(from var(--accent) 0.64 min(c * 0.14, 0.018) h);
+    --m-outline-variant: oklch(from var(--accent) 0.4 min(c * 0.14, 0.018) h);
+    --m-inverse-surface: oklch(from var(--accent) 0.915 min(c * 0.07, 0.009) h);
+    --m-inverse-on-surface: oklch(from var(--accent) 0.3 min(c * 0.1, 0.012) h);
+    --m-inverse-primary: oklch(from var(--accent) 0.46 min(c, 0.16) h);
+  }
+}
+
+/* ---------- роли → переменные приложения, форма, движение, шрифт ---------- */
+:root[data-theme^='material'] {
+  --bg: var(--m-surface);
+  --surface: var(--m-surface-low);
+  --text: var(--m-on-surface);
+  --text-2: var(--m-on-surface-variant);
+  --text-3: var(--m-outline);
+  --line: var(--m-outline-variant);
+  --hover: color-mix(in srgb, var(--m-on-surface) 8%, transparent);
+  --danger: var(--m-error);
+  --tint: color-mix(in srgb, var(--m-primary) 8%, var(--m-surface));
+  --tint-strong: var(--m-secondary-container);
+  --accent-text: var(--m-primary);
+  --chrome: var(--m-surface-container);
+  /* Тени уровней 1–3 Material 3. */
+  --m-e1: 0 1px 2px rgba(var(--m-shadow), 0.3), 0 1px 3px 1px rgba(var(--m-shadow), 0.15);
+  --m-e2: 0 1px 2px rgba(var(--m-shadow), 0.3), 0 2px 6px 2px rgba(var(--m-shadow), 0.15);
+  --m-e3: 0 1px 3px rgba(var(--m-shadow), 0.3), 0 4px 8px 3px rgba(var(--m-shadow), 0.15);
+  --shadow-card: none;
+  --shadow-float: var(--m-e3);
+  --shadow-sheet: var(--m-e3);
+  /* Форма: маленькие 8, средние 12, большие 16, очень большие 28, полные — пилюля. */
+  --r-lg: 16px; --r-md: 12px; --r-sm: 8px; --m-xl: 28px;
+  /* Движение: кривые Material 3 (emphasized и standard). */
+  --m-emph: cubic-bezier(0.2, 0, 0, 1);
+  --m-emph-in: cubic-bezier(0.05, 0.7, 0.1, 1);
+  --m-std: cubic-bezier(0.2, 0, 0, 1);
+  /* Пружина Material 3 Expressive (лёгкий перелёт ~2 %): индикатор вкладки, FAB, возврат формы кнопки.
+     Браузер без linear() возьмёт --m-emph из запасного объявления в правиле. */
+  --m-spring: linear(0, 0.006, 0.025 2.8%, 0.101 6.1%, 0.539 18.9%, 0.721 25.3%, 0.849 31.5%, 0.937 38.1%, 0.968 41.8%, 0.991 45.7%, 1.006 50.1%, 1.015 55%, 1.017 63.9%, 1.001 85.8%, 1);
+  --ease: var(--m-emph);
+  --m-font: 'Roboto Flex M', Roboto, 'Segoe UI Variable', system-ui, sans-serif;
+  --m-mono: 'JetBrains Mono', ui-monospace, 'Roboto Mono', monospace;
+  font-family: var(--m-font);
+  font-optical-sizing: auto;
+  line-height: 1.5;
+  color-scheme: light;
+}
+:root[data-theme='material-dark'] { color-scheme: dark; }
+
+:root[data-theme^='material'] body {
+  background: var(--m-surface);
+  letter-spacing: 0.005em;
+}
+:root[data-theme^='material'] ::selection { background: color-mix(in srgb, var(--m-primary) 26%, transparent); }
+:root[data-theme^='material'] :focus-visible { outline: 3px solid var(--m-secondary); outline-offset: 2px; }
+:root[data-theme^='material'] :is(input, textarea, select):focus-visible { outline: none; }
+:root[data-theme^='material'] .ico { stroke-width: 2; }
+:root[data-theme^='material'] .check .ico { stroke-width: 3; }
+
+/* ---------- слой состояния и волна ----------
+   Наведение 8 %, нажатие и фокус 10 % цвета содержимого поверх фона — как у компонентов Material.
+   Цвет слоя — --m-slc, по умолчанию цвет текста элемента. Волну от касания добавляет js (ripple.js). */
+:root[data-theme^='material'] :is(.btn, .icon-btn, .ghost, .space, .foot-btn, .space-edit, .chip-btn, .tagchip,
+  .seg button, .status-seg button, .md-tools button, .t-body, .note-open, .list-date, .theme-card, .toc-item,
+  .toast button, .check, .pin, .grip, .fab, .quick-item, .link, .list-name, .cell, .views .view::before, .sheet-x) {
+  --m-sl: color-mix(in srgb, var(--m-slc, currentColor) calc(var(--m-o) * 100%), transparent);
+  background-image: linear-gradient(var(--m-sl), var(--m-sl));
+}
+@media (hover: hover) {
+  :root[data-theme^='material'] :is(.btn, .icon-btn, .ghost, .space, .foot-btn, .space-edit, .chip-btn, .tagchip,
+    .seg button, .status-seg button, .md-tools button, .t-body, .note-open, .list-date, .theme-card, .toc-item,
+    .toast button, .check, .pin, .grip, .fab, .quick-item, .link, .list-name, .cell, .sheet-x):hover,
+  :root[data-theme^='material'] .views .view:hover::before { --m-o: 0.08; }
+}
+:root[data-theme^='material'] :is(.btn, .icon-btn, .ghost, .space, .foot-btn, .space-edit, .chip-btn, .tagchip,
+  .seg button, .status-seg button, .md-tools button, .t-body, .note-open, .list-date, .theme-card, .toc-item,
+  .toast button, .check, .pin, .grip, .fab, .quick-item, .link, .list-name, .cell, .sheet-x):focus-visible,
+:root[data-theme^='material'] .views .view:focus-visible::before { --m-o: 0.1; }
+/* Нажатие несёт волна (ripple.js), поэтому слой под ней не темнеет сильнее наведения: иначе затемнение удваивается. */
+:root[data-theme^='material'] :is(.btn, .icon-btn, .ghost, .space, .foot-btn, .space-edit, .chip-btn, .tagchip,
+  .seg button, .status-seg button, .md-tools button, .t-body, .note-open, .list-date, .theme-card, .toc-item,
+  .toast button, .check, .pin, .grip, .fab, .quick-item, .link, .list-name, .cell, .sheet-x):active,
+:root[data-theme^='material'] .views .view:active::before { --m-o: 0.04; }
+
+/* Волна: js вставляет span.m-ripple с кругом внутри. Круг растёт от точки касания и гаснет после отпускания. */
+:root[data-theme^='material'] .m-rh { position: relative; }
+.m-ripple {
+  position: absolute; inset: 0; border-radius: inherit; overflow: hidden; pointer-events: none;
+  contain: strict;
+}
+.m-ripple > i {
+  position: absolute; border-radius: 50%; pointer-events: none;
+  background: var(--m-slc, currentColor); opacity: 0.1;
+}
+/* У вкладок навигации волна идёт внутри пилюли-индикатора, а не по всей кнопке. */
+.views .view > .m-ripple { inset: 0 auto auto 50%; width: 3.5rem; height: 2rem; margin-left: -1.75rem; border-radius: 1rem; }
+
+/* Переходы элементов: одна общая запись, чтобы слой состояния, цвет и форма менялись согласованно. */
+:root[data-theme^='material'] :is(.btn, .icon-btn, .ghost, .space, .foot-btn, .space-edit, .chip-btn, .tagchip,
+  .seg button, .status-seg button, .md-tools button, .t-body, .note-open, .list-date, .theme-card, .toc-item,
+  .toast button, .pin, .grip, .fab, .quick-item, .link, .list-name, .cell, .sheet-x, .views .view, .views .view::before, .swatch, .note, .search) {
+  transition:
+    --m-o 150ms linear, background-color 200ms var(--m-std), color 200ms var(--m-std),
+    box-shadow 250ms var(--m-std), border-radius 250ms var(--m-emph), transform 250ms var(--m-emph),
+    opacity 200ms linear, border-color 200ms var(--m-std);
+}
+
+/* ---------- шрифт: шкала Material 3 ---------- */
+:root[data-theme^='material'] .toolbar h1 {
+  font-size: 2rem; line-height: 1.2; font-weight: 400; letter-spacing: -0.01em; color: var(--m-on-surface);
+}
+:root[data-theme^='material'] :is(.list-head h3, .list-name) { font-size: 1.125rem; line-height: 1.3; font-weight: 500; letter-spacing: 0; }
+:root[data-theme^='material'] .day-title { font-size: 1.375rem; line-height: 1.27; font-weight: 400; letter-spacing: 0; margin-left: 0.25rem; }
+:root[data-theme^='material'] .cal-head h2 { font-size: 1.375rem; line-height: 1.27; font-weight: 400; letter-spacing: 0; }
+:root[data-theme^='material'] .t-title { font-size: 1rem; line-height: 1.5; letter-spacing: 0.01em; }
+:root[data-theme^='material'] .count { font-size: 0.75rem; font-weight: 500; color: var(--m-on-surface-variant); letter-spacing: 0.03em; }
+
+/* ---------- верхняя панель приложения и строка поиска ---------- */
+:root[data-theme^='material'] .toolbar {
+  background: var(--m-surface); -webkit-backdrop-filter: none; backdrop-filter: none;
+}
+:root[data-theme^='material'] .toolbar::after { content: none; }
+/* При прокрутке панель приподнимается: фон переходит в surface-container, как у Top app bar «on scroll». */
+@supports (animation-timeline: scroll()) {
+  :root[data-theme^='material'] .toolbar {
+    animation: m-bar-lift linear both; animation-timeline: scroll(nearest); animation-range: 0 4rem;
+  }
+}
+@keyframes m-bar-lift { to { background-color: var(--m-surface-container); } }
+
+:root[data-theme^='material'] .search {
+  height: 3.5rem; padding: 0 1.25rem 0 1rem; gap: 1rem; border-radius: 1.75rem;
+  background: var(--m-surface-high); color: var(--m-on-surface-variant);
+  box-shadow: none;
+}
+:root[data-theme^='material'] .search .ico { width: 1.5rem; height: 1.5rem; }
+:root[data-theme^='material'] .search input { font-size: 1rem; letter-spacing: 0.01em; }
+:root[data-theme^='material'] .search input::placeholder { color: var(--m-on-surface-variant); }
+:root[data-theme^='material'] .search:focus-within {
+  background: var(--m-surface-highest); color: var(--m-on-surface); box-shadow: var(--m-e1);
+}
+
+/* ---------- навигация: пункты спейсов ---------- */
+:root[data-theme^='material'] .space {
+  min-height: 3.5rem; padding: 0 1.5rem 0 1rem; gap: 0.75rem; border-radius: 1.75rem;
+  font-size: 0.875rem; font-weight: 500; letter-spacing: 0.007em; color: var(--m-on-surface-variant);
+  background-color: transparent;
+}
+:root[data-theme^='material'] .space .dot { width: 0.75rem; height: 0.75rem; margin: 0 0.375rem; }
+:root[data-theme^='material'] .space.on {
+  background-color: var(--m-secondary-container); color: var(--m-on-secondary-container); font-weight: 600;
+}
+:root[data-theme^='material'] .space.on .dot { background: var(--c); transform: scale(1.15); box-shadow: 0 0 0 3px color-mix(in srgb, var(--c) 22%, transparent); }
+:root[data-theme^='material'] .space.on .lockdot { color: var(--m-on-secondary-container); box-shadow: none; transform: none; }
+:root[data-theme^='material'] .space .lockdot { margin: 0 0.125rem; }
+:root[data-theme^='material'] .space:active, :root[data-theme^='material'] .views .view:active { transform: none; }
+:root[data-theme^='material'] .space-edit {
+  width: 2.5rem; height: 2.5rem; border-radius: 50%; color: var(--m-on-surface-variant); background-color: transparent;
+}
+:root[data-theme^='material'] .add-space { color: var(--m-on-surface-variant); }
+:root[data-theme^='material'] .add-space .ico { margin: 0 0.125rem; }
+
+/* Подписи разделов панели, как заголовки секций в Navigation drawer. */
+:root[data-theme^='material'] .quick-title {
+  font-size: 0.875rem; line-height: 1.43; font-weight: 500; letter-spacing: 0.007em; color: var(--m-on-surface-variant);
+}
+:root[data-theme^='material'] .quick-item {
+  border-radius: 1.75rem; color: var(--m-on-surface-variant); font-size: 0.875rem; font-weight: 500; background-color: transparent;
+}
+:root[data-theme^='material'] .quick-item .ico { color: var(--m-on-surface-variant); }
+
+:root[data-theme^='material'] .foot-btn {
+  border-radius: 1.75rem; color: var(--m-on-surface-variant); background-color: transparent;
+}
+:root[data-theme^='material'] .timer-btn.on { color: var(--m-primary); font-weight: 600; }
+:root[data-theme^='material'] .sync-btn.error { color: var(--m-error); }
+
+:root[data-theme^='material'] .brand {
+  font-size: 1.375rem; line-height: 1.27; font-weight: 500; letter-spacing: 0; color: var(--m-on-surface);
+}
+
+/* ---------- навигация: вкладки разделов (рейка и нижняя панель) ----------
+   Значок в пилюле-индикаторе 56×32, подпись под ним. Выбранная вкладка — пилюля secondary-container. */
+:root[data-theme^='material'] .views .view {
+  position: relative; flex-direction: column; justify-content: flex-start; align-items: center; gap: 0.25rem;
+  padding: 0; border: 0; border-radius: 0; background: none; box-shadow: none;
+  font-size: 0.75rem; line-height: 1.33; font-weight: 500; letter-spacing: 0.04em; color: var(--m-on-surface-variant);
+}
+:root[data-theme^='material'] .views .view::before {
+  content: ''; position: absolute; top: 0; left: 50%; width: 3.5rem; height: 2rem; margin-left: -1.75rem;
+  border-radius: 1rem; background-color: transparent; --m-slc: var(--m-on-surface);
+}
+:root[data-theme^='material'] .views .view .ico { position: relative; width: 1.5rem; height: 1.5rem; margin-top: 0.25rem; color: inherit; }
+:root[data-theme^='material'] .views .view span { white-space: nowrap; }
+:root[data-theme^='material'] .views .view.on { color: var(--m-on-surface); font-weight: 650; background: none; box-shadow: none; }
+:root[data-theme^='material'] .views .view.on::before { background-color: var(--m-secondary-container); --m-slc: var(--m-on-secondary-container); }
+:root[data-theme^='material'] .views .view.on .ico { color: var(--m-on-secondary-container); fill: color-mix(in srgb, currentColor 18%, transparent); }
+/* Индикатор раскрывается из центра, когда вкладку только что выбрали (класс ставит js один раз). */
+:root[data-theme^='material'] .views .view.just-on::before { animation: m-ind-in 350ms var(--m-emph); animation-timing-function: var(--m-spring); }
+@keyframes m-ind-in { from { transform: scaleX(0.3); opacity: 0.5; } }
+
+/* ---------- кнопки ---------- */
+:root[data-theme^='material'] .btn {
+  height: 2.5rem; padding: 0 1.5rem; gap: 0.5rem; border-radius: 1.25rem; border: 0;
+  background-color: transparent; color: var(--m-primary);
+  box-shadow: inset 0 0 0 1px var(--m-outline-variant);
+  font-size: 0.875rem; font-weight: 500; letter-spacing: 0.007em;
+}
+:root[data-theme^='material'] .btn:has(.ico) { padding-left: 1rem; }
+:root[data-theme^='material'] .btn .ico { width: 1.125rem; height: 1.125rem; }
+:root[data-theme^='material'] .btn.primary { background-color: var(--m-primary); color: var(--m-on-primary); box-shadow: none; }
+:root[data-theme^='material'] .btn.danger { color: var(--m-error); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--m-error) 45%, transparent); }
+:root[data-theme^='material'] .btn.big { height: 3.5rem; padding: 0 2rem; border-radius: 1.75rem; font-size: 1rem; }
+:root[data-theme^='material'] .btn:disabled { opacity: 1; color: color-mix(in srgb, var(--m-on-surface) 38%, transparent); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--m-on-surface) 12%, transparent); }
+:root[data-theme^='material'] .btn.primary:disabled { background-color: color-mix(in srgb, var(--m-on-surface) 12%, transparent); box-shadow: none; }
+@media (hover: hover) {
+  :root[data-theme^='material'] .btn:hover { background-color: transparent; }
+  :root[data-theme^='material'] .btn.primary:hover { background-color: var(--m-primary); box-shadow: var(--m-e1); }
+}
+/* Нажатие: пилюля чуть «сжимает» углы, как кнопки Material 3 Expressive. */
+:root[data-theme^='material'] :is(.btn, .fab):not(:disabled):active { transform: none; border-radius: 0.75rem; transition-duration: 100ms; transition-timing-function: var(--m-emph); }
+/* Отпускание: форма возвращается пружиной, нажатие (выше) — быстро, за 100 мс. */
+:root[data-theme^='material'] :is(.btn, .fab) {
+  transition:
+    --m-o 150ms linear, background-color 200ms var(--m-std), color 200ms var(--m-std), box-shadow 250ms var(--m-std),
+    border-radius 450ms var(--m-emph), transform 300ms var(--m-emph), opacity 200ms linear;
+  transition:
+    --m-o 150ms linear, background-color 200ms var(--m-std), color 200ms var(--m-std), box-shadow 250ms var(--m-std),
+    border-radius 450ms var(--m-spring), transform 350ms var(--m-spring), opacity 200ms linear;
+}
+
+:root[data-theme^='material'] .icon-btn {
+  width: 2.5rem; height: 2.5rem; border-radius: 50%; color: var(--m-on-surface-variant); background-color: transparent;
+}
+:root[data-theme^='material'] .icon-btn:active { transform: none; }
+:root[data-theme^='material'] .ghost {
+  height: 2.5rem; padding: 0 1rem 0 0.75rem; border-radius: 1.25rem; margin-top: 0;
+  color: var(--m-primary); font-size: 0.875rem; font-weight: 500; letter-spacing: 0.007em; background-color: transparent;
+}
+@media (hover: hover) { :root[data-theme^='material'] :is(.ghost, .icon-btn, .space-edit, .foot-btn, .quick-item, .space:not(.on)):hover { background-color: transparent; } }
+:root[data-theme^='material'] .row-actions { gap: 0.5rem; }
+:root[data-theme^='material'] .tpl-select {
+  height: 2.5rem; padding: 0 1rem; border: 0; border-radius: 0.5rem; background: var(--m-surface-high); color: var(--m-on-surface);
+}
+
+/* Сегментированные кнопки: общая рамка-пилюля, выбранный сегмент с галочкой. */
+:root[data-theme^='material'] :is(.seg, .status-seg) {
+  gap: 0; padding: 0; border-radius: 1.25rem; background: none;
+  /* Рамка — border, а не внутренняя тень: заливка выбранного сегмента её не перекрывает. */
+  border: 1px solid var(--m-outline); box-shadow: none; overflow: hidden;
+}
+:root[data-theme^='material'] :is(.seg, .status-seg) button {
+  display: inline-flex; align-items: center; justify-content: center; gap: 0.375rem;
+  height: 2.5rem; min-height: 0; padding: 0 1rem; border-radius: 0; background-color: transparent;
+  color: var(--m-on-surface); font-size: 0.875rem; font-weight: 500; letter-spacing: 0.007em; box-shadow: none;
+}
+:root[data-theme^='material'] :is(.seg, .status-seg) button + button { box-shadow: inset 1px 0 0 var(--m-outline); }
+:root[data-theme^='material'] :is(.seg, .status-seg) button.on {
+  background-color: var(--m-secondary-container); color: var(--m-on-secondary-container); font-weight: 600;
+}
+:root[data-theme^='material'] :is(.seg, .status-seg) button.on::before {
+  content: ''; width: 1.125rem; height: 1.125rem; margin-left: -0.25rem; flex: none; background: currentColor;
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M5 12.5l4.5 4.5L19 7.5' fill='none' stroke='black' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center / contain no-repeat;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M5 12.5l4.5 4.5L19 7.5' fill='none' stroke='black' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center / contain no-repeat;
+  animation: m-check-in 250ms var(--m-emph);
+}
+@keyframes m-check-in { from { width: 0; margin-left: 0; opacity: 0; } }
+:root[data-theme^='material'] .status-seg { align-self: stretch; }
+:root[data-theme^='material'] .status-seg button { flex: 1 1 auto; height: 2rem; padding: 0 0.5rem; font-size: 0.8125rem; }
+/* В узкой карточке доски галочка не помещается: выбранный сегмент отмечен только заливкой. */
+:root[data-theme^='material'] .status-seg button.on::before { content: none; }
+:root[data-theme^='material'] .status-seg button:not(:disabled):active { transform: none; }
+:root[data-theme^='material'] .note-mode button.on { background-color: var(--m-secondary-container); color: var(--m-on-secondary-container); }
+
+/* ---------- «Где остановился»: карточка tertiary-container ---------- */
+:root[data-theme^='material'] .handoff {
+  padding: 1rem 1.25rem 0.875rem; border-radius: var(--m-xl);
+  background: var(--m-tertiary-container); color: var(--m-on-tertiary-container);
+  display: flex; flex-direction: column; gap: 0.25rem;
+}
+:root[data-theme^='material'] .handoff::before {
+  content: 'Где остановился' / ''; font-size: 0.75rem; line-height: 1.33; font-weight: 500; letter-spacing: 0.04em;
+  color: color-mix(in srgb, var(--m-on-tertiary-container) 80%, transparent);
+}
+:root[data-theme^='material'] .handoff textarea { color: var(--m-on-tertiary-container); font-size: 1rem; line-height: 1.5; min-height: 1.5rem; letter-spacing: 0.01em; }
+:root[data-theme^='material'] .handoff textarea::placeholder { color: color-mix(in srgb, var(--m-on-tertiary-container) 78%, transparent); }
+:root[data-theme^='material'] .handoff-at { color: color-mix(in srgb, var(--m-on-tertiary-container) 75%, transparent); letter-spacing: 0.03em; }
+
+/* ---------- списки задач: плитки, как в настройках Android ----------
+   Каждая строка — отдельная плитка с малым скруглением, первая и последняя — с большим снаружи. */
+:root[data-theme^='material'] .list { margin-bottom: 2rem; }
+:root[data-theme^='material'] .list-head { padding: 0 0.25rem 0.5rem 1rem; }
+:root[data-theme^='material'] .list-name { padding: 0.25rem 0.5rem; margin-left: -0.5rem; border-radius: 0.5rem; background-color: transparent; }
+:root[data-theme^='material'] .tasks {
+  display: flex; flex-direction: column; gap: 2px; background: none; box-shadow: none; border: 0; border-radius: 0;
+}
+:root[data-theme^='material'] .task {
+  min-height: 3.5rem; align-items: center; padding: 0.25rem 0.5rem 0.25rem 0.375rem;
+  background: var(--m-surface-container); border-radius: 4px;
+}
+:root[data-theme^='material'] .task:first-child { border-radius: 1.25rem 1.25rem 4px 4px; }
+/* Отклик на наведение и касание — у всей плитки, как у строки списка Android, а не у текста внутри. */
+:root[data-theme^='material'] .task {
+  --m-slc: var(--m-on-surface);
+  --m-sl: color-mix(in srgb, var(--m-slc) calc(var(--m-o) * 100%), transparent);
+  background-image: linear-gradient(var(--m-sl), var(--m-sl));
+  transition: --m-o 150ms linear, background-color 200ms var(--m-std), border-radius 250ms var(--m-emph), box-shadow 250ms var(--m-std);
+}
+@media (hover: hover) { :root[data-theme^='material'] .task:has(> .t-main > .t-body:hover) { --m-o: 0.08; } }
+:root[data-theme^='material'] .task:has(> .t-main > .t-body:focus-visible) { --m-o: 0.1; }
+:root[data-theme^='material'] .t-body.t-body { background-image: none; }
+:root[data-theme^='material'] .task + .task::before { content: none; }
+:root[data-theme^='material'] .task.dragging, :root[data-theme^='material'] .task.settling {
+  border-radius: 1rem; background: var(--m-surface-high); box-shadow: var(--m-e3);
+}
+:root[data-theme^='material'] .task:has(.t-subs) { align-items: flex-start; }
+:root[data-theme^='material'] .t-body { padding: 0.5rem 0.5rem; border-radius: 0.75rem; background-color: transparent; }
+:root[data-theme^='material'] .t-main .t-meta { padding: 0 0.5rem 0.5rem; margin-top: -0.25rem; }
+:root[data-theme^='material'] .add {
+  margin-top: 2px; padding: 0.25rem 0.5rem 0.25rem 0.375rem; min-height: 3.5rem;
+  background: var(--m-surface-container); border: 0; border-radius: 4px 4px 1.25rem 1.25rem; box-shadow: none;
+}
+:root[data-theme^='material'] .tasks:empty + .add, :root[data-theme^='material'] .add.solo { margin-top: 0; border-radius: 1.25rem; }
+:root[data-theme^='material'] .add-plus { width: 2.5rem; height: 2.5rem; color: var(--m-primary); }
+:root[data-theme^='material'] .add input { height: 2.5rem; padding: 0 0.5rem; font-size: 1rem; letter-spacing: 0.01em; }
+:root[data-theme^='material'] .add input::placeholder { color: var(--m-on-surface-variant); }
+:root[data-theme^='material'] .add.inline { background: var(--m-surface-highest); border-radius: 0.75rem; box-shadow: none; min-height: 3rem; margin: 0; }
+
+/* Флажок Material 3: квадрат 18 px со скруглением 2 px, круглый слой состояния 40 px. */
+:root[data-theme^='material'] .check { width: 2.5rem; height: 2.5rem; border-radius: 50%; color: var(--m-on-primary); --m-slc: var(--m-on-surface); }
+:root[data-theme^='material'] .check::before {
+  inset: calc(50% - 9px); border-radius: 2px; background: transparent;
+  box-shadow: inset 0 0 0 2px var(--m-on-surface-variant);
+  transition: background-color 150ms var(--m-std), box-shadow 150ms var(--m-std), transform 300ms var(--m-emph);
+}
+:root[data-theme^='material'] .is-done > .check { --m-slc: var(--m-primary); }
+:root[data-theme^='material'] .is-done > .check::before { background: var(--m-primary); box-shadow: inset 0 0 0 9px var(--m-primary); }
+:root[data-theme^='material'] .check:active::before { transform: scale(0.9); transition-duration: 100ms; }
+@media (hover: hover) { :root[data-theme^='material'] .check:hover::before { box-shadow: inset 0 0 0 2px var(--m-on-surface); background: transparent; } :root[data-theme^='material'] .is-done > .check:hover::before { background: var(--m-primary); box-shadow: inset 0 0 0 9px var(--m-primary); } }
+:root[data-theme^='material'] .check .ico { width: 14px; height: 14px; }
+:root[data-theme^='material'] .check.small { width: 2.25rem; height: 2.25rem; }
+:root[data-theme^='material'] .check.small::before { inset: calc(50% - 8px); }
+:root[data-theme^='material'] .is-done .t-title, :root[data-theme^='material'] .sub.is-done > span { color: var(--m-on-surface-variant); text-decoration-color: var(--m-on-surface-variant); }
+
+/* Метки срока и шагов: чипы 24 px со скруглением 8 px. */
+:root[data-theme^='material'] .chip {
+  display: inline-flex; align-items: center; height: 1.5rem; line-height: 1; padding: 0 0.5rem; border-radius: 0.5rem; white-space: nowrap;
+  font-size: 0.75rem; font-weight: 500; letter-spacing: 0.03em;
+  background: var(--m-secondary-container); color: var(--m-on-secondary-container);
+}
+:root[data-theme^='material'] .chip.quiet { background: transparent; color: var(--m-on-surface-variant); box-shadow: inset 0 0 0 1px var(--m-outline-variant); }
+:root[data-theme^='material'] .chip.now { background: var(--m-primary); color: var(--m-on-primary); font-weight: 600; }
+:root[data-theme^='material'] .chip.late, :root[data-theme^='material'] .list-date.late { background: var(--m-error-container); color: var(--m-on-error-container); }
+:root[data-theme^='material'] .chip-btn { display: inline-flex; align-items: center; padding-left: 0.25rem; }
+@media (hover: hover) { :root[data-theme^='material'] .chip-btn:hover { background-color: var(--m-secondary-container); } }
+:root[data-theme^='material'] .list-date { height: 2rem; padding: 0 0.75rem; border-radius: 0.5rem; font-size: 0.75rem; font-weight: 500; letter-spacing: 0.03em; }
+:root[data-theme^='material'] .list-date.set { background: var(--m-secondary-container); color: var(--m-on-secondary-container); }
+:root[data-theme^='material'] :is(.pin, .grip) { width: 2.5rem; height: 2.5rem; border-radius: 50%; color: var(--m-on-surface-variant); }
+:root[data-theme^='material'] .is-pinned .pin { color: var(--m-primary); }
+:root[data-theme^='material'] .t-subs { padding: 0 0.5rem 0.5rem 2.75rem; }
+:root[data-theme^='material'] .t-subs .sub { min-height: 2.5rem; }
+:root[data-theme^='material'] .t-subs.opening { animation: m-subs-in 300ms var(--m-emph-in); }
+@keyframes m-subs-in { from { opacity: 0; transform: translateY(-8px); } }
+:root[data-theme^='material'] .link { color: var(--m-primary); border-radius: 4px; background-color: transparent; }
+:root[data-theme^='material'] .empty, :root[data-theme^='material'] .hint { color: var(--m-on-surface-variant); }
+:root[data-theme^='material'] .hint { font-size: 0.875rem; line-height: 1.43; letter-spacing: 0.01em; }
+
+/* ---------- заметки: карточки с контуром, как в Keep ---------- */
+:root[data-theme^='material'] .notes { gap: 0.75rem; }
+:root[data-theme^='material'] .note {
+  border-radius: var(--r-md); background: var(--m-surface); border: 0;
+  box-shadow: inset 0 0 0 1px var(--m-outline-variant);
+}
+@media (hover: hover) { :root[data-theme^='material'] .note:hover { box-shadow: inset 0 0 0 1px transparent, var(--m-e1); } }
+:root[data-theme^='material'] .note-open { padding: 1rem 1rem 0.5rem; background-color: transparent; border-radius: inherit; }
+:root[data-theme^='material'] .note-open:active { transform: none; }
+:root[data-theme^='material'] .note h3 { font-size: 1rem; line-height: 1.5; font-weight: 500; letter-spacing: 0.009em; margin-bottom: 0.25rem; }
+:root[data-theme^='material'] .note p { font-size: 0.875rem; line-height: 1.43; letter-spacing: 0.01em; color: var(--m-on-surface-variant); }
+:root[data-theme^='material'] .note footer { padding: 0 0.25rem 0.25rem 1rem; font-size: 0.75rem; letter-spacing: 0.03em; color: var(--m-on-surface-variant); }
+/* Кнопку «Новая заметка» заменяет плавающая кнопка. */
+:root[data-theme^='material'] .view-notes .row-actions:has(> [data-act='new-note']:only-child) { display: none; }
+
+/* ---------- доска ---------- */
+:root[data-theme^='material'] .board { gap: 1rem; }
+:root[data-theme^='material'] .cards { gap: 0.5rem; }
+:root[data-theme^='material'] .card { padding: 1rem; gap: 0.75rem; border-radius: var(--r-lg); background: var(--m-surface-container); }
+:root[data-theme^='material'] .card .t-body { font-weight: 500; }
+:root[data-theme^='material'] .cards:empty { border-radius: var(--r-lg); border: 1px dashed var(--m-outline-variant); }
+:root[data-theme^='material'] .cards:empty::before { color: var(--m-on-surface-variant); font-size: 0.875rem; }
+
+/* ---------- теги: фильтр-чипы ---------- */
+:root[data-theme^='material'] .tagbar { gap: 0.5rem; }
+:root[data-theme^='material'] .tagchip {
+  align-items: center; height: 2rem; padding: 0 1rem; border-radius: 0.5rem; background-color: transparent;
+  box-shadow: inset 0 0 0 1px var(--m-outline-variant); color: var(--m-on-surface-variant);
+  font-size: 0.875rem; font-weight: 500; letter-spacing: 0.007em;
+}
+:root[data-theme^='material'] .tagchip.open { background-color: var(--m-secondary-container); color: var(--m-on-secondary-container); box-shadow: none; }
+:root[data-theme^='material'] .tagchip:not(:disabled):active { transform: none; }
+
+/* ---------- календарь: плитки дней ---------- */
+:root[data-theme^='material'] .cal-week { font-size: 0.75rem; font-weight: 500; letter-spacing: 0.04em; color: var(--m-on-surface-variant); }
+:root[data-theme^='material'] .cal-grid {
+  gap: 2px; background: transparent; border-radius: var(--r-lg); box-shadow: none;
+}
+:root[data-theme^='material'] .cell { background-color: var(--m-surface-container); border-radius: 4px; padding: 0.375rem; }
+:root[data-theme^='material'] .cell.out, :root[data-theme^='material'] .cal-past .cell { background-color: var(--m-surface-low); }
+:root[data-theme^='material'] .cell.sel { background-color: var(--m-secondary-container); box-shadow: none; }
+:root[data-theme^='material'] .cell.drop { box-shadow: inset 0 0 0 2px var(--m-primary); }
+:root[data-theme^='material'] .cal-grid.cal-now { box-shadow: none; }
+:root[data-theme^='material'] .num { min-width: 1.75rem; height: 1.75rem; font-size: 0.8125rem; font-weight: 500; }
+:root[data-theme^='material'] .today .num, :root[data-theme^='material'] .cal-past .cell.today .num { background: var(--m-primary); color: var(--m-on-primary); }
+:root[data-theme^='material'] .ev { border-radius: 4px; background: var(--m-primary-container); color: var(--m-on-primary-container); font-size: 0.6875rem; font-weight: 500; letter-spacing: 0.02em; }
+:root[data-theme^='material'] .sel .ev:not(.lst) { background: var(--m-surface-lowest); }
+:root[data-theme^='material'] .ev.lst { background: var(--m-primary); color: var(--m-on-primary); }
+:root[data-theme^='material'] .ev.lst.clear { background: var(--m-primary-container); color: var(--m-on-primary-container); }
+:root[data-theme^='material'] .ev.lst.late { background: var(--m-error); color: var(--m-on-error); }
+:root[data-theme^='material'] .ev.late { background: var(--m-error-container); color: var(--m-on-error-container); }
+:root[data-theme^='material'] .cell.off {
+  background-image: repeating-linear-gradient(-45deg, transparent 0 6px, color-mix(in srgb, var(--m-error) 16%, transparent) 6px 8px);
+}
+:root[data-theme^='material'] .cell.off::before { background: var(--m-error-container); color: var(--m-on-error-container); font-weight: 600; }
+:root[data-theme^='material'] .cell.off .num { color: var(--m-error); }
+:root[data-theme^='material'] .cell.off.today .num { color: var(--m-on-primary); }
+:root[data-theme^='material'] .offdays, :root[data-theme^='material'] .timebox { background: var(--m-surface-container); border-radius: var(--r-lg); padding: 1rem; }
+:root[data-theme^='material'] .off-import textarea { background: var(--m-surface-highest); border-radius: 4px 4px 0 0; box-shadow: inset 0 -1px 0 var(--m-on-surface-variant); }
+
+/* ---------- сейф ---------- */
+:root[data-theme^='material'] .gate-ico {
+  width: 4.5rem; height: 4.5rem; border-radius: var(--m-xl); background: var(--m-primary-container); color: var(--m-on-primary-container); box-shadow: none;
+}
+:root[data-theme^='material'] .gate h2 { font-size: 1.75rem; line-height: 1.25; font-weight: 400; letter-spacing: 0; }
+:root[data-theme^='material'] .gate p { color: var(--m-on-surface-variant); font-size: 0.875rem; letter-spacing: 0.01em; }
+:root[data-theme^='material'] .vault-fix { border-radius: var(--r-lg); background: var(--m-error-container); color: var(--m-on-error-container); box-shadow: none; }
+:root[data-theme^='material'] .vault-fix .hint { color: var(--m-on-error-container); }
+
+/* ---------- поля ввода: заполненные (filled text field) ---------- */
+:root[data-theme^='material'] :is(input[type='password'], .sheet input:not(.sheet-title):not([type='file']), .sheet select, .sheet textarea, .gate input, .share-code input) {
+  min-height: 3.5rem; padding: 0.5rem 1rem; border-radius: 4px 4px 0 0;
+  background: var(--m-surface-highest); box-shadow: inset 0 -1px 0 var(--m-on-surface-variant);
+  font-size: 1rem; letter-spacing: 0.01em; color: var(--m-on-surface);
+  transition: box-shadow 150ms var(--m-std), background-color 150ms var(--m-std);
+}
+:root[data-theme^='material'] :is(input[type='password'], .sheet input:not(.sheet-title):not([type='file']), .sheet select, .sheet textarea, .gate input, .share-code input):focus {
+  background: var(--m-surface-highest); box-shadow: inset 0 -2px 0 var(--m-primary);
+}
+@media (hover: hover) {
+  :root[data-theme^='material'] :is(.sheet input:not(.sheet-title):not([type='file']), .sheet select, .sheet textarea, .gate input):hover:not(:focus) {
+    background: color-mix(in srgb, var(--m-on-surface) 6%, var(--m-surface-highest)); box-shadow: inset 0 -1px 0 var(--m-on-surface);
+  }
+}
+:root[data-theme^='material'] .gate input { text-align: center; }
+:root[data-theme^='material'] .sheet .sheet-title:focus { background: none; box-shadow: none; }
+:root[data-theme^='material'] .sheet .add input:not(.sheet-title):not([type='file']) { background: none; box-shadow: none; min-height: 2.5rem; border-radius: 0; }
+:root[data-theme^='material'] .sheet label:not(.btn) { font-size: 0.75rem; line-height: 1.33; letter-spacing: 0.03em; color: var(--m-on-surface-variant); gap: 0.375rem; }
+:root[data-theme^='material'] .sheet label.check-row { font-size: 0.875rem; line-height: 1.43; color: var(--m-on-surface); }
+:root[data-theme^='material'] .sheet .check-row input[type='checkbox'] { width: 18px; height: 18px; min-height: 0; padding: 0; margin: 1px 0 0; accent-color: var(--m-primary); box-shadow: none; background: none; }
+/* Текст заметки — большое поле без линии снизу, со скруглением карточки. */
+/* .tall.tall: селектор поля выше по специфичности, иначе его линия снизу перебивает это правило. */
+:root[data-theme^='material'] .sheet textarea.tall.tall { border-radius: var(--r-md); box-shadow: none; padding: 1rem; line-height: 1.6; }
+:root[data-theme^='material'] .sheet textarea.tall.tall:focus { box-shadow: inset 0 0 0 2px var(--m-primary); }
+
+/* ---------- окно: диалог на компьютере, нижний лист на телефоне ---------- */
+:root[data-theme^='material'] .scrim { background: var(--m-scrim); transition: opacity 300ms linear; }
+:root[data-theme^='material'] .sheet {
+  padding: 1.5rem; gap: 1rem; border-radius: var(--m-xl);
+  background: var(--m-surface-high); box-shadow: var(--m-e3); filter: none;
+  transform: translate(-50%, -50%) scale(0.94); transform-origin: 50% 40%;
+  transition: opacity 150ms linear, transform 180ms var(--m-emph), visibility 0s 180ms;
+}
+:root[data-theme^='material'] .sheet-open .sheet {
+  transform: translate(-50%, -50%) scale(1);
+  transition: opacity 120ms linear, transform 380ms var(--m-emph-in), visibility 0s;
+}
+:root[data-theme^='material'] .sheet h2, :root[data-theme^='material'] .sheet-title {
+  font-size: 1.5rem; line-height: 1.3; font-weight: 400; letter-spacing: 0; color: var(--m-on-surface);
+}
+:root[data-theme^='material'] .sheet h3 { font-size: 0.875rem; line-height: 1.43; font-weight: 500; letter-spacing: 0.007em; color: var(--m-primary); margin-top: 0.75rem; }
+:root[data-theme^='material'] .sheet-x { right: 0.75rem; top: 0.75rem; width: 3rem; height: 3rem; }
+:root[data-theme^='material'] .sheet-foot { gap: 0.5rem; margin-top: 0.5rem; }
+:root[data-theme^='material'] .sheet .hist-row { min-height: 3rem; font-size: 0.875rem; letter-spacing: 0.01em; color: var(--m-on-surface); }
+:root[data-theme^='material'] .hist summary { color: var(--m-primary); font-size: 0.875rem; font-weight: 500; }
+
+/* Цвет спейса и карточки тем в настройках. */
+:root[data-theme^='material'] .swatches { gap: 0.75rem; }
+:root[data-theme^='material'] .swatch { width: 2.5rem; height: 2.5rem; }
+:root[data-theme^='material'] .swatch.on { transform: none; border-radius: 0.75rem; box-shadow: 0 0 0 3px var(--m-surface-high), 0 0 0 5px var(--c); }
+:root[data-theme^='material'] .theme-card { padding: 0.5rem; gap: 0.5rem; border-radius: var(--r-lg); box-shadow: inset 0 0 0 1px var(--m-outline-variant); background-color: transparent; }
+:root[data-theme^='material'] .theme-card.on { background-color: var(--m-secondary-container); box-shadow: none; }
+:root[data-theme^='material'] .theme-card:not(:disabled):active { transform: none; }
+:root[data-theme^='material'] .theme-prev { border-radius: var(--r-md); }
+:root[data-theme^='material'] .theme-name { font-size: 0.8125rem; letter-spacing: 0.02em; color: var(--m-on-surface-variant); }
+:root[data-theme^='material'] .theme-card.on .theme-name { color: var(--m-on-secondary-container); }
+
+/* ---------- снекбар ---------- */
+:root[data-theme^='material'] .toast {
+  min-height: 3rem; padding: 0.25rem 0.5rem 0.25rem 1rem; gap: 0.5rem; border-radius: 4px;
+  background: var(--m-inverse-surface); color: var(--m-inverse-on-surface); box-shadow: var(--m-e3);
+  font-size: 0.875rem; line-height: 1.43; letter-spacing: 0.01em;
+  transform: translate(-50%, 0.75rem);
+  transition: opacity 150ms linear, transform 300ms var(--m-emph-in);
+}
+:root[data-theme^='material'] .toast.on { transform: translate(-50%, 0); }
+:root[data-theme^='material'] .toast > span { padding: 0.625rem 0; }
+:root[data-theme^='material'] .toast button {
+  height: 2.5rem; padding: 0 0.75rem; border-radius: 1.25rem; background-color: transparent;
+  color: var(--m-inverse-primary); font-weight: 500; letter-spacing: 0.007em;
+}
+
+/* ---------- плавающая кнопка (FAB) ----------
+   Главное действие экрана: новая задача или заметка. На компьютере — расширенная, с подписью. */
+.fab { display: none; }
+:root[data-theme^='material'] .fab {
+  position: fixed; z-index: 9; right: 1.5rem; bottom: 1.5rem;
+  display: inline-flex; align-items: center; gap: 0.75rem; height: 3.5rem; padding: 0 1.25rem 0 1rem;
+  border-radius: 1rem; background-color: var(--m-primary-container); color: var(--m-on-primary-container);
+  box-shadow: var(--m-e3); font-size: 1rem; font-weight: 500; letter-spacing: 0.009em; white-space: nowrap;
+}
+:root[data-theme^='material'] .fab .ico { width: 1.5rem; height: 1.5rem; }
+@media (hover: hover) { :root[data-theme^='material'] .fab:hover { box-shadow: 0 2px 3px rgba(var(--m-shadow), 0.3), 0 6px 10px 4px rgba(var(--m-shadow), 0.15); } }
+:root[data-theme^='material'] .fab:focus-visible { outline-offset: 3px; }
+.fab-in { animation: m-fab-in 300ms var(--m-emph-in) both; animation-timing-function: var(--m-spring); }
+@keyframes m-fab-in { from { transform: scale(0.6); opacity: 0; } }
+
+/* ---------- текст заметки ---------- */
+:root[data-theme^='material'] .md-view { font-size: 1rem; line-height: 1.6; letter-spacing: 0.02em; max-width: 72ch; }
+:root[data-theme^='material'] .md-view :is(h2, h3, h4, h5) { font-weight: 500; letter-spacing: 0; color: var(--m-on-surface); line-height: 1.3; margin: 1.5rem 0 0.5rem; }
+:root[data-theme^='material'] .md-view > :is(h2, h3, h4, h5):first-child { margin-top: 0.25rem; }
+:root[data-theme^='material'] .md-view h2 { font-size: 1.5rem; font-weight: 400; }
+:root[data-theme^='material'] .md-view h3 { font-size: 1.375rem; font-weight: 400; }
+:root[data-theme^='material'] .md-view h4 { font-size: 1.125rem; }
+:root[data-theme^='material'] .md-view h5 { font-size: 1rem; color: var(--m-on-surface-variant); }
+:root[data-theme^='material'] .md-view strong { font-weight: 650; }
+:root[data-theme^='material'] .md-view li::marker { color: var(--m-primary); }
+:root[data-theme^='material'] .md-view li + li { margin-top: 0.25rem; }
+:root[data-theme^='material'] .md-view li .box { color: var(--m-primary); }
+:root[data-theme^='material'] .md-view code { font-family: var(--m-mono); font-size: 0.875em; background: var(--m-surface-highest); border-radius: 6px; padding: 0.1rem 0.35rem; letter-spacing: 0; }
+:root[data-theme^='material'] .md-view pre { background: var(--m-surface-highest); border-radius: var(--r-md); padding: 0.875rem 1rem; font: 0.875rem/1.6 var(--m-mono); letter-spacing: 0; }
+:root[data-theme^='material'] .md-view pre code { background: none; padding: 0; font-size: inherit; }
+:root[data-theme^='material'] .md-view a { color: var(--m-primary); text-underline-offset: 0.2em; text-decoration-thickness: from-font; }
+:root[data-theme^='material'] :is(.timebox .hist-row, .fab, .handoff-at, .note footer) { font-variant-numeric: tabular-nums; }
+:root[data-theme^='material'] .md-view blockquote {
+  border-left: 0; padding: 0.75rem 1rem 0.75rem 1.25rem; border-radius: 4px var(--r-md) var(--r-md) 4px;
+  background: var(--m-surface-container); box-shadow: inset 4px 0 0 var(--m-primary); color: var(--m-on-surface-variant);
+}
+:root[data-theme^='material'] .md-view hr { border-top-color: var(--m-outline-variant); margin: 1.5rem 0; }
+:root[data-theme^='material'] .md-img { border-radius: var(--r-md); }
+:root[data-theme^='material'] .wikilink { background: var(--m-secondary-container); color: var(--m-on-secondary-container); border-radius: 6px; padding: 0 0.3rem; }
+:root[data-theme^='material'] .toc { background: var(--m-surface-container); border-radius: var(--r-md); padding: 0.75rem 1rem; gap: 0.125rem; }
+:root[data-theme^='material'] .toc-item { color: var(--m-on-surface-variant); border-radius: 4px; background-color: transparent; padding: 0.25rem 0; }
+:root[data-theme^='material'] .md-tools { gap: 0.125rem; }
+:root[data-theme^='material'] .md-tools button { min-width: 2.5rem; height: 2.5rem; border-radius: 1.25rem; color: var(--m-on-surface-variant); background-color: transparent; }
+:root[data-theme^='material'] .md-tools button:not(:disabled):active { transform: none; }
+
+/* ---------- смена раздела и спейса: «fade through» ----------
+   Старый экран уже заменён, новый проявляется и чуть подрастает. Класс ставит js только при смене раздела. */
+:root[data-theme^='material'] .content.view-in > * { animation: m-fade-through 220ms var(--m-emph-in) both; }
+:root[data-theme^='material'] .content.view-in > :nth-child(2) { animation-delay: 25ms; }
+:root[data-theme^='material'] .content.view-in > :nth-child(n + 3) { animation-delay: 45ms; }
+@keyframes m-fade-through { from { opacity: 0; transform: translateY(4px); } }
+:root[data-theme^='material'] .toolbar h1.glitch { animation: m-title-in 240ms var(--m-emph-in); }
+@keyframes m-title-in { from { opacity: 0; transform: translateY(0.25rem); } }
+
+/* ---------- полосы прокрутки ---------- */
+:root[data-theme^='material'] ::-webkit-scrollbar { width: 12px; height: 12px; }
+:root[data-theme^='material'] ::-webkit-scrollbar-thumb { background: color-mix(in srgb, var(--m-on-surface-variant) 38%, transparent); background-clip: padding-box; border: 3px solid transparent; }
+:root[data-theme^='material'] ::-webkit-scrollbar-thumb:hover { background: color-mix(in srgb, var(--m-on-surface-variant) 60%, transparent); background-clip: padding-box; }
+:root[data-theme^='material'] ::-webkit-scrollbar-thumb:active { background: var(--m-primary); background-clip: padding-box; }
+
+/* ---------- компьютер ----------
+   Слева рейка разделов (Navigation rail), правее панель спейсов (Navigation drawer),
+   содержимое — на отдельном листе со скруглёнными углами поверх surface-container. */
+@media (min-width: 761px) {
+  html[data-theme^='material'] { scroll-padding-top: 6rem; }
+  :root[data-theme^='material'] body { background: var(--m-surface-container); }
+  :root[data-theme^='material'] .sidebar { display: contents; }
+  :root[data-theme^='material'] .app {
+    height: 100dvh; min-height: 30rem;
+    grid-template-columns: 5.5rem 18rem minmax(0, 1fr);
+    grid-template-rows: auto minmax(0, max-content) minmax(0, 1fr) auto;
+    grid-template-areas: 'rail brand main' 'rail spaces main' 'rail quick main' 'rail foot main';
+    background: var(--m-surface-container);
+  }
+  :root[data-theme^='material'] .main {
+    grid-area: main; position: relative; min-height: 0; overflow-y: auto; overscroll-behavior: contain;
+    margin: 0.75rem 0.75rem 0.75rem 0; border-radius: var(--m-xl); background: var(--m-surface);
+  }
+  :root[data-theme^='material'] .brand { grid-area: brand; padding: 1.5rem 1.75rem 0.75rem; text-align: left; }
+  :root[data-theme^='material'] .spaces {
+    grid-area: spaces; flex-direction: column; flex-wrap: nowrap; justify-content: flex-start; gap: 0;
+    padding: 0 0.75rem; overflow-y: auto;
+  }
+  :root[data-theme^='material'] .space { min-height: 3.5rem; border-radius: 1.75rem; padding: 0 1.5rem 0 1rem; }
+  :root[data-theme^='material'] .space-row { gap: 0; }
+  :root[data-theme^='material'] .add-space .space-name { display: inline; }
+  :root[data-theme^='material'] .quick { grid-area: quick; margin: 0; padding: 0.75rem 0.75rem 0; overflow-y: auto; gap: 0; }
+  :root[data-theme^='material'] .quick:not(:empty) { border-top: 1px solid var(--m-outline-variant); margin: 0.5rem 1.75rem 0; padding: 0.75rem 0 0; }
+  :root[data-theme^='material'] .quick-title { padding: 0 1rem; margin: 0 0 0.25rem; min-height: 2.5rem; display: flex; align-items: center; }
+  :root[data-theme^='material'] .quick-item { min-height: 3rem; padding: 0 1rem; gap: 0.75rem; }
+  :root[data-theme^='material'] .side-foot {
+    grid-area: foot; position: static; flex-direction: column; gap: 0; margin: 0; padding: 0.5rem 0.75rem 1rem;
+  }
+  :root[data-theme^='material'] .side-foot .foot-btn { min-height: 3rem; padding: 0 1rem; gap: 0.75rem; font-size: 0.875rem; font-weight: 500; letter-spacing: 0.007em; }
+  :root[data-theme^='material'] .side-foot .foot-label, :root[data-theme^='material'] .sync-btn .foot-label { display: inline; }
+  :root[data-theme^='material'] .views {
+    grid-area: rail; flex-direction: column; align-items: stretch; justify-content: flex-start; gap: 0.75rem;
+    padding: 1.75rem 0 1rem; border-radius: 0; background: none;
+  }
+  :root[data-theme^='material'] .views .view { min-height: 3.5rem; width: 100%; }
+  :root[data-theme^='material'] .toolbar {
+    flex-direction: row; justify-content: space-between; align-items: center; gap: 1.5rem; text-align: left;
+    padding: 1.5rem max(2rem, calc((100% - var(--col)) / 2 + 2rem)) 1rem;
+  }
+  :root[data-theme^='material'] .toolbar h1 { flex: 1; text-align: left; font-size: 2rem; line-height: 1.2; }
+  :root[data-theme^='material'] .search { width: min(22rem, 38%); }
+  :root[data-theme^='material'] .content { padding: 0.5rem 2rem 7rem; }
+  :root[data-theme^='material'] .fab { right: 2.25rem; bottom: 2.25rem; }
+}
+
+/* Средний экран: рейка слева, спейсы — фильтр-чипами над листом. */
+@media (min-width: 761px) and (max-width: 1099px) {
+  :root[data-theme^='material'] .app {
+    grid-template-columns: 5.5rem minmax(0, 1fr);
+    grid-template-rows: auto auto minmax(0, 1fr) auto;
+    grid-template-areas: 'brand spaces' 'rail quick' 'rail main' 'foot main';
+  }
+  :root[data-theme^='material'] .brand { padding: 1.4rem 0 0; text-align: center; font-size: 1rem; line-height: 1.5; }
+  :root[data-theme^='material'] .spaces { flex-direction: row; flex-wrap: wrap; gap: 0.5rem; padding: 1rem 0.75rem 0.25rem 0; overflow: visible; }
+  :root[data-theme^='material'] .space-row { gap: 0.125rem; }
+  :root[data-theme^='material'] .space { min-height: 2rem; padding: 0 1rem 0 0.5rem; border-radius: 0.5rem; gap: 0.5rem; box-shadow: inset 0 0 0 1px var(--m-outline-variant); }
+  :root[data-theme^='material'] .space.on { box-shadow: none; }
+  :root[data-theme^='material'] .space .dot { margin: 0 0.125rem; width: 0.625rem; height: 0.625rem; }
+  :root[data-theme^='material'] .space-edit { width: 2rem; height: 2rem; }
+  :root[data-theme^='material'] .add-space .space-name { display: none; }
+  :root[data-theme^='material'] .add-space { padding: 0 0.5rem; }
+  :root[data-theme^='material'] .quick:not(:empty) {
+    flex-direction: row; flex-wrap: wrap; align-items: center; gap: 0.5rem; border: 0; margin: 0; padding: 0.25rem 0.75rem 0.25rem 0;
+  }
+  :root[data-theme^='material'] .quick-title { padding: 0 0.25rem 0 0; margin: 0; min-height: 2rem; }
+  :root[data-theme^='material'] .quick-item { min-height: 2rem; padding: 0 0.75rem 0 0.5rem; gap: 0.5rem; border-radius: 0.5rem; box-shadow: inset 0 0 0 1px var(--m-outline-variant); }
+  :root[data-theme^='material'] .views { padding-top: 1rem; }
+  :root[data-theme^='material'] .side-foot { align-items: center; padding: 0.5rem 0 1rem; gap: 0.25rem; }
+  :root[data-theme^='material'] .side-foot .foot-btn { width: 3.5rem; min-height: 2.5rem; padding: 0; justify-content: center; }
+  :root[data-theme^='material'] .side-foot .foot-label, :root[data-theme^='material'] .sync-btn .foot-label { display: none; }
+  :root[data-theme^='material'] .toolbar { flex-wrap: wrap; }
+}
+
+/* Невысокий экран ноутбука: рейка и панель компактнее, чтобы всё помещалось без прокрутки. */
+@media (min-width: 1100px) and (max-height: 820px) {
+  :root[data-theme^='material'] .views { gap: 0.25rem; padding-top: 1rem; }
+  :root[data-theme^='material'] .space { min-height: 3rem; }
+  :root[data-theme^='material'] .side-foot .foot-btn { min-height: 2.5rem; }
+}
+
+/* ---------- телефон ----------
+   Сверху — строка поиска (закреплена), под ней спейсы фильтр-чипами, затем крупный заголовок и действия.
+   Внизу — панель навигации: пилюля-индикатор вокруг значка, подпись под ним. */
+@media (max-width: 760px) {
+  html[data-theme^='material'] { scroll-padding-top: 5rem; }
+  :root[data-theme^='material'] .sidebar, :root[data-theme^='material'] .main, :root[data-theme^='material'] .toolbar { display: contents; }
+  :root[data-theme^='material'] .app {
+    display: grid; min-height: 100dvh; align-content: start;
+    grid-template-columns: 1rem minmax(0, 1fr) auto 1rem;
+    grid-template-areas: '. search search .' 'spaces spaces spaces spaces' '. title foot .' 'quick quick quick quick' '. content content .';
+  }
+  :root[data-theme^='material'] .brand { display: none; }
+  :root[data-theme^='material'] .search {
+    grid-area: search; position: sticky; top: calc(0.5rem + env(safe-area-inset-top)); z-index: 8;
+    width: auto; margin-top: calc(0.5rem + env(safe-area-inset-top));
+  }
+  /* Под закреплённой строкой поиска — полоса цвета фона, чтобы список не просвечивал вокруг неё. */
+  :root[data-theme^='material'] .search::before {
+    content: ''; position: absolute; z-index: -1; left: -1rem; right: -1rem; top: -2rem; bottom: -1rem;
+    background: linear-gradient(var(--m-surface) calc(100% - 1rem), color-mix(in srgb, var(--m-surface) 0%, transparent)); pointer-events: none;
+  }
+  :root[data-theme^='material'] .search::after {
+    content: ''; position: absolute; z-index: -1; inset: 0; border-radius: inherit; background: inherit;
+  }
+  :root[data-theme^='material'] .spaces {
+    grid-area: spaces; flex-direction: row; flex-wrap: nowrap; gap: 0.5rem; overflow-x: auto; scrollbar-width: none;
+    padding: 0.75rem 1rem 0.25rem;
+  }
+  :root[data-theme^='material'] .spaces::-webkit-scrollbar { display: none; }
+  :root[data-theme^='material'] .space-row { flex: none; gap: 0.125rem; }
+  :root[data-theme^='material'] .space {
+    flex: none; white-space: nowrap; min-height: 2rem; padding: 0 1rem 0 0.5rem; gap: 0.5rem; border-radius: 0.5rem;
+    box-shadow: inset 0 0 0 1px var(--m-outline-variant);
+  }
+  :root[data-theme^='material'] .space.on { box-shadow: none; }
+  :root[data-theme^='material'] .space .dot { margin: 0 0.125rem; width: 0.625rem; height: 0.625rem; }
+  :root[data-theme^='material'] .space-edit { width: 2rem; height: 2rem; }
+  :root[data-theme^='material'] .add-space { padding: 0 0.5rem; }
+  :root[data-theme^='material'] .toolbar h1 {
+    grid-area: title; align-self: center; padding: 1.25rem 0 1rem; font-size: 1.75rem; line-height: 1.25;
+    white-space: normal; overflow-wrap: anywhere;
+  }
+  :root[data-theme^='material'] .side-foot {
+    grid-area: foot; align-self: center; position: static; flex-direction: row; gap: 0; margin: 0 -0.5rem 0 0.5rem; padding: 0; background: none;
+  }
+  :root[data-theme^='material'] .side-foot .foot-btn { width: 3rem; height: 3rem; min-height: 0; padding: 0; justify-content: center; border-radius: 50%; }
+  :root[data-theme^='material'] .quick {
+    grid-area: quick; flex-direction: row; flex-wrap: nowrap; align-items: center; gap: 0.5rem; margin: 0 0 1rem;
+    padding: 0 1rem; overflow-x: auto; scrollbar-width: none;
+  }
+  :root[data-theme^='material'] .quick:empty { display: none; }
+  :root[data-theme^='material'] .quick::-webkit-scrollbar { display: none; }
+  :root[data-theme^='material'] .quick-title { flex: none; margin: 0; padding: 0; font-size: 0.75rem; }
+  :root[data-theme^='material'] .quick .quick-item {
+    flex: none; flex-direction: row; white-space: nowrap; min-height: 2rem; padding: 0 0.75rem 0 0.5rem; gap: 0.5rem;
+    border-radius: 0.5rem; box-shadow: inset 0 0 0 1px var(--m-outline-variant);
+  }
+  :root[data-theme^='material'] .content {
+    grid-area: content; max-width: none; margin: 0; padding: 0.25rem 0 calc(11rem + env(safe-area-inset-bottom));
+  }
+  :root[data-theme^='material'] .views {
+    position: fixed; z-index: 10; left: 0; right: 0; bottom: 0;
+    display: flex; flex-direction: row; justify-content: space-around; gap: 0;
+    padding: 0.75rem 0 calc(1rem + env(safe-area-inset-bottom));
+    background: var(--m-surface-container); box-shadow: none;
+    -webkit-backdrop-filter: none; backdrop-filter: none;
+  }
+  /* Семь вкладок на 390 px: подпись «Календарь» шире ячейки и заходит в свободное место соседей, поэтому без разрядки. */
+  :root[data-theme^='material'] .views .view { flex: 1 1 0; min-width: 0; min-height: 3.25rem; padding: 0; font-size: 0.6875rem; letter-spacing: 0; }
+  :root[data-theme^='material'] .views .view::before, .views .view > .m-ripple { width: min(4rem, calc(100% - 0.375rem)); margin-left: 0; transform: translateX(-50%); }
+  :root[data-theme^='material'] .views .view.just-on::before { animation-name: m-ind-in-phone; }
+  @keyframes m-ind-in-phone { from { transform: translateX(-50%) scaleX(0.3); opacity: 0.5; } }
+  :root[data-theme^='material'] .toast { bottom: calc(6rem + env(safe-area-inset-bottom)); left: 1rem; right: 1rem; max-width: none; transform: translateY(0.75rem); }
+  :root[data-theme^='material'] .toast.on { transform: none; }
+  :root[data-theme^='material'] .toast > span { flex: 1; }
+  :root[data-theme^='material'] .fab {
+    right: 1rem; bottom: calc(6.25rem + env(safe-area-inset-bottom)); width: 3.5rem; padding: 0; justify-content: center;
+  }
+  /* Пока на экране снекбар, кнопка поднимается над ним, как в Android. */
+  :root[data-theme^='material'] body:has(.toast.on) .fab { transform: translateY(-4.25rem); }
+  :root[data-theme^='material'] .fab span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+  :root[data-theme^='material'] .cell { min-height: 3.75rem; padding: 0.25rem; }
+  :root[data-theme^='material'] .ev { height: 5px; font-size: 0; }
+
+  /* Нижний лист: скругление 28 сверху, ручка для перетаскивания, выезжает снизу. */
+  :root[data-theme^='material'] .sheet {
+    left: 0; right: 0; top: auto; bottom: 0; width: auto; max-height: 90dvh;
+    padding: 2.25rem 1.25rem calc(1.5rem + env(safe-area-inset-bottom)); border-radius: var(--m-xl) var(--m-xl) 0 0;
+    background: var(--m-surface-low); transform: translateY(100%);
+    transition: opacity 150ms linear 80ms, transform 240ms var(--m-emph), visibility 0s 240ms;
+  }
+  :root[data-theme^='material'] .sheet-open .sheet { transform: translateY(0); transition: opacity 100ms linear, transform 450ms var(--m-emph-in), visibility 0s; }
+  :root[data-theme^='material'] .sheet::before {
+    content: ''; position: absolute; top: 0.875rem; left: 50%; width: 2rem; height: 4px; margin-left: -1rem;
+    border-radius: 2px; background: color-mix(in srgb, var(--m-on-surface-variant) 40%, transparent);
+  }
+  :root[data-theme^='material'] .sheet-x { top: 1.25rem; right: 0.5rem; }
+}
+@media (max-width: 360px) {
+  /* Узкий телефон: подпись только у выбранной вкладки, остальные — значком. */
+  :root[data-theme^='material'] .views .view:not(.on) span {
+    position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap;
+  }
+  :root[data-theme^='material'] .views .view { justify-content: flex-start; }
+}
+
+/* ---------- общая ссылка ---------- */
+:root[data-theme^='material'] .share-page { background: var(--m-surface-container); }
+:root[data-theme^='material'] .share { border-radius: var(--m-xl); background: var(--m-surface); box-shadow: none; }
+:root[data-theme^='material'] .share-title { font-size: clamp(1.75rem, 4vw, 2.25rem); line-height: 1.25; font-weight: 400; letter-spacing: 0; }
+:root[data-theme^='material'] .share-meta, :root[data-theme^='material'] .share-status { color: var(--m-on-surface-variant); font-size: 0.875rem; letter-spacing: 0.01em; }
+:root[data-theme^='material'] .share-code input { font-family: var(--m-mono); }
+
+/* ---------- доступность ---------- */
+@media (prefers-contrast: more) {
+  :root[data-theme^='material'] { --text-3: var(--m-on-surface-variant); --line: var(--m-outline); --m-outline-variant: var(--m-outline); }
+}
+@media (prefers-reduced-motion: reduce) {
+  :root[data-theme^='material'] .content.view-in > *, :root[data-theme^='material'] .toolbar h1.glitch { animation: none; }
+  :root[data-theme^='material'] .toast { transform: translate(-50%, 0); }
+}
+@media (prefers-reduced-transparency: reduce) {
+  :root[data-theme^='material'] .toolbar, :root[data-theme^='material'] .views { background: var(--m-surface-container); }
+}

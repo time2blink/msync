@@ -2,7 +2,7 @@
 // Отдельным файлом, а не в index.html: политика безопасности (CSP) запрещает встроенные скрипты.
 try {
   var t = localStorage.getItem('msync-theme');
-  var known = ['light', 'dark', 'rose-dawn', 'rose-pine', 'nord', 'dracula', 'tokyo-night', 'neon', 'neon-hud', 'neon-light', 'neon-hud-light'];
+  var known = ['light', 'dark', 'rose-dawn', 'rose-pine', 'nord', 'dracula', 'tokyo-night', 'neon', 'neon-hud', 'neon-light', 'neon-hud-light', 'material', 'material-dark'];
   if (known.indexOf(t) >= 0) document.documentElement.dataset.theme = t;
   else if (t) localStorage.removeItem('msync-theme'); // тема, которой больше нет (например, «Заливка»): как в системе
   var z = localStorage.getItem('msync-size');

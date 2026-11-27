@@ -8,6 +8,7 @@ import '../core/features.js';
 import '../core/images.js';
 import '../core/time.js';
 import '../core/share.js';
+import './ripple.js';
 // Интерфейс.
 
   const S = MS.store;
@@ -153,6 +154,15 @@ import '../core/share.js';
     }
     const c = $('#content');
     c.className = 'content view-' + (query ? 'search' : view);
+    // Смена раздела или спейса: новый экран проявляется (стили есть только у тем «Material You»).
+    const vkey = (query ? 'search' : view) + '|' + MS.cfg.space;
+    if (shownView !== null && shownView !== vkey) {
+      c.classList.add('view-in');
+      if (shownTab !== view) { const on = $('#views .view.on'); if (on) on.classList.add('just-on'); }
+    }
+    const fabWas = shownView !== null && shownView !== vkey;
+    shownView = vkey; shownTab = view;
+    $('#fab').hidden = true;
     if (isVault() && !MS.vault) { c.innerHTML = vaultGate(); const i = $('input', c); if (i) i.focus(); return; }
     if (!doc) { c.innerHTML = ''; return; }
     c.innerHTML = query ? searchView(doc)
@@ -166,9 +176,24 @@ import '../core/share.js';
     if (isVault() && MS.vault && MS.sync.state.vaultConflict) c.insertAdjacentHTML('afterbegin', vaultConflictBanner());
     shownConflict = MS.sync.state.vaultConflict;
     if (focusAfter) { const el = $(focusAfter, c); if (el) el.focus(); focusAfter = null; }
+    syncFab(c, fabWas);
   }
   let shownConflict = false;
   let shownSpace = null;
+  let shownView = null;
+  let shownTab = null;
+
+  // Плавающая кнопка тем «Material You»: главное действие экрана — новая заметка или новая задача.
+  // В остальных темах кнопка скрыта стилями.
+  function syncFab(c, animate) {
+    const fab = $('#fab');
+    const note = $('[data-act="new-note"]', c);
+    const add = note ? null : $('.add input', c);
+    fab.hidden = !(note || add);
+    const label = note ? 'Новая заметка' : 'Новая задача';
+    if (fab.dataset.label !== label) { fab.dataset.label = label; fab.innerHTML = `${icon('plus', 24)}<span>${label}</span>`; }
+    if (animate && !fab.hidden && !reduced()) { fab.classList.remove('fab-in'); void fab.offsetWidth; fab.classList.add('fab-in'); }
+  }
 
   // ---------- задачи ----------
   function taskRow(t, opts = {}) {
@@ -1083,6 +1108,8 @@ import '../core/share.js';
     ['neon-hud', 'Киберпанк HUD', ['#08070f', '#12101f', '#ece9ff', '#3ff3ff']],
     ['neon-light', 'Киберпанк светлая', ['#d9d8e5', '#f8f7fc', '#1b1930', '#c4105f']],
     ['neon-hud-light', 'Киберпанк HUD светлая', ['#d9d8e5', '#f8f7fc', '#1b1930', '#00a9c7']],
+    ['material', 'Material You', ['#efeef4', '#fbfbfe', '#1b1b20', '#4b5bdb']],
+    ['material-dark', 'Material You тёмная', ['#1e1f24', '#131418', '#e4e2e8', '#b9c3ff']],
   ];
   const readTheme = () => { try { return localStorage.getItem('msync-theme') || 'auto'; } catch { return 'auto'; } };
   // Темы «Киберпанк»: строка состояния телефона и рамка окна браузера — под цвет фона темы.
@@ -1090,12 +1117,37 @@ import '../core/share.js';
   function paintThemeColor() {
     const metas = document.querySelectorAll('meta[name="theme-color"]');
     const theme = document.documentElement.dataset.theme;
+    clearTimeout(paintTimer);
+    // Темы «Material You»: цвет фона выводится из цвета спейса и плавно меняется вместе с ним,
+    // поэтому берём готовый цвет страницы сейчас и ещё раз после перехода.
+    if (theme && theme.startsWith('material')) {
+      const apply = () => {
+        const c = cssToHex(getComputedStyle(document.body).backgroundColor);
+        metas.forEach((m) => { if (!m.dataset.def) m.dataset.def = m.content; m.content = c; });
+      };
+      apply();
+      paintTimer = setTimeout(apply, 480);
+      return;
+    }
     if (theme && theme.startsWith('neon')) {
       const c = theme.endsWith('-light') ? '#d9d8e5' : '#08070f';
       metas.forEach((m) => { if (!m.dataset.def) m.dataset.def = m.content; m.content = c; });
       return;
     }
     metas.forEach((m) => { if (m.dataset.def) m.content = m.dataset.def; });
+  }
+
+  let paintTimer = 0;
+  // Любой цвет CSS (в том числе oklch) → #rrggbb: так его понимает строка состояния телефона.
+  let probe = null;
+  function cssToHex(color) {
+    if (!probe) { const cv = document.createElement('canvas'); cv.width = cv.height = 1; probe = cv.getContext('2d', { willReadFrequently: true }); }
+    probe.clearRect(0, 0, 1, 1);
+    probe.fillStyle = '#000';
+    probe.fillStyle = color;
+    probe.fillRect(0, 0, 1, 1);
+    const [r, g, b] = probe.getImageData(0, 0, 1, 1).data;
+    return '#' + [r, g, b].map((v) => v.toString(16).padStart(2, '0')).join('');
   }
 
   function setTheme(id) {
@@ -1624,6 +1676,16 @@ import '../core/share.js';
       calDay = cell.dataset.day;
       renderMain();
     });
+
+    $('#fab').addEventListener('click', () => {
+      const note = $('[data-act="new-note"]', c);
+      if (note) { note.click(); return; }
+      const i = $('.add input', c);
+      if (!i) return;
+      i.scrollIntoView({ block: 'center', behavior: reduced() ? 'auto' : 'smooth' });
+      i.focus({ preventScroll: true });
+    });
+    $('#fab').addEventListener('animationend', (e) => e.currentTarget.classList.remove('fab-in'));
 
     $('#scrim').addEventListener('click', closeSheet);
     $('#sheet').addEventListener('click', (e) => { if (e.target.closest('[data-close]')) closeSheet(); });
