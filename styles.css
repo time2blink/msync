@@ -886,6 +886,16 @@ h1, h2, h3 { text-wrap: balance; }
 .md-view pre { background: var(--hover); padding: 0.6rem 0.8rem; border-radius: 10px; overflow-x: auto; }
 .md-view pre code { background: none; padding: 0; }
 .md-view a { color: var(--accent-text); }
+/* Нумерованные и вложенные списки, цитаты, разделитель, отступы между блоками. */
+.md-view h5 { margin: 0.8rem 0 0.3rem; letter-spacing: -0.01em; }
+.md-view ol { padding-left: 1.6rem; list-style: decimal; }
+.md-view ul ul, .md-view ol ul { list-style: circle; }
+.md-view li > :is(ul, ol) { margin: 0.15rem 0 0.25rem; }
+.md-view li.check-li { list-style: none; margin-left: -1.2rem; }
+.md-view li.check-li.done { color: var(--text-2); }
+.md-view blockquote { margin: 0; padding: 0.15rem 0 0.15rem 0.9rem; border-left: 3px solid var(--line); color: var(--text-2); }
+.md-view hr { border: 0; border-top: 1px solid var(--line); margin: 1rem 0; }
+.md-view > :is(p, ul, ol, pre, blockquote) + :is(p, ul, ol, pre, blockquote) { margin-top: 0.6rem; }
 .note-mode { align-self: flex-start; }
 .note-mode button.on { background: var(--accent); color: #fff; }
 

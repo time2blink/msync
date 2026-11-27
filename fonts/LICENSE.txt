@@ -1,0 +1,6 @@
+Шрифты тем «Киберпанк» и «Киберпанк HUD». Все гарнитуры распространяются по SIL Open Font License 1.1.
+Golos Text — Copyright 2019 The Golos Text Project Authors (https://github.com/googlefonts/golos-text)
+Tektur — Copyright 2023 The Tektur Project Authors (https://www.github.com/hyvyys/Tektur)
+JetBrains Mono — Copyright 2020 The JetBrains Mono Project Authors (https://github.com/JetBrains/JetBrainsMono)
+Файлы взяты из пакетов @fontsource-variable/golos-text, tektur и jetbrains-mono версии 5.3.0.
+Текст лицензии: https://openfontlicense.org

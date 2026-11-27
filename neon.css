@@ -1,0 +1,611 @@
+/* ---------- темы «Киберпанк» и «Киберпанк HUD» ----------
+   (внутренние имена neon и neon-hud; HUD отличается только раскладкой на широком экране)
+   Ночной город и HUD-терминал: тёмный фон с заревом, цвет спейса светится неоном,
+   панели со срезанными углами, цифры моноширинным шрифтом. При смене спейса название «сбоит».
+   Все правила только под :root[data-theme^='neon'], остальные темы файл не трогает.
+   Шрифты: Tektur (заголовки и элементы управления), JetBrains Mono (цифры и даты), Golos Text (текст). */
+
+@font-face {
+  font-family: 'Tektur'; font-style: normal; font-display: swap; font-weight: 400 900; font-stretch: 75% 100%;
+  src: url(fonts/tektur-cyrillic-standard-normal.woff2) format('woff2');
+  unicode-range: U+0301, U+0400-045F, U+0490-0491, U+04B0-04B1, U+2116;
+}
+@font-face {
+  font-family: 'Tektur'; font-style: normal; font-display: swap; font-weight: 400 900; font-stretch: 75% 100%;
+  src: url(fonts/tektur-latin-standard-normal.woff2) format('woff2');
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+@font-face {
+  font-family: 'JetBrains Mono'; font-style: normal; font-display: swap; font-weight: 100 800;
+  src: url(fonts/jetbrains-mono-cyrillic-wght-normal.woff2) format('woff2');
+  unicode-range: U+0301, U+0400-045F, U+0490-0491, U+04B0-04B1, U+2116;
+}
+@font-face {
+  font-family: 'JetBrains Mono'; font-style: normal; font-display: swap; font-weight: 100 800;
+  src: url(fonts/jetbrains-mono-latin-wght-normal.woff2) format('woff2');
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+/* Текст интерфейса — Golos Text. */
+@font-face {
+  font-family: 'Golos Neon'; font-style: normal; font-display: swap; font-weight: 400 900;
+  src: url(fonts/golos-text-cyrillic-wght-normal.woff2) format('woff2');
+  unicode-range: U+0301, U+0400-045F, U+0490-0491, U+04B0-04B1, U+2116;
+}
+@font-face {
+  font-family: 'Golos Neon'; font-style: normal; font-display: swap; font-weight: 400 900;
+  src: url(fonts/golos-text-latin-wght-normal.woff2) format('woff2');
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+
+/* ---------- цвета ----------
+   Тема всегда тёмная: неон на светлом фоне не светится.
+   --neon — цвет спейса, осветлённый для текста и линий на тёмном. --hot — второй, постоянный неон. */
+:root[data-theme^='neon'] {
+  --void: #08070f;
+  --neon: color-mix(in srgb, var(--accent) 62%, #fff);
+  --glow: color-mix(in srgb, var(--accent) 75%, transparent);
+  --hot: #ff2d95;
+  --edge: color-mix(in srgb, var(--accent) 55%, #4a4466);
+
+  --bg: var(--void);
+  --surface: #12101f;
+  --text: #ece9ff;
+  --text-2: #b0abd0;
+  --text-3: #8f89b5; /* 4.5:1 и больше на панели */
+  --line: rgba(190, 180, 255, 0.12);
+  --hover: color-mix(in srgb, var(--accent) 14%, transparent);
+  --danger: #ff4d6d;
+  --tint: color-mix(in srgb, var(--accent) 10%, var(--surface));
+  --tint-strong: color-mix(in srgb, var(--accent) 22%, var(--surface));
+  --accent-text: var(--neon);
+  --chrome: rgba(8, 7, 15, 0.82);
+  --shadow-card: none;
+  --shadow-float: 0 0 0 1px var(--edge), 0 12px 32px rgba(0, 0, 0, 0.6);
+  --shadow-sheet: 0 0 0 1px var(--edge), 0 0 40px color-mix(in srgb, var(--accent) 22%, transparent), 0 30px 80px rgba(0, 0, 0, 0.75);
+  --r-lg: 2px; --r-md: 2px; --r-sm: 2px;
+  --hud: 'Tektur', 'Golos Neon', system-ui, sans-serif;
+  --mono: 'JetBrains Mono', ui-monospace, monospace;
+  --cut: 12px;
+  --rim: rgba(190, 180, 255, 0.17); /* рамка панелей */
+  /* Роли поверхностей и текста. Светлая тема задаёт им другие значения, правила ниже не меняются. */
+  --strong: #fff;          /* самый яркий текст: название, активный пункт */
+  --solid: color-mix(in srgb, var(--accent) 82%, #000); /* заливка цветом спейса под белым текстом: 5.3:1 и выше у всех цветов */
+  --on-solid: #fff;
+  --cyan: #3ff3ff;         /* только для эффектов, не для текста */
+  --console: rgba(11, 10, 22, 0.9);
+  --rail-tint: rgba(255, 255, 255, 0.015);
+  --control: #15132a;      /* фон кнопки и поиска */
+  --control-focus: #18152f;
+  --sheet-bg: #110f1e;
+  --field: rgba(255, 255, 255, 0.05);
+  --field-focus: rgba(255, 255, 255, 0.07);
+  --field-row: rgba(255, 255, 255, 0.03);
+  --field-rim: var(--rim);
+  --toast-bg: #16132a;
+  --bar-bg: rgba(12, 10, 24, 0.94);
+  --bar-solid: #0c0a18;
+  --fade: rgba(11, 10, 22, 0.96);
+  --fade-0: rgba(11, 10, 22, 0);
+  --scan: rgba(255, 255, 255, 0.028);
+  --scrim: rgba(4, 3, 10, 0.7);
+  --title-shadow: 0 0 2px var(--neon), 0 0 16px var(--glow), 0 0 34px color-mix(in srgb, var(--accent) 40%, transparent);
+  --halo: 0.22;            /* сила свечения за окном */
+  color-scheme: dark;
+  font-family: 'Golos Neon', system-ui, sans-serif;
+  background: var(--void);
+}
+
+/* ---------- основа: зарево города и строки развёртки ---------- */
+:root[data-theme^='neon'] body {
+  background:
+    radial-gradient(52rem 34rem at -8% -10%, color-mix(in srgb, var(--accent) 26%, transparent), transparent 70%),
+    radial-gradient(44rem 30rem at 108% 110%, color-mix(in srgb, var(--hot) 13%, transparent), transparent 70%),
+    var(--void);
+  background-attachment: fixed;
+}
+:root[data-theme^='neon'] body::after {
+  content: ''; position: fixed; inset: 0; z-index: 19; pointer-events: none;
+  background: repeating-linear-gradient(0deg, var(--scan) 0 1px, transparent 1px 3px);
+}
+:root[data-theme^='neon'] :focus-visible { outline: 2px solid var(--neon); outline-offset: 2px; border-radius: 0; }
+:root[data-theme^='neon'] ::selection { background: color-mix(in srgb, var(--hot) 45%, transparent); }
+:root[data-theme^='neon'] :is(.count, .chip, .num, .ev, .cal-week, .list-date, .handoff-at, .more, .note footer, .tagchip .count) {
+  font-family: var(--mono); letter-spacing: -0.02em;
+}
+
+/* Панели со срезанными углами. */
+/* ---------- срезанные углы с рамкой ----------
+   Форма и линии считаются на самом элементе, поэтому у каждого свой размер среза:
+   --tr — верхний правый угол, --bl — нижний левый (0 — без среза), --bc — цвет рамки, --fill — фон.
+   Рамка по прямым сторонам — inset-тень, по срезам — линия с той стороны, что остаётся видимой. */
+:root[data-theme^='neon'] :is(.note, .card, .handoff, .offdays, .timebox, .vault-fix, .tasks, .add, .search, .btn, .cal-grid, .sheet) {
+  --tr: var(--cut); --bl: var(--cut); --bc: var(--rim); --fill: var(--surface);
+  border-radius: 0; border: 0;
+  clip-path: polygon(0 0, calc(100% - var(--tr)) 0, 100% var(--tr), 100% 100%, var(--bl) 100%, 0 calc(100% - var(--bl)));
+  background:
+    linear-gradient(to bottom left, transparent 50%, var(--bc) 50%, var(--bc) calc(50% + 1px), transparent calc(50% + 1px)) top right / var(--tr) var(--tr) no-repeat,
+    linear-gradient(to bottom left, transparent calc(50% - 1px), var(--bc) calc(50% - 1px), var(--bc) 50%, transparent 50%) bottom left / var(--bl) var(--bl) no-repeat,
+    var(--fill);
+  box-shadow: inset 0 0 0 1px var(--bc);
+}
+
+/* ---------- название спейса: неон и «сбой» при переключении ---------- */
+:root[data-theme^='neon'] .toolbar h1 {
+  font-family: var(--hud); font-weight: 800; font-stretch: 100%; letter-spacing: 0.01em;
+  color: var(--strong);
+  text-shadow: var(--title-shadow);
+  /* Свечение выходит за буквы: блок не обрезает его, длинное название переносится, а не прячется за многоточием. */
+  overflow: visible; white-space: normal; overflow-wrap: anywhere;
+}
+:root[data-theme^='neon'] .toolbar h1.glitch { animation: neon-glitch 420ms steps(1, end); }
+@keyframes neon-glitch {
+  0% { transform: translateX(-3px) skewX(-8deg); clip-path: inset(0 0 58% 0); text-shadow: -3px 0 var(--hot), 3px 0 var(--cyan); }
+  18% { transform: translateX(4px); clip-path: inset(42% 0 18% 0); text-shadow: 3px 0 var(--hot), -3px 0 var(--cyan); }
+  36% { transform: translateX(-2px) skewX(5deg); clip-path: inset(12% 0 64% 0); }
+  54% { transform: translateX(2px); clip-path: inset(70% 0 4% 0); text-shadow: -2px 0 var(--hot), 2px 0 var(--cyan); }
+  72% { transform: none; clip-path: none; text-shadow: -1px 0 var(--hot), 1px 0 var(--cyan); }
+  100% { transform: none; clip-path: none; }
+}
+
+:root[data-theme^='neon'] .search { --cut: 8px; --fill: var(--control); color: var(--text-3); }
+:root[data-theme^='neon'] .search:focus-within { --bc: var(--neon); --fill: var(--control-focus); color: var(--neon); }
+
+/* ---------- навигация ---------- */
+:root[data-theme^='neon'] .brand { font-family: var(--hud); font-weight: 800; letter-spacing: 0.06em; color: var(--strong); text-shadow: 0 0 14px var(--glow); }
+:root[data-theme^='neon'] :is(.space, .view, .foot-btn) { border-radius: 0; font-family: var(--hud); font-weight: 500; font-stretch: 92%; letter-spacing: 0.01em; }
+:root[data-theme^='neon'] .space.on {
+  background: color-mix(in srgb, var(--c) 22%, transparent); color: var(--strong); font-weight: 700;
+  box-shadow: inset 3px 0 0 var(--c), 0 0 18px color-mix(in srgb, var(--c) 30%, transparent);
+}
+:root[data-theme^='neon'] .space .dot { border-radius: 0; transform: rotate(45deg) scale(0.85); }
+:root[data-theme^='neon'] .space.on .dot { background: var(--c); transform: rotate(45deg) scale(0.85); box-shadow: 0 0 8px var(--c); }
+:root[data-theme^='neon'] .space.on .lockdot { color: var(--strong); }
+:root[data-theme^='neon'] .view .ico { color: var(--text-3); }
+:root[data-theme^='neon'] .view.on {
+  background: linear-gradient(90deg, color-mix(in srgb, var(--accent) 30%, transparent), transparent 85%);
+  color: var(--strong); font-weight: 700; box-shadow: inset 3px 0 0 var(--neon); border: 0;
+}
+:root[data-theme^='neon'] .view.on .ico { color: var(--neon); filter: drop-shadow(0 0 4px var(--glow)); }
+:root[data-theme^='neon'] .quick-title { font-family: var(--mono); font-size: 0.72rem; letter-spacing: 0; color: var(--text-3); }
+:root[data-theme^='neon'] .sync-btn.error { color: var(--danger); }
+:root[data-theme^='neon'] .timer-btn.on { color: var(--neon); }
+@media (hover: hover) {
+  :root[data-theme^='neon'] :is(.space:not(.on), .view:not(.on), .foot-btn, .space-edit, .quick-item):hover { background: var(--hover); color: var(--strong); }
+}
+
+/* ---------- списки и задачи ---------- */
+:root[data-theme^='neon'] :is(.list-head h3, .list-name, .day-title, .cal-head h2, .note h3, .sheet h2, .sheet-title, .sheet h3, .gate h2) {
+  font-family: var(--hud); font-weight: 700; letter-spacing: 0.01em;
+}
+:root[data-theme^='neon'] .count { color: var(--neon); }
+:root[data-theme^='neon'] .tasks { --bl: 0px; }
+:root[data-theme^='neon'] .task, :root[data-theme^='neon'] .task:first-child { border-radius: 0; background: transparent; }
+:root[data-theme^='neon'] .task.dragging, :root[data-theme^='neon'] .task.settling { background: var(--surface); }
+:root[data-theme^='neon'] .add { --tr: 0px; }
+:root[data-theme^='neon'] .tasks:empty + .add, :root[data-theme^='neon'] .add.solo { --tr: var(--cut); }
+/* Строка «Новая задача» под списком: общая рамка со списком, без двойной линии на стыке. */
+:root[data-theme^='neon'] .tasks:not(:empty) + .add { margin-top: -1px; }
+
+/* Отметка — ромб; выполнено — горит цветом спейса. */
+:root[data-theme^='neon'] .check::before { border-radius: 2px; transform: rotate(45deg) scale(0.82); box-shadow: inset 0 0 0 1.5px var(--text-3); }
+:root[data-theme^='neon'] .check:active::before { transform: rotate(45deg) scale(0.76); }
+:root[data-theme^='neon'] .is-done > .check::before { background: var(--solid); box-shadow: inset 0 0 0 1.5px var(--neon), 0 0 12px var(--glow); }
+@media (hover: hover) { :root[data-theme^='neon'] .check:hover::before { box-shadow: inset 0 0 0 1.5px var(--neon), 0 0 10px var(--glow); background: var(--tint); } }
+
+:root[data-theme^='neon'] .chip { border-radius: 0; }
+:root[data-theme^='neon'] .chip.now { background: var(--solid); color: var(--on-solid); box-shadow: 0 0 10px var(--glow); }
+:root[data-theme^='neon'] .chip.late, :root[data-theme^='neon'] .list-date.late { background: color-mix(in srgb, var(--danger) 18%, transparent); color: var(--danger); }
+:root[data-theme^='neon'] .is-pinned .pin { color: var(--neon); filter: drop-shadow(0 0 4px var(--glow)); }
+:root[data-theme^='neon'] .list-date { border-radius: 0; }
+
+/* «Где остановился»: строка передачи смены, как сообщение в терминале. */
+:root[data-theme^='neon'] .handoff { padding: 0.9rem 1.1rem 0.8rem; display: flex; flex-direction: column; gap: 0.35rem; }
+:root[data-theme^='neon'] .handoff::before {
+  content: '> передача смены'; font-family: var(--mono); font-size: 0.72rem; color: var(--neon); letter-spacing: 0;
+}
+:root[data-theme^='neon'] .handoff textarea { min-height: 1.5rem; }
+:root[data-theme^='neon'] .handoff textarea::placeholder { color: var(--text-3); }
+:root[data-theme^='neon'] .handoff-at { position: static; align-self: flex-end; }
+
+/* ---------- кнопки ---------- */
+:root[data-theme^='neon'] :is(.btn, .seg, .seg button, .status-seg, .status-seg button, .tagchip, .icon-btn, .ghost, .md-tools button, .theme-card) { border-radius: 0; }
+:root[data-theme^='neon'] .btn { --cut: 8px; --bc: var(--edge); --fill: var(--control); font-family: var(--hud); font-weight: 600; letter-spacing: 0.02em; }
+:root[data-theme^='neon'] .btn.primary { --bc: var(--neon); --fill: var(--solid); color: var(--on-solid); }
+:root[data-theme^='neon'] .btn.danger { --bc: color-mix(in srgb, var(--danger) 60%, transparent); color: var(--danger); }
+@media (hover: hover) {
+  :root[data-theme^='neon'] .btn:hover { --bc: var(--neon); --fill: color-mix(in srgb, var(--accent) 16%, var(--control)); }
+  :root[data-theme^='neon'] .btn.primary:hover { --fill: color-mix(in srgb, var(--solid) 90%, var(--strong)); }
+  :root[data-theme^='neon'] .btn.danger:hover { --bc: var(--danger); --fill: color-mix(in srgb, var(--danger) 12%, var(--control)); }
+}
+:root[data-theme^='neon'] .note-mode button.on, :root[data-theme^='neon'] .tagchip.open { background: var(--solid); color: var(--on-solid); }
+:root[data-theme^='neon'] .seg button.on, :root[data-theme^='neon'] .status-seg button.on { background: var(--tint-strong); color: var(--strong); box-shadow: inset 0 -2px 0 var(--neon); }
+
+/* ---------- заметки, доска, календарь ---------- */
+@media (hover: hover) { :root[data-theme^='neon'] .note:hover { --bc: var(--neon); --fill: color-mix(in srgb, var(--accent) 8%, var(--surface)); } }
+:root[data-theme^='neon'] .note p.veiled { filter: blur(5px) hue-rotate(40deg); }
+:root[data-theme^='neon'] .cards:empty { border-radius: 0; }
+/* Карточка доски: маленький срез и отступ больше него — угол не заходит на текст и переключатель статуса. */
+:root[data-theme^='neon'] .cards { gap: 0.75rem; }
+:root[data-theme^='neon'] .card { --cut: 9px; padding: 0.85rem 1rem 0.95rem; gap: 0.7rem; }
+:root[data-theme^='neon'] .cal-grid { gap: 1px; padding: 1px; --fill: var(--line); }
+:root[data-theme^='neon'] .cell { background: var(--surface); }
+:root[data-theme^='neon'] .cal-grid.cal-now { --bc: var(--neon); }
+:root[data-theme^='neon'] .num { border-radius: 0; }
+:root[data-theme^='neon'] .today .num { background: var(--solid); color: var(--on-solid); box-shadow: 0 0 12px var(--glow); }
+:root[data-theme^='neon'] .ev { border-radius: 0; }
+:root[data-theme^='neon'] .ev.lst { background: var(--solid); color: var(--on-solid); }
+:root[data-theme^='neon'] .cell.off { background: repeating-linear-gradient(-45deg, transparent 0 6px, color-mix(in srgb, var(--hot) 22%, transparent) 6px 8px), var(--surface); }
+:root[data-theme^='neon'] .cell.off::before { border-radius: 0; background: var(--hot); }
+:root[data-theme^='neon'] .cell.off .num { color: var(--hot); }
+
+/* ---------- окно и уведомление ---------- */
+:root[data-theme^='neon'] .sheet { --cut: 18px; --bc: var(--edge); --fill: var(--sheet-bg); }
+:root[data-theme^='neon'] .scrim { background: var(--scrim); }
+:root[data-theme^='neon'] .toast {
+  border-radius: 0; background: var(--toast-bg); color: var(--text);
+  box-shadow: inset 0 0 0 1px var(--neon), 0 0 22px var(--glow);
+}
+:root[data-theme^='neon'] .toast button { color: var(--neon); border-radius: 0; background: var(--hover); }
+:root[data-theme^='neon'] :is(input[type='password'], .sheet input:not(.sheet-title):not([type='file']), .sheet select, .sheet textarea, .gate input, .off-import textarea) {
+  border-radius: 0; background: var(--field);
+  box-shadow: inset 0 0 0 1px var(--field-rim); /* край поля виден: 3:1 к фону окна */
+}
+:root[data-theme^='neon'] :is(.sheet input:not(.sheet-title):not([type='file']), .sheet select, .sheet textarea, .gate input, .off-import textarea, input[type='password']):focus { box-shadow: inset 0 0 0 1px var(--neon); background: var(--field-focus); }
+/* Поле внутри строки «+ Добавить шаг» — часть строки, а не отдельное поле в рамке. */
+:root[data-theme^='neon'] .sheet .add input:not(.sheet-title):not([type='file']) { background: none; box-shadow: none; }
+:root[data-theme^='neon'] .add.inline { clip-path: none; border-radius: 0; box-shadow: inset 0 0 0 1px var(--field-rim); background: var(--field-row); }
+/* Превью тем в настройках: без скруглений внутри квадратной карточки. */
+:root[data-theme^='neon'] :is(.theme-prev, .theme-prev b) { border-radius: 0; }
+:root[data-theme^='neon'] .theme-prev::before { border-radius: 0; } /* псевдоэлемент нельзя указывать внутри :is() */
+:root[data-theme^='neon'] .gate-ico { background: var(--solid); color: var(--on-solid); border-radius: 0; box-shadow: none; clip-path: polygon(0 0, calc(100% - 12px) 0, 100% 12px, 100% 100%, 12px 100%, 0 calc(100% - 12px)); }
+:root[data-theme^='neon'] :is(.md-view code, .md-view pre, .toc, .wikilink, .md-img) { border-radius: 0; }
+:root[data-theme^='neon'] .md-view code { font-family: var(--mono); }
+:root[data-theme^='neon'] .swatch { border-radius: 0; transform: rotate(45deg) scale(0.8); }
+:root[data-theme^='neon'] .swatch.on { transform: rotate(45deg) scale(0.72); box-shadow: 0 0 0 2px var(--surface), 0 0 0 4px var(--c), 0 0 14px var(--c); }
+
+/* ---------- чтение заметки: текст как вывод терминала ----------
+   Текст спокойный и читаемый (до 70 знаков в строке, межстрочный 1.65), киберпанк — в деталях:
+   номера пунктов — HUD-метки 01, 02; маркеры и чекбоксы — ромбы, как у задач; заголовки с «//»
+   и неоновой чертой; код — вставка терминала; [[ссылки]] в скобках; цитата — входящая передача. */
+:root[data-theme^='neon'] .md-view { font-size: 1rem; line-height: 1.65; max-width: 70ch; padding: 0.4rem 0.1rem 0.8rem; color: var(--text); }
+:root[data-theme^='neon'] .md-view > :is(p, ul, ol, pre, blockquote, hr) + :is(p, ul, ol, pre, blockquote, hr) { margin-top: 0.85rem; }
+:root[data-theme^='neon'] .md-view p { text-wrap: pretty; }
+:root[data-theme^='neon'] .md-view strong { color: var(--strong); font-weight: 650; }
+
+/* Заголовки: «//» моноширинным, снизу тонкая линия с неоновым отрезком в начале. */
+:root[data-theme^='neon'] .md-view :is(h3, h4, h5) {
+  font-family: var(--hud); font-weight: 700; color: var(--strong); letter-spacing: 0.01em; line-height: 1.25;
+  margin: 1.5rem 0 0.6rem; text-wrap: balance;
+}
+:root[data-theme^='neon'] .md-view > :is(h3, h4, h5):first-child { margin-top: 0.2rem; }
+:root[data-theme^='neon'] .md-view :is(h3, h4, h5)::before {
+  content: '//'; font-family: var(--mono); font-weight: 500; color: var(--neon); margin-right: 0.55ch; letter-spacing: -0.05em;
+}
+:root[data-theme^='neon'] .md-view h3 {
+  font-size: 1.3rem; padding-bottom: 0.45rem;
+  background:
+    linear-gradient(var(--neon), var(--neon)) left bottom / 2.75rem 2px no-repeat,
+    linear-gradient(var(--rim), var(--rim)) left bottom / 100% 1px no-repeat;
+}
+:root[data-theme^='neon'] .md-view h4 { font-size: 1.12rem; }
+:root[data-theme^='neon'] .md-view h5 { font-size: 1rem; color: var(--text-2); }
+
+/* Нумерованный список: номер — метка 01 моноширинным шрифтом в рамке со срезом угла. */
+:root[data-theme^='neon'] .md-view ol { list-style: none; padding-left: 0; }
+:root[data-theme^='neon'] .md-view ol > li { position: relative; padding-left: 3.15rem; }
+:root[data-theme^='neon'] .md-view ol > li + li { margin-top: 0.55rem; }
+:root[data-theme^='neon'] .md-view ol > li[data-n]::before {
+  content: attr(data-n); position: absolute; left: 0; top: 0.18em;
+  min-width: 2.1rem; padding: 0.05rem 0.35rem; text-align: center;
+  font: 600 0.78rem/1.45 var(--mono); letter-spacing: 0; font-variant-numeric: tabular-nums; color: var(--neon);
+  /* Срез угла с линией по срезу — та же техника, что у панелей: рамка не обрывается. */
+  background:
+    linear-gradient(to bottom left, transparent 50%, var(--edge) 50%, var(--edge) calc(50% + 1px), transparent calc(50% + 1px)) top right / 6px 6px no-repeat,
+    var(--tint);
+  box-shadow: inset 0 0 0 1px var(--edge);
+  clip-path: polygon(0 0, calc(100% - 6px) 0, 100% 6px, 100% 100%, 0 100%);
+}
+/* Маркированный список: ромб цвета спейса; вложенный — меньше и приглушённый. */
+:root[data-theme^='neon'] .md-view ul { list-style: none; padding-left: 0; }
+:root[data-theme^='neon'] .md-view ul > li { position: relative; padding-left: 1.45rem; }
+:root[data-theme^='neon'] .md-view ul > li + li { margin-top: 0.3rem; }
+:root[data-theme^='neon'] .md-view ul > li:not(.check-li)::before {
+  content: ''; position: absolute; left: 0.3rem; top: 0.62em; width: 0.42rem; height: 0.42rem;
+  background: var(--neon); transform: rotate(45deg);
+}
+:root[data-theme^='neon'] .md-view li > :is(ul, ol) { margin: 0.4rem 0 0.2rem; }
+:root[data-theme^='neon'] .md-view li > ul > li:not(.check-li)::before { width: 0.34rem; height: 0.34rem; background: none; box-shadow: inset 0 0 0 1.5px var(--text-3); }
+:root[data-theme^='neon'] .md-view li > ul > li { color: var(--text-2); }
+/* Чекбоксы: ромб, как отметка задачи; сделано — заливка цветом спейса и приглушённый текст. */
+:root[data-theme^='neon'] .md-view li.check-li { margin-left: 0; padding-left: 1.75rem; }
+:root[data-theme^='neon'] .md-view li .box {
+  position: absolute; left: 0.15rem; top: 0.42em; width: 0.85rem; height: 0.85rem; margin: 0;
+  font-size: 0; color: transparent; transform: rotate(45deg) scale(0.82);
+  box-shadow: inset 0 0 0 1.5px var(--text-3);
+}
+:root[data-theme^='neon'] .md-view li .box.on { background: var(--solid); box-shadow: inset 0 0 0 1.5px var(--neon), 0 0 8px var(--glow); }
+:root[data-theme^='neon'] .md-view li.check-li.done { color: var(--text-3); text-decoration: line-through; text-decoration-color: color-mix(in srgb, var(--text-3) 60%, transparent); }
+
+/* Код в строке и блоком: моноширинный, блок — вставка терминала с неоновой полосой слева. */
+:root[data-theme^='neon'] .md-view code {
+  font-family: var(--mono); font-size: 0.86em; color: var(--neon);
+  background: var(--tint); box-shadow: inset 0 0 0 1px var(--rim); padding: 0.08rem 0.35rem; border-radius: 0;
+}
+:root[data-theme^='neon'] .md-view pre {
+  position: relative; padding: 0.85rem 1rem 0.85rem 1.15rem; border-radius: 0; overflow-x: auto;
+  background:
+    linear-gradient(to bottom left, transparent 50%, var(--rim) 50%, var(--rim) calc(50% + 1px), transparent calc(50% + 1px)) top right / 10px 10px no-repeat,
+    var(--control);
+  box-shadow: inset 2px 0 0 var(--neon), inset 0 0 0 1px var(--rim);
+  clip-path: polygon(0 0, calc(100% - 10px) 0, 100% 10px, 100% 100%, 0 100%);
+  font: 0.86rem/1.6 var(--mono); color: var(--text);
+}
+:root[data-theme^='neon'] .md-view pre code { font-size: inherit; color: inherit; background: none; box-shadow: none; padding: 0; }
+
+/* Ссылки: цвет спейса с тонким подчёркиванием; [[ссылка на заметку]] — в квадратных скобках. */
+:root[data-theme^='neon'] .md-view a { color: var(--neon); text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 0.2em; text-decoration-color: color-mix(in srgb, var(--neon) 45%, transparent); }
+@media (hover: hover) { :root[data-theme^='neon'] .md-view a:hover { text-decoration-color: var(--neon); } }
+:root[data-theme^='neon'] .md-view .wikilink { text-decoration: none; background: var(--tint); padding: 0 0.3rem; border-radius: 0; box-shadow: inset 0 0 0 1px var(--rim); }
+:root[data-theme^='neon'] .md-view .wikilink::before { content: '[['; font-family: var(--mono); font-size: 0.8em; color: var(--text-3); margin-right: 0.15ch; }
+:root[data-theme^='neon'] .md-view .wikilink::after { content: ']]'; font-family: var(--mono); font-size: 0.8em; color: var(--text-3); margin-left: 0.15ch; }
+@media (hover: hover) { :root[data-theme^='neon'] .md-view .wikilink:hover { box-shadow: inset 0 0 0 1px var(--neon); } }
+
+/* Цитата — входящая передача: розовая полоса и подкраска, пометка «>>» моноширинным. */
+:root[data-theme^='neon'] .md-view blockquote {
+  border-left: 0; padding: 0.6rem 1rem 0.6rem 2.2rem; position: relative; color: var(--text-2);
+  background: color-mix(in srgb, var(--hot) 7%, transparent); box-shadow: inset 2px 0 0 var(--hot);
+}
+:root[data-theme^='neon'] .md-view blockquote::before { content: '>>'; position: absolute; left: 0.7rem; top: 0.62rem; font: 600 0.78rem/1.55 var(--mono); color: var(--hot); letter-spacing: -0.05em; }
+/* Разделитель: линия, гаснущая к краям. */
+:root[data-theme^='neon'] .md-view hr { height: 1px; border: 0; margin: 1.4rem 0; background: linear-gradient(90deg, var(--edge), transparent); }
+/* Оглавление заметки — как список секций в терминале. */
+:root[data-theme^='neon'] .toc { background: var(--tint); box-shadow: inset 2px 0 0 var(--neon); padding: 0.6rem 0.8rem; }
+:root[data-theme^='neon'] .toc-item { font-family: var(--mono); font-size: 0.82rem; }
+
+/* ---------- компьютер: консоль по центру ----------
+   Панель и контент собраны в одно окно терминала со срезанными углами. Окно занимает высоту экрана,
+   контент прокручивается внутри него. По бокам — зарево города и свечение цвета спейса за окном. */
+@media (min-width: 761px) {
+  :root[data-theme^='neon'] { --gap-out: clamp(0.75rem, 2.2vw, 2.25rem); --console-w: 80rem; }
+  :root[data-theme^='neon'] .app {
+    position: relative;
+    width: min(var(--console-w), calc(100% - 2 * var(--gap-out)));
+    height: calc(100dvh - 2 * var(--gap-out)); min-height: 30rem;
+    margin: var(--gap-out) auto;
+    grid-template-columns: 16rem minmax(0, 1fr); grid-template-rows: minmax(0, 1fr);
+    --cut: 22px;
+    clip-path: polygon(0 0, calc(100% - var(--cut)) 0, 100% var(--cut), 100% 100%, var(--cut) 100%, 0 calc(100% - var(--cut)));
+    background: var(--console);
+  }
+  /* Рамка окна и линии на срезах — отдельным слоем поверх содержимого, иначе шапка с фоном их перекрывает. */
+  :root[data-theme^='neon'] .app::after {
+    content: ''; position: absolute; inset: 0; z-index: 6; pointer-events: none;
+    background:
+      linear-gradient(to bottom left, transparent 50%, var(--edge) 50%, var(--edge) calc(50% + 1px), transparent calc(50% + 1px)) top right / var(--cut) var(--cut) no-repeat,
+      linear-gradient(to bottom left, transparent calc(50% - 1px), var(--edge) calc(50% - 1px), var(--edge) 50%, transparent 50%) bottom left / var(--cut) var(--cut) no-repeat;
+    box-shadow: inset 0 0 0 1px var(--edge);
+  }
+  /* Свечение за окном: отдельный слой, потому что рамку окна обрезает clip-path. */
+  :root[data-theme^='neon'] body::before {
+    content: ''; position: fixed; z-index: -1; pointer-events: none;
+    left: 50%; top: 50%; transform: translate(-50%, -50%);
+    width: min(var(--console-w), calc(100% - 2 * var(--gap-out))); height: calc(100dvh - 2 * var(--gap-out));
+    background: color-mix(in srgb, var(--accent) 60%, transparent); filter: blur(70px); opacity: var(--halo);
+  }
+  :root[data-theme^='neon'] .sidebar {
+    position: relative; top: auto; height: auto; overflow-y: auto;
+    flex-direction: column; align-items: stretch; gap: 1.5rem; padding: 1.4rem 0.9rem 1rem;
+    background: var(--rail-tint);
+    border-right: 1px solid var(--edge); border-bottom: 0; box-shadow: none;
+    -webkit-backdrop-filter: none; backdrop-filter: none;
+  }
+  :root[data-theme^='neon'] .main { height: 100%; overflow-y: auto; overscroll-behavior: contain; }
+  :root[data-theme^='neon'] .brand { padding: 0 0.65rem; text-align: left; font-size: 1.15rem; }
+  :root[data-theme^='neon'] .spaces { flex-direction: column; flex-wrap: nowrap; justify-content: flex-start; gap: 2px; }
+  :root[data-theme^='neon'] .space { min-height: 2.35rem; padding: 0.4rem 0.7rem; }
+  :root[data-theme^='neon'] .views { flex-direction: column; gap: 2px; padding: 0; background: none; border-radius: 0; }
+  :root[data-theme^='neon'] .view { min-height: 2.35rem; padding: 0.4rem 0.7rem; }
+  :root[data-theme^='neon'] .view.on { box-shadow: inset 3px 0 0 var(--neon); }
+  :root[data-theme^='neon'] .side-foot {
+    position: static; left: auto; top: auto; margin-top: auto;
+    flex-direction: column; gap: 2px;
+  }
+  :root[data-theme^='neon'] .side-foot .foot-btn { min-height: 2.3rem; padding: 0.4rem 0.7rem; }
+  :root[data-theme^='neon'] .side-foot .foot-label, :root[data-theme^='neon'] .sync-btn .foot-label { display: inline; }
+  :root[data-theme^='neon'] .toolbar {
+    flex-direction: row; align-items: flex-end; justify-content: space-between; gap: 1.5rem; text-align: left;
+    padding: 2rem max(2rem, calc((100% - var(--col)) / 2 + 2rem)) 1.2rem;
+    background: linear-gradient(var(--fade) 60%, var(--fade-0));
+    -webkit-backdrop-filter: none; backdrop-filter: none;
+  }
+  :root[data-theme^='neon'] .toolbar::after { content: none; }
+  :root[data-theme^='neon'] .toolbar h1 { flex: 1; text-align: left; font-size: clamp(2rem, 3.4vw, 3.2rem); line-height: 1.05; }
+  :root[data-theme^='neon'] .search { width: min(18rem, 34vw); }
+  :root[data-theme^='neon'] .content { padding-inline: 2rem; }
+}
+
+/* Невысокий экран (ноутбук 768 px): пункты панели компактнее, чтобы кнопки внизу были видны без прокрутки. */
+@media (min-width: 761px) and (max-height: 860px) {
+  :root[data-theme^='neon'] .sidebar { gap: 1rem; padding-top: 1.1rem; }
+  :root[data-theme^='neon'] :is(.space, .view, .side-foot .foot-btn, .quick-item) { min-height: 2rem; padding-block: 0.25rem; }
+  :root[data-theme^='neon'] .quick { margin-top: 0; }
+}
+
+/* ---------- «Киберпанк HUD»: три колонки на широком экране ----------
+   Слева навигация, по центру контент, справа инфопанель: передача смены, закреплённое, синхронизация и учёт времени.
+   Боковая панель «растворяется», её части встают в общую сетку окна. */
+@media (min-width: 1200px) {
+  :root[data-theme^='neon-hud'] { --console-w: 94rem; --rail: 15rem; --info: 19rem; }
+  :root[data-theme^='neon-hud'] .app {
+    grid-template-columns: var(--rail) minmax(0, 1fr) var(--info);
+    grid-template-rows: auto auto minmax(0, 1fr) auto;
+    background:
+      linear-gradient(to right, var(--rail-tint) var(--rail), transparent var(--rail), transparent calc(100% - var(--info)), var(--rail-tint) calc(100% - var(--info))),
+      var(--console);
+  }
+  :root[data-theme^='neon-hud'] .app::after {
+    background:
+      linear-gradient(to bottom left, transparent 50%, var(--edge) 50%, var(--edge) calc(50% + 1px), transparent calc(50% + 1px)) top right / var(--cut) var(--cut) no-repeat,
+      linear-gradient(to bottom left, transparent calc(50% - 1px), var(--edge) calc(50% - 1px), var(--edge) 50%, transparent 50%) bottom left / var(--cut) var(--cut) no-repeat,
+      linear-gradient(to right, transparent var(--rail), var(--edge) var(--rail), var(--edge) calc(var(--rail) + 1px), transparent calc(var(--rail) + 1px)),
+      linear-gradient(to left, transparent var(--info), var(--edge) var(--info), var(--edge) calc(var(--info) + 1px), transparent calc(var(--info) + 1px));
+  }
+  :root[data-theme^='neon-hud'] .sidebar { display: contents; }
+  :root[data-theme^='neon-hud'] .brand { grid-column: 1; grid-row: 1; padding: 1.4rem 1.55rem 0; }
+  :root[data-theme^='neon-hud'] .spaces { grid-column: 1; grid-row: 2; padding: 1.4rem 0.9rem 0; }
+  :root[data-theme^='neon-hud'] .views { grid-column: 1; grid-row: 3; align-self: start; padding: 1.5rem 0.9rem 1rem; }
+  :root[data-theme^='neon-hud'] .main { grid-column: 2; grid-row: 1 / -1; }
+  /* Правая колонка: закреплённое сверху, кнопки снизу. */
+  :root[data-theme^='neon-hud'] .quick { grid-column: 3; grid-row: 1 / 4; align-self: start; margin: 0; padding: 1.4rem 0.9rem 0; min-width: 0; }
+  :root[data-theme^='neon-hud'] .quick-title { padding: 0 0.7rem; margin: 0 0 0.4rem; }
+  :root[data-theme^='neon-hud'] .side-foot { grid-column: 3; grid-row: 4; padding: 0.9rem; margin: 0; }
+  /* Передача смены (есть только на «Задачах») переезжает наверх правой колонки, закреплённое — под неё.
+     Высота блока фиксирована, длинный текст прокручивается внутри: так ниже ничего не наезжает. */
+  :root[data-theme^='neon-hud'] .content .handoff {
+    position: absolute; z-index: 1; top: 1.4rem; right: 0.9rem; width: calc(var(--info) - 1.8rem); height: 12rem; margin: 0;
+  }
+  :root[data-theme^='neon-hud'] .content .handoff textarea { flex: 1; min-height: 0; field-sizing: fixed; overflow-y: auto; }
+  :root[data-theme^='neon-hud'] .app:has(.content .handoff) .quick { padding-top: 14.4rem; }
+  :root[data-theme^='neon-hud'] .toolbar { padding-inline: max(2rem, calc((100% - var(--col)) / 2 + 2rem)); }
+}
+
+/* ---------- телефон: все спейсы и все вкладки видны, ничего не прячется за краем ---------- */
+@media (max-width: 760px) {
+  html[data-theme^='neon'] { scroll-padding-top: 1rem; }
+  :root[data-theme^='neon'] .sidebar, :root[data-theme^='neon'] .main { display: contents; }
+  :root[data-theme^='neon'] .app {
+    display: grid; min-height: 100dvh; align-content: start;
+    grid-template-columns: [full-start] 1rem [col-start] minmax(0, 1fr) [col-end] 1rem [full-end];
+    grid-template-rows: auto auto auto 1fr;
+  }
+  :root[data-theme^='neon'] .brand { display: none; }
+  :root[data-theme^='neon'] .spaces {
+    grid-column: col; grid-row: 1; flex-direction: row; flex-wrap: wrap; gap: 0.3rem;
+    padding-top: calc(0.75rem + env(safe-area-inset-top));
+  }
+  :root[data-theme^='neon'] .space { white-space: nowrap; min-height: 2.2rem; padding: 0.3rem 0.75rem 0.3rem 0.6rem; font-size: 0.92rem; }
+  :root[data-theme^='neon'] .add-space .space-name {
+    display: inline; position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap;
+  }
+  :root[data-theme^='neon'] .toolbar {
+    grid-column: col; grid-row: 2; position: static; display: flex; flex-direction: column; align-items: stretch; gap: 0.8rem;
+    padding: 1.1rem 0 1rem; background: none; -webkit-backdrop-filter: none; backdrop-filter: none;
+  }
+  :root[data-theme^='neon'] .toolbar::after { content: none; }
+  :root[data-theme^='neon'] .toolbar h1 { font-size: clamp(1.9rem, 9vw, 2.6rem); white-space: normal; overflow-wrap: anywhere; }
+  :root[data-theme^='neon'] .search { width: calc(100% - 7.6rem); height: 2.5rem; }
+  :root[data-theme^='neon'] .side-foot {
+    grid-column: col; grid-row: 2; justify-self: end; align-self: end; position: static;
+    flex-direction: row; padding: 0; margin: 0 0 1.1rem; background: none;
+  }
+  :root[data-theme^='neon'] .side-foot .foot-btn { min-height: 2.3rem; padding: 0.45rem; }
+  :root[data-theme^='neon'] .quick {
+    grid-column: col; grid-row: 3; display: flex; flex-direction: row; flex-wrap: nowrap; align-items: center; gap: 0.4rem;
+    overflow-x: auto; scrollbar-width: none; margin: 0 -1rem 1rem; padding: 0 1rem;
+  }
+  :root[data-theme^='neon'] .quick:empty { display: none; }
+  :root[data-theme^='neon'] .quick::-webkit-scrollbar { display: none; }
+  :root[data-theme^='neon'] .quick-title { flex: none; margin: 0; padding: 0; }
+  :root[data-theme^='neon'] .quick .quick-item {
+    flex: none; flex-direction: row; gap: 0.4rem; white-space: nowrap; min-height: 2rem; padding: 0.25rem 0.75rem 0.25rem 0.55rem;
+    font-size: 0.86rem; box-shadow: inset 0 0 0 1px var(--edge); min-width: 0;
+  }
+  :root[data-theme^='neon'] .content { grid-column: col; grid-row: 4; padding: 0.5rem 0 calc(6.5rem + env(safe-area-inset-bottom)); max-width: none; margin: 0; }
+
+  /* Нижняя панель: семь вкладок равной ширины, активная горит. */
+  :root[data-theme^='neon'] .views {
+    position: fixed; left: 0.5rem; right: 0.5rem; bottom: calc(0.5rem + env(safe-area-inset-bottom));
+    display: flex; flex-direction: row; gap: 0; padding: 0.3rem;
+    --cut: 12px; border-radius: 0;
+    clip-path: polygon(0 0, calc(100% - var(--cut)) 0, 100% var(--cut), 100% 100%, var(--cut) 100%, 0 calc(100% - var(--cut)));
+    background:
+      linear-gradient(to bottom left, transparent 50%, var(--edge) 50%, var(--edge) calc(50% + 1px), transparent calc(50% + 1px)) top right / var(--cut) var(--cut) no-repeat,
+      linear-gradient(to bottom left, transparent calc(50% - 1px), var(--edge) calc(50% - 1px), var(--edge) 50%, transparent 50%) bottom left / var(--cut) var(--cut) no-repeat,
+      var(--bar-bg);
+    box-shadow: inset 0 0 0 1px var(--edge);
+  }
+  :root[data-theme^='neon'] .views .view {
+    flex: 1 1 0; min-width: 0; min-height: 3rem; padding: 0.35rem 0; gap: 0.15rem;
+    flex-direction: column; align-items: center; justify-content: center;
+    font-size: 0.6rem; letter-spacing: 0; font-stretch: 85%;
+  }
+  :root[data-theme^='neon'] .views .view span { max-width: 100%; white-space: nowrap; }
+  :root[data-theme^='neon'] .views .view.on { background: color-mix(in srgb, var(--accent) 30%, transparent); box-shadow: inset 0 -2px 0 var(--neon); }
+  :root[data-theme^='neon'] .toast { bottom: calc(5.3rem + env(safe-area-inset-bottom)); }
+  :root[data-theme^='neon'] .sheet { --cut: 16px; --bl: 0px; }
+}
+@media (max-width: 380px) {
+  :root[data-theme^='neon'] .views .view:not(.on) span {
+    position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap;
+  }
+  :root[data-theme^='neon'] .views .view.on { flex-grow: 2.4; }
+}
+
+/* ---------- доступность ---------- */
+@media (prefers-contrast: more) {
+  :root[data-theme^='neon'] body::after { content: none; }
+  :root[data-theme^='neon'] { --text-2: var(--text); --text-3: #b0abd0; --line: rgba(190, 180, 255, 0.4); }
+}
+@media (prefers-reduced-transparency: reduce) {
+  :root[data-theme^='neon'] .sidebar, :root[data-theme^='neon'] .views { background: var(--bar-solid); -webkit-backdrop-filter: none; backdrop-filter: none; }
+}
+
+/* ---------- светлые версии: «Киберпанк светлая» и «Киберпанк HUD светлая» ----------
+   Палитра «Хром»: холодный серебристо-лавандовый фон (не белый), фиолетово-синие чернила,
+   цвет спейса — заливки и метки, маджента и циан — только эффекты. Неон на светлом не светится,
+   поэтому свечение заменено хроматическим сдвигом (розовая и голубая тени, как сбой печати).
+   Контраст измерен для всех семи цветов спейса и сейфа: текст 5.2:1 и выше на всех фонах,
+   метки и чипы цвета спейса 4.9:1 и выше, белый текст на заливке 5.3:1 и выше, рамка поля 3:1 и выше. */
+:root[data-theme^='neon'][data-theme$='-light'] {
+  --void: #d9d8e5;
+  --neon: color-mix(in srgb, var(--accent) 66%, #1b1930);
+  --glow: color-mix(in srgb, var(--accent) 35%, transparent);
+  --hot: #c4105f;
+  --cyan: #00a9c7;
+  --edge: color-mix(in srgb, var(--accent) 50%, #a9a6c0);
+
+  --surface: #f8f7fc;
+  --text: #1b1930;
+  --text-2: #4c4969;
+  --text-3: #615e82;
+  --line: rgba(27, 25, 48, 0.11);
+  --rim: rgba(27, 25, 48, 0.22);
+  --hover: color-mix(in srgb, var(--accent) 12%, transparent);
+  --danger: #c0102c;
+  --tint: color-mix(in srgb, var(--accent) 8%, #f8f7fc);
+  --tint-strong: color-mix(in srgb, var(--accent) 18%, #f8f7fc);
+  --chrome: rgba(236, 235, 243, 0.85);
+  --shadow-float: 0 0 0 1px var(--edge), 0 12px 32px rgba(27, 25, 48, 0.18);
+  --shadow-sheet: 0 0 0 1px var(--edge), 0 30px 80px rgba(27, 25, 48, 0.28);
+
+  --strong: #1b1930;
+  --console: rgba(236, 235, 243, 0.92);
+  --rail-tint: rgba(27, 25, 48, 0.025);
+  --control: #f2f1f8;
+  --control-focus: #fdfcff;
+  --sheet-bg: #f5f4fa;
+  --field: #fdfcff;
+  --field-focus: #ffffff;
+  --field-row: #fdfcff;
+  --field-rim: #8c89aa;
+  --toast-bg: #1b1930;
+  --bar-bg: rgba(248, 247, 252, 0.95);
+  --bar-solid: #f8f7fc;
+  --fade: rgba(236, 235, 243, 0.96);
+  --fade-0: rgba(236, 235, 243, 0);
+  --scan: rgba(27, 25, 48, 0.035);
+  --scrim: rgba(27, 25, 48, 0.35);
+  --title-shadow: -2px 0 color-mix(in srgb, var(--hot) 55%, transparent), 2px 0 color-mix(in srgb, var(--cyan) 65%, transparent);
+  --halo: 0.32;
+  color-scheme: light;
+}
+/* Уведомление на светлом — тёмная плашка: так оно заметно поверх листа. */
+:root[data-theme^='neon'][data-theme$='-light'] .toast { color: #f3f2fa; }
+:root[data-theme^='neon'][data-theme$='-light'] .toast button { color: color-mix(in srgb, var(--accent) 40%, #fff); background: rgba(255, 255, 255, 0.1); }
+/* Выбранный спейс и раздел: тёмные чернила на подкраске, без свечения вокруг. */
+:root[data-theme^='neon'][data-theme$='-light'] .space.on { box-shadow: inset 3px 0 0 var(--c); }
+:root[data-theme^='neon'][data-theme$='-light'] .brand { text-shadow: -1px 0 color-mix(in srgb, var(--hot) 45%, transparent), 1px 0 color-mix(in srgb, var(--cyan) 55%, transparent); }
+:root[data-theme^='neon'][data-theme$='-light'] .view.on .ico { filter: none; }
+@media (prefers-contrast: more) {
+  :root[data-theme^='neon'][data-theme$='-light'] { --text-2: #1b1930; --text-3: #4c4969; --line: rgba(27, 25, 48, 0.35); --rim: rgba(27, 25, 48, 0.45); }
+}

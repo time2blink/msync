@@ -216,34 +216,87 @@ export function mdToHtml(src) {
     return html + esc(s.slice(last));
   };
   const out = [];
-  let list = false, code = false, para = [], headN = 0;
+  let code = null, para = [], quote = [], headN = 0; // code — строки открытого блока ```
+  // Списки: верхний уровень (top) и один уровень вложенности (sub) — пункт с отступом от 2 пробелов.
+  // Пункт верхнего уровня остаётся открытым, чтобы вложенный список оказался внутри него.
+  let top = null, topLi = false, sub = null;
   const flushPara = () => { if (para.length) { out.push('<p>' + para.map(inline).join('<br>') + '</p>'); para = []; } };
-  const closeList = () => { if (list) { out.push('</ul>'); list = false; } };
+  const flushQuote = () => { if (quote.length) { out.push('<blockquote>' + quote.map(inline).join('<br>') + '</blockquote>'); quote = []; } };
+  const closeSub = () => { if (sub) { out.push(`</${sub}>`); sub = null; } };
+  const closeList = () => {
+    closeSub();
+    if (topLi) { out.push('</li>'); topLi = false; }
+    if (top) { out.push(`</${top}>`); top = null; }
+  };
+  const flushAll = () => { flushPara(); flushQuote(); closeList(); };
+  const openList = (kind, n) => (kind === 'ol' ? `<ol${n !== 1 ? ` start="${n}"` : ''}>` : '<ul>');
   for (const line of String(src || '').split('\n')) {
     if (line.trim().startsWith('```')) {
-      flushPara(); closeList();
-      out.push(code ? '</code></pre>' : '<pre><code>');
-      code = !code; continue;
+      flushAll();
+      // Блок кода собирается целиком: без пустых строк в начале и в конце.
+      if (code) { out.push('<pre><code>' + code.map(esc).join('\n') + '</code></pre>'); code = null; } else code = [];
+      continue;
     }
-    if (code) { out.push(esc(line) + '\n'); continue; }
+    if (code) { code.push(line); continue; }
     const h = line.match(/^(#{1,3})\s+(.*)$/);
-    const li = line.match(/^\s*[-*]\s+(\[([ xX])\]\s+)?(.*)$/);
     if (h) {
-      flushPara(); closeList();
+      flushAll();
       const tag = `h${h[1].length + 2}`;
       out.push(`<${tag} id="h${headN++}">${inline(h[2])}</${tag}>`);
+      continue;
     }
-    else if (li) {
-      flushPara();
-      if (!list) { out.push('<ul>'); list = true; }
-      const box = li[2] ? `<span class="box">${li[2].toLowerCase() === 'x' ? '☑' : '☐'}</span> ` : '';
-      out.push(`<li>${box}${inline(li[3])}</li>`);
-    } else if (!line.trim()) { flushPara(); closeList(); }
-    else { closeList(); para.push(line); }
+    if (/^\s*([-*_])(\s*\1){2,}\s*$/.test(line)) { flushAll(); out.push('<hr>'); continue; } // --- разделитель
+    const q = line.match(/^\s*>\s?(.*)$/);
+    if (q) { flushPara(); closeList(); quote.push(q[1]); continue; }
+    const ul = line.match(/^(\s*)[-*+]\s+(?:\[([ xX])\]\s+)?(.*)$/);
+    const ol = ul ? null : line.match(/^(\s*)(\d{1,4})[.)]\s+(.*)$/);
+    if (ul || ol) {
+      flushPara(); flushQuote();
+      const kind = ul ? 'ul' : 'ol';
+      const indent = (ul || ol)[1].replace(/\t/g, '  ').length;
+      const n = ol ? parseInt(ol[2], 10) : 0;
+      const mark = ul && ul[2] ? ul[2].toLowerCase() : '';
+      const box = mark ? `<span class="box${mark === 'x' ? ' on' : ''}">${mark === 'x' ? '☑' : '☐'}</span> ` : '';
+      const attrs = (ol ? ` data-n="${String(n).padStart(2, '0')}"` : '') + (box ? ` class="check-li${mark === 'x' ? ' done' : ''}"` : '');
+      const li = `<li${attrs}>${box}${inline(ul ? ul[3] : ol[3])}`;
+      if (indent >= 2 && top) {
+        if (sub && sub !== kind) closeSub();
+        if (!sub) { out.push(openList(kind, n)); sub = kind; }
+        out.push(li + '</li>');
+      } else {
+        closeSub();
+        if (topLi) { out.push('</li>'); topLi = false; }
+        if (top && top !== kind) { out.push(`</${top}>`); top = null; }
+        if (!top) { out.push(openList(kind, n)); top = kind; }
+        out.push(li); topLi = true;
+      }
+      continue;
+    }
+    if (!line.trim()) { flushAll(); continue; }
+    flushQuote(); closeList(); para.push(line);
   }
-  flushPara(); closeList();
-  if (code) out.push('</code></pre>');
+  flushAll();
+  if (code) out.push('<pre><code>' + code.map(esc).join('\n') + '</code></pre>');
   return out.join('\n');
+}
+
+// Превью заметки в карточке: текст без разметки (раньше там были видны **, [[ ]] и обратные кавычки).
+export function mdToText(src) {
+  return String(src || '')
+    .replace(/!\[([^\]]*)\]\(img:[\w-]+\)/g, '$1')
+    .replace(/\[\[([^\]\n]+)\]\]/g, '$1')
+    .replace(/\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)/g, '$1')
+    .replace(/\*\*([^*]+)\*\*/g, '$1')
+    .replace(/`([^`]+)`/g, '$1')
+    .replace(/^```.*$/gm, '')
+    .replace(/^(#{1,3})\s+/gm, '')
+    .replace(/^\s*>\s?/gm, '')
+    .replace(/^\s*[-*+]\s+\[[xX]\]\s+/gm, '☑ ')
+    .replace(/^\s*[-*+]\s+\[ \]\s+/gm, '☐ ')
+    .replace(/^\s*[-*+]\s+/gm, '• ')
+    .replace(/^\s*([-*_])(\s*\1){2,}\s*$/gm, '')
+    .replace(/\n{3,}/g, '\n\n')
+    .trim();
 }
 
 // ---------- сегодня по всем работам ----------
@@ -411,7 +464,7 @@ export const features = {
   tagsOf, allTags, itemsWithTag, linksOf, togglePin,
   wikiLinksOf, findByTitle, backlinksOf, headingsOf, sortNotes, pinnedEverywhere,
   STATUSES, statusOf, setStatus, REPEATS, completeTask, moveItem,
-  noteToMd, spaceToMd, mdToHtml, todayAcrossSpaces,
+  noteToMd, spaceToMd, mdToHtml, mdToText, todayAcrossSpaces,
   templates, saveTemplate, applyTemplate, backupIfDue, backupList, restoreBackup, importCopy,
 };
 MS.features = features;

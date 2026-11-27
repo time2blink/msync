@@ -21,6 +21,10 @@ import '../core/time.js';
     list: '<path d="M9 6h11M9 12h11M9 18h11"/><circle cx="4.5" cy="6" r="1" fill="currentColor"/><circle cx="4.5" cy="12" r="1" fill="currentColor"/><circle cx="4.5" cy="18" r="1" fill="currentColor"/>',
     note: '<path d="M6 3h9l4 4v14H6zM14 3v5h5M9 13h6M9 17h4"/>',
     cal: '<path d="M4 6h16v14H4zM4 10h16M8 3v4M16 3v4"/>',
+    // У каждого раздела свой значок: раньше «Задачи» и «Доска», «Сегодня» и «Календарь», «Заметки» и «Теги» совпадали.
+    today: '<path d="M4 6h16v14H4zM4 10h16M8 3v4M16 3v4"/><circle cx="12" cy="15" r="2.2" fill="currentColor"/>',
+    board: '<path d="M4 5h4.5v14H4zM9.75 5h4.5v9h-4.5zM15.5 5H20v11h-4.5z"/>',
+    tag: '<path d="M4 4h7.5l8.5 8.5-7.5 7.5L4 11.5z"/><circle cx="8.5" cy="8.5" r="1.4" fill="currentColor"/>',
     done: '<path d="M4 12.5l5 5L20 6.5"/>',
     lock: '<path d="M6 11h12v9H6zM9 11V8a3 3 0 0 1 6 0v3"/>',
     unlock: '<path d="M6 11h12v9H6zM9 11V8a3 3 0 0 1 5.6-1.5"/>',
@@ -76,10 +80,10 @@ import '../core/time.js';
 
   const VIEWS = [
     ['tasks', 'Задачи', 'list'],
-    ['today', 'Сегодня', 'cal'],
-    ['board', 'Доска', 'list'],
+    ['today', 'Сегодня', 'today'],
+    ['board', 'Доска', 'board'],
     ['notes', 'Заметки', 'note'],
-    ['tags', 'Теги', 'note'],
+    ['tags', 'Теги', 'tag'],
     ['calendar', 'Календарь', 'cal'],
     ['journal', 'Сделано', 'done'],
   ];
@@ -138,7 +142,14 @@ import '../core/time.js';
     const doc = cur();
     const color = isVault() ? MS.VAULT_COLOR : (doc ? doc.color : MS.COLORS[0]);
     document.documentElement.style.setProperty('--accent', color);
+    paintThemeColor();
     $('#title').textContent = isVault() ? 'Сейф' : (doc ? doc.name : '');
+    // Темы «Киберпанк»: при смене спейса название коротко «сбоит». В остальных темах у класса нет стилей.
+    if (shownSpace !== MS.cfg.space) {
+      const t = $('#title');
+      if (shownSpace !== null) { t.classList.remove('glitch'); void t.offsetWidth; t.classList.add('glitch'); }
+      shownSpace = MS.cfg.space;
+    }
     const c = $('#content');
     c.className = 'content view-' + (query ? 'search' : view);
     if (isVault() && !MS.vault) { c.innerHTML = vaultGate(); const i = $('input', c); if (i) i.focus(); return; }
@@ -156,6 +167,7 @@ import '../core/time.js';
     if (focusAfter) { const el = $(focusAfter, c); if (el) el.focus(); focusAfter = null; }
   }
   let shownConflict = false;
+  let shownSpace = null;
 
   // ---------- задачи ----------
   function taskRow(t, opts = {}) {
@@ -419,7 +431,7 @@ import '../core/time.js';
       <article class="note" data-id="${esc(n.id)}">
         <button class="note-open" data-act="open-note">
           <h3>${esc(n.title || 'Без названия')}</h3>
-          <p class="${isVault() ? 'veiled' : ''}">${esc((n.body || '').slice(0, 240))}</p>
+          <p class="${isVault() ? 'veiled' : ''}">${esc(F().mdToText(n.body).slice(0, 240))}</p>
         </button>
         <footer><span>${ago(n.updatedAt)}</span>
           <button class="icon-btn ${n.pinned ? 'on' : ''}" data-act="pin-note" aria-label="${n.pinned ? 'Открепить' : 'Закрепить'}">${icon('star', 16)}</button>
@@ -436,7 +448,7 @@ import '../core/time.js';
         <article class="note" data-id="${esc(n.id)}">
           <button class="note-open" data-act="open-note">
             <h3>${esc(n.title || 'Без названия')}</h3>
-            <p class="${isVault() ? 'veiled' : ''}">${esc((n.body || '').slice(0, 240))}</p>
+            <p class="${isVault() ? 'veiled' : ''}">${esc(F().mdToText(n.body).slice(0, 240))}</p>
           </button>
           <footer><span>${ago(n.updatedAt)}</span>
             <button class="icon-btn" data-act="copy-note" aria-label="Скопировать текст" title="Скопировать текст">${icon('copy', 16)}</button>
@@ -587,7 +599,7 @@ import '../core/time.js';
         <ul class="tasks">${tasks.map((t) => taskRow(t, { plain: true, list: lists[t.listId] })).join('')}</ul></section>` : ''}
       ${notes.length ? `<div class="notes">${notes.map((n) => `
         <article class="note" data-id="${esc(n.id)}"><button class="note-open" data-act="open-note">
-          <h3>${esc(n.title || 'Без названия')}</h3><p>${esc((n.body || '').slice(0, 240))}</p></button>
+          <h3>${esc(n.title || 'Без названия')}</h3><p>${esc(F().mdToText(n.body).slice(0, 240))}</p></button>
           <footer><span>${ago(n.updatedAt)}</span></footer></article>`).join('')}</div>` : ''}`;
   }
 
@@ -1063,12 +1075,30 @@ import '../core/time.js';
     ['nord', 'Nord', ['#2e3440', '#3b4252', '#eceff4', '#88c0d0']],
     ['dracula', 'Dracula', ['#282a36', '#44475a', '#f8f8f2', '#bd93f9']],
     ['tokyo-night', 'Tokyo Night', ['#1a1b26', '#24283b', '#c0caf5', '#7aa2f7']],
+    ['neon', 'Киберпанк', ['#08070f', '#12101f', '#ece9ff', '#ff2d95']],
+    ['neon-hud', 'Киберпанк HUD', ['#08070f', '#12101f', '#ece9ff', '#3ff3ff']],
+    ['neon-light', 'Киберпанк светлая', ['#d9d8e5', '#f8f7fc', '#1b1930', '#c4105f']],
+    ['neon-hud-light', 'Киберпанк HUD светлая', ['#d9d8e5', '#f8f7fc', '#1b1930', '#00a9c7']],
   ];
   const readTheme = () => { try { return localStorage.getItem('msync-theme') || 'auto'; } catch { return 'auto'; } };
+  // Темы «Киберпанк»: строка состояния телефона и рамка окна браузера — под цвет фона темы.
+  // В остальных темах возвращаем цвета из index.html.
+  function paintThemeColor() {
+    const metas = document.querySelectorAll('meta[name="theme-color"]');
+    const theme = document.documentElement.dataset.theme;
+    if (theme && theme.startsWith('neon')) {
+      const c = theme.endsWith('-light') ? '#d9d8e5' : '#08070f';
+      metas.forEach((m) => { if (!m.dataset.def) m.dataset.def = m.content; m.content = c; });
+      return;
+    }
+    metas.forEach((m) => { if (m.dataset.def) m.content = m.dataset.def; });
+  }
+
   function setTheme(id) {
     try { if (id === 'auto') localStorage.removeItem('msync-theme'); else localStorage.setItem('msync-theme', id); } catch { /* без хранилища тема действует до перезагрузки */ }
     if (id === 'auto') delete document.documentElement.dataset.theme;
     else document.documentElement.dataset.theme = id;
+    paintThemeColor();
   }
 
   function backupRows() {
