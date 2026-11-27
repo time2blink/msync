@@ -101,9 +101,9 @@ import '../core/time.js';
     const sp = S.spaces();
     $('#spaces').innerHTML =
       sp.map((d) => `
-        <div class="space-row"><button class="space ${d.id === MS.cfg.space ? 'on' : ''}" data-space="${d.id}" style="--c:${esc(d.color)}">
+        <div class="space-row"><button class="space ${d.id === MS.cfg.space ? 'on' : ''}" data-space="${esc(d.id)}" style="--c:${esc(d.color)}">
           <span class="dot"></span><span class="space-name">${esc(d.name)}</span>
-        </button>${d.id === MS.cfg.space ? `<button class="space-edit" data-edit-space="${d.id}" aria-label="Изменить спейс «${esc(d.name)}»" title="Изменить спейс">${icon('edit', 15)}</button>` : ''}</div>`).join('') +
+        </button>${d.id === MS.cfg.space ? `<button class="space-edit" data-edit-space="${esc(d.id)}" aria-label="Изменить спейс «${esc(d.name)}»" title="Изменить спейс">${icon('edit', 15)}</button>` : ''}</div>`).join('') +
       `<button class="space ${isVault() ? 'on' : ''}" data-space="${MS.VAULT}" style="--c:${MS.VAULT_COLOR}">
           <span class="dot lockdot">${icon(MS.vault ? 'unlock' : 'lock', 14)}</span><span class="space-name">Сейф</span>
         </button>
@@ -123,6 +123,7 @@ import '../core/time.js';
     const label = !MS.sync.configured() ? 'Синхронизация не настроена'
       : st.status === 'syncing' ? 'Синхронизация…'
         : st.status === 'error' ? st.error
+          : st.vaultConflict ? 'Сейф не синхронизирован: другой пароль на GitHub'
           : st.at ? 'Синхронизировано ' + ago(st.at) : 'Готово к синхронизации';
     $('#foot').innerHTML = `
       <button class="foot-btn sync-btn ${st.status}" data-act="sync" title="${esc(label)}">
@@ -150,8 +151,11 @@ import '../core/time.js';
         : view === 'calendar' ? calendarView(doc)
           : view === 'journal' ? journalView(doc)
             : tasksView(doc);
+    if (isVault() && MS.vault && MS.sync.state.vaultConflict) c.insertAdjacentHTML('afterbegin', vaultConflictBanner());
+    shownConflict = MS.sync.state.vaultConflict;
     if (focusAfter) { const el = $(focusAfter, c); if (el) el.focus(); focusAfter = null; }
   }
+  let shownConflict = false;
 
   // ---------- задачи ----------
   function taskRow(t, opts = {}) {
@@ -163,7 +167,7 @@ import '../core/time.js';
     if (t.note) meta.push(`<span class="chip quiet">заметка</span>`);
     if (opts.list) meta.push(`<span class="chip quiet">${esc(opts.list)}</span>`);
     return `
-      <li class="task ${t.done ? 'is-done' : ''} ${t.pinned ? 'is-pinned' : ''}" data-id="${t.id}">
+      <li class="task ${t.done ? 'is-done' : ''} ${t.pinned ? 'is-pinned' : ''}" data-id="${esc(t.id)}">
         <button class="check" data-act="toggle" aria-label="${t.done ? 'Вернуть в работу' : 'Отметить выполненной'}">${icon('done', 14)}</button>
         <div class="t-main">
           <button class="t-body" data-act="open"><span class="t-title">${esc(t.title)}</span></button>
@@ -180,7 +184,7 @@ import '../core/time.js';
               <span>${esc(s.t)}</span>
             </li>`).join('')}
           </ul>
-          <form class="add-sub" data-add-sub="${t.id}">
+          <form class="add-sub" data-add-sub="${esc(t.id)}">
             <span class="add-plus small">${icon('plus', 14)}</span>
             <input name="title" placeholder="Добавить шаг" autocomplete="off" aria-label="Добавить шаг">
           </form>
@@ -197,18 +201,18 @@ import '../core/time.js';
     const rows = openIn(doc, l.id);
     const late = l.date && l.date < today() && rows.length;
     return `
-      <section class="list" data-list="${l.id}">
+      <section class="list" data-list="${esc(l.id)}">
         <header class="list-head">
-          <input class="list-name" data-list-name="${l.id}" value="${esc(l.name)}" aria-label="Название списка">
+          <input class="list-name" data-list-name="${esc(l.id)}" value="${esc(l.name)}" aria-label="Название списка">
           <span class="count">${rows.length || ''}</span>
           <label class="list-date ${l.date ? 'set' : ''} ${late ? 'late' : ''}" title="${l.date ? 'Изменить дату списка' : 'Назначить списку дату'}">
             ${icon('cal', 15)}<span>${l.date ? dueLabel(l.date) : 'Дата'}</span>
-            <input type="date" data-list-date="${l.id}" value="${esc(l.date || '')}" aria-label="Дата списка ${esc(l.name)}">
+            <input type="date" data-list-date="${esc(l.id)}" value="${esc(l.date || '')}" aria-label="Дата списка ${esc(l.name)}">
           </label>
-          ${canDelete ? `<button class="icon-btn" data-act="del-list" data-id="${l.id}" aria-label="Удалить список" title="Удалить список">${icon('trash', 16)}</button>` : ''}
+          ${canDelete ? `<button class="icon-btn" data-act="del-list" data-id="${esc(l.id)}" aria-label="Удалить список" title="Удалить список">${icon('trash', 16)}</button>` : ''}
         </header>
         <ul class="tasks">${rows.map((t) => taskRow(t)).join('')}</ul>
-        <form class="add" data-add="${l.id}">
+        <form class="add" data-add="${esc(l.id)}">
           <span class="add-plus">${icon('plus', 16)}</span>
           <input name="title" placeholder="Новая задача" autocomplete="off" aria-label="Новая задача в списке ${esc(l.name)}">
         </form>
@@ -370,7 +374,7 @@ import '../core/time.js';
     const rows = F().todayAcrossSpaces(today());
     if (!rows.length) return '<p class="empty">На сегодня задач с датой нет. Все дела по срокам выполнены.</p>';
     return `<section class="list"><ul class="tasks">${rows.map((r) => `
-      <li class="task" data-id="${r.item.id}" data-space="${esc(r.space)}">
+      <li class="task" data-id="${esc(r.item.id)}" data-space="${esc(r.space)}">
         <button class="check" data-act="today-done" aria-label="Отметить выполненной">${icon('done', 14)}</button>
         <div class="t-main">
           <button class="t-body" data-act="today-open"><span class="t-title">${esc(r.item.title)}</span></button>
@@ -386,7 +390,7 @@ import '../core/time.js';
       const rows = all.filter((t) => F().statusOf(t) === st).sort((a, b) => (a.order || 0) - (b.order || 0));
       return `<section class="col"><header class="list-head"><h3>${name}</h3><span class="count">${rows.length}</span></header>
         <ul class="cards">${rows.map((t) => `
-          <li class="card" data-id="${t.id}">
+          <li class="card" data-id="${esc(t.id)}">
             <button class="t-body" data-act="open">${esc(t.title)}</button>
             <div class="status-seg" role="group" aria-label="Статус задачи">
               ${S.map(([to, name]) => `<button type="button" data-act="move-status" data-to="${to}" class="${to === st ? 'on' : ''}" aria-pressed="${to === st}" ${to === st ? 'disabled' : ''}>${name}</button>`).join('')}
@@ -412,7 +416,7 @@ import '../core/time.js';
 
   function noteCard(n) {
     return `
-      <article class="note" data-id="${n.id}">
+      <article class="note" data-id="${esc(n.id)}">
         <button class="note-open" data-act="open-note">
           <h3>${esc(n.title || 'Без названия')}</h3>
           <p class="${isVault() ? 'veiled' : ''}">${esc((n.body || '').slice(0, 240))}</p>
@@ -429,7 +433,7 @@ import '../core/time.js';
     return `
       <div class="row-actions"><button class="btn primary" data-act="new-note">${icon('plus', 16)} Новая заметка</button></div>
       ${notes.length ? `<div class="notes">${notes.map((n) => `
-        <article class="note" data-id="${n.id}">
+        <article class="note" data-id="${esc(n.id)}">
           <button class="note-open" data-act="open-note">
             <h3>${esc(n.title || 'Без названия')}</h3>
             <p class="${isVault() ? 'veiled' : ''}">${esc((n.body || '').slice(0, 240))}</p>
@@ -467,9 +471,9 @@ import '../core/time.js';
       const chips = [
         ...(listsByDay[s] || []).map((l) => {
           const left = openIn(doc, l.id).length;
-          return `<span class="ev lst ${left ? '' : 'clear'} ${s < td && left ? 'late' : ''}" draggable="true" data-evlist="${l.id}"><span>${esc(l.name)}</span>${left ? `<b>${left}</b>` : ''}</span>`;
+          return `<span class="ev lst ${left ? '' : 'clear'} ${s < td && left ? 'late' : ''}" draggable="true" data-evlist="${esc(l.id)}"><span>${esc(l.name)}</span>${left ? `<b>${left}</b>` : ''}</span>`;
         }),
-        ...(byDay[s] || []).map((t) => `<span class="ev ${s < td ? 'late' : ''}" draggable="true" data-ev="${t.id}">${esc(t.title)}</span>`),
+        ...(byDay[s] || []).map((t) => `<span class="ev ${s < td ? 'late' : ''}" draggable="true" data-ev="${esc(t.id)}">${esc(t.title)}</span>`),
       ];
       cells += `
         <div class="cell ${d.getMonth() !== m ? 'out' : ''} ${s === td ? 'today' : ''} ${s === calDay ? 'sel' : ''} ${offs[s] ? 'off' : ''}" data-day="${s}" tabindex="0" role="button" aria-label="${longDay(d)}${offs[s] ? ', нерабочий день' : ''}">
@@ -504,7 +508,7 @@ import '../core/time.js';
         </form>
         ${offList.length ? `<ul class="tasks">${offList.map((d) => `
           <li class="task"><div class="t-main"><span class="t-title">${esc(d.date.split('-').reverse().join('.'))} — ${esc(d.label)}</span></div>
-            <button class="icon-btn" data-act="off-del" data-day="${d.date}" aria-label="Убрать день">${icon('x', 14)}</button></li>`).join('')}</ul>`
+            <button class="icon-btn" data-act="off-del" data-day="${esc(d.date)}" aria-label="Убрать день">${icon('x', 14)}</button></li>`).join('')}</ul>`
           : '<p class="hint">Отмеченных дней пока нет. Отметь день в календаре или вставь список вида «15.10.2027 выход».</p>'}
       </section>
       <h2 class="day-title">${longDay(parseD(calDay))}</h2>
@@ -582,7 +586,7 @@ import '../core/time.js';
       ${tasks.length ? `<section class="list"><header class="list-head"><h3>Задачи</h3><span class="count">${tasks.length}</span></header>
         <ul class="tasks">${tasks.map((t) => taskRow(t, { plain: true, list: lists[t.listId] })).join('')}</ul></section>` : ''}
       ${notes.length ? `<div class="notes">${notes.map((n) => `
-        <article class="note" data-id="${n.id}"><button class="note-open" data-act="open-note">
+        <article class="note" data-id="${esc(n.id)}"><button class="note-open" data-act="open-note">
           <h3>${esc(n.title || 'Без названия')}</h3><p>${esc((n.body || '').slice(0, 240))}</p></button>
           <footer><span>${ago(n.updatedAt)}</span></footer></article>`).join('')}</div>` : ''}`;
   }
@@ -637,6 +641,20 @@ import '../core/time.js';
     }
   }
 
+  async function fixVault(form, otherPass) {
+    const err = $('#fix-err', form);
+    const btns = [...form.querySelectorAll('button')];
+    btns.forEach((b) => { b.disabled = true; });
+    try {
+      await MS.sync.resolveVault(otherPass);
+      toast(otherPass ? 'Сейфы объединены' : 'Сейф записан на GitHub');
+      render();
+    } catch (e) {
+      btns.forEach((b) => { b.disabled = false; });
+      if (err) err.textContent = e.message || 'Не получилось';
+    }
+  }
+
   let lockTimer = 0;
   const LOCK_MS = 5 * 60 * 1000;
   function armAutoLock() {
@@ -645,11 +663,55 @@ import '../core/time.js';
   }
   function lockVault() {
     if (!MS.vault) return;
-    MS.vaultApi.persist().then(() => {
-      MS.vaultApi.lock();
-      if (isVault()) closeSheet();
-      render();
-    });
+    clearTimeout(lockTimer);
+    MS.vaultApi.lock(); // последнее состояние дописывается в очередь записи сейфа
+    // Открытое окно могло показывать запись сейфа: закрываем и стираем его содержимое из страницы.
+    closeSheet();
+    clearSheet();
+    render();
+  }
+
+  // Вкладка ушла в фон: через минуту сейф закрывается. Минута — чтобы можно было
+  // переключиться за паролем или кодом и вернуться. Закрытие страницы закрывает сейф сразу.
+  const HIDDEN_LOCK_MS = 60 * 1000;
+  let hiddenAt = 0, hiddenTimer = 0;
+  function onVisibility() {
+    clearTimeout(hiddenTimer);
+    if (document.hidden) {
+      hiddenAt = Date.now();
+      if (MS.vault) hiddenTimer = setTimeout(lockVault, HIDDEN_LOCK_MS);
+    } else {
+      // Таймеры в фоне браузер может притормозить, поэтому проверяем время и при возвращении.
+      if (MS.vault && hiddenAt && Date.now() - hiddenAt >= HIDDEN_LOCK_MS) lockVault();
+      hiddenAt = 0;
+    }
+  }
+
+  // Сейф на GitHub зашифрован другим паролем: предлагаем объединить или записать этот сейф поверх.
+  function vaultConflictBanner() {
+    return `
+      <form class="vault-fix" data-vault-fix>
+        <p><strong>Сейф на GitHub зашифрован другим паролем.</strong> Похоже, сейф создали на двух устройствах. Пока это не решено, сейф не синхронизируется.</p>
+        <input type="password" name="p1" aria-label="Пароль сейфа на GitHub" placeholder="Пароль сейфа на GitHub" autocomplete="off" required>
+        <p class="gate-err" id="fix-err"></p>
+        <div class="vault-fix-row">
+          <button class="btn primary">Объединить сейфы</button>
+          <button type="button" class="btn danger" data-act="vault-overwrite">Записать этот сейф поверх</button>
+        </div>
+        <p class="hint">Объединение перенесёт записи с GitHub в этот сейф, общий сейф будет под паролем этого устройства.</p>
+      </form>`;
+  }
+
+  // «Отменить» возвращает запись туда, откуда её удалили, а не в спейс, открытый сейчас.
+  // Иначе запись сейфа могла уйти открытым текстом в обычный спейс и на GitHub.
+  function undoRemove(spaceId, prev) {
+    const d = S.doc(spaceId);
+    if (!d || !prev) {
+      setTimeout(() => toast(spaceId === MS.VAULT ? 'Сейф закрыт, запись не вернуть' : 'Запись не вернуть'), 0);
+      return;
+    }
+    S.put(d, prev);
+    render();
   }
 
   // ---------- окна ----------
@@ -667,6 +729,12 @@ import '../core/time.js';
     if (f) setTimeout(() => f.focus(), 30);
   }
   let sheetOpener = null;
+  let sheetClearTimer = 0;
+  // Закрытое окно скрыто стилями, но его HTML остаётся в странице (текст заметок, токен в поле настроек).
+  function clearSheet() {
+    clearTimeout(sheetClearTimer);
+    if (!document.body.classList.contains('sheet-open')) $('#sheet').replaceChildren();
+  }
   function closeSheet() {
     if (!document.body.classList.contains('sheet-open')) return;
     document.body.classList.remove('sheet-open');
@@ -675,6 +743,8 @@ import '../core/time.js';
     sheetClose = null;
     const back = sheetOpener; sheetOpener = null;
     if (fn) fn(); // onClose обычно перерисовывает экран
+    clearTimeout(sheetClearTimer);
+    sheetClearTimer = setTimeout(clearSheet, 400); // после анимации закрытия
     // Фокус возвращаем туда, откуда открывали. Если перерисовка заменила элемент, ищем новый по его data-атрибуту.
     let target = back && back.isConnected ? back : null;
     if (!target && back) {
@@ -700,7 +770,7 @@ import '../core/time.js';
       <input class="sheet-title" id="ts-title" value="${esc(t.title)}" aria-label="Название задачи">
       <div class="fields">
         <label>Срок<input type="date" id="ts-due" value="${esc(t.due || '')}"></label>
-        <label>Список<select id="ts-list">${lists.map((l) => `<option value="${l.id}" ${l.id === t.listId ? 'selected' : ''}>${esc(l.name)}</option>`).join('')}</select></label>
+        <label>Список<select id="ts-list">${lists.map((l) => `<option value="${esc(l.id)}" ${l.id === t.listId ? 'selected' : ''}>${esc(l.name)}</option>`).join('')}</select></label>
         <label>Повтор<select id="ts-repeat">${F().REPEATS.map(([v, n]) => `<option value="${v}" ${(t.repeat || '') === v ? 'selected' : ''}>${n}</option>`).join('')}</select></label>
       </div>
       <ul class="subs" id="ts-subs">${subsHtml()}</ul>
@@ -746,9 +816,9 @@ import '../core/time.js';
         taskSheet(id);
       });
       $('#ts-del', sh).addEventListener('click', () => {
-        const prev = S.remove(cur(), id);
+        const from = MS.cfg.space, prev = S.remove(cur(), id);
         closeSheet();
-        toast('Задача удалена', () => { S.put(cur(), prev); render(); });
+        toast('Задача удалена', () => undoRemove(from, prev));
       });
     }, render);
   }
@@ -761,7 +831,7 @@ import '../core/time.js';
       <div class="hist-row">
         <span>${esc(new Date(v.t).toLocaleString('ru', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }))}
           · ${esc(v.item.title || (v.item.body || '').slice(0, 40) || 'без названия')}</span>
-        <button class="btn" data-restore="${v.t}">Вернуть</button>
+        <button class="btn" data-restore="${Number(v.t) || 0}">Вернуть</button>
       </div>`).join('');
   }
 
@@ -783,7 +853,7 @@ import '../core/time.js';
   function backlinksHtml(doc, n) {
     const refs = F().backlinksOf(doc, n);
     if (!refs.length) return '<p class="hint">На эту заметку пока ничего не ссылается. Чтобы сослаться, напиши [[' + esc(n.title || 'название') + ']] в другой заметке.</p>';
-    return `<p class="hint">Ссылаются сюда:</p>` + refs.map((r) => `<button class="chip-btn" data-open-id="${r.id}">${esc(r.title || (r.body || '').slice(0, 30) || 'без названия')}</button>`).join(' ');
+    return `<p class="hint">Ссылаются сюда:</p>` + refs.map((r) => `<button class="chip-btn" data-open-id="${esc(r.id)}">${esc(r.title || (r.body || '').slice(0, 30) || 'без названия')}</button>`).join(' ');
   }
 
   function noteSheet(id) {
@@ -795,7 +865,7 @@ import '../core/time.js';
     const startRead = !fresh;
     const save = () => { const d = cur(); if (d) S.put(d, n); };
     const others = S.spaces().filter((d) => d.id !== MS.cfg.space);
-    const moveOpts = [...others.map((d) => `<option value="${d.id}">${esc(d.name)}</option>`),
+    const moveOpts = [...others.map((d) => `<option value="${esc(d.id)}">${esc(d.name)}</option>`),
       MS.cfg.space !== MS.VAULT ? `<option value="${MS.VAULT}">Сейф</option>` : ''].join('');
     openSheet(`
       <input class="sheet-title" id="ns-title" value="${esc(n.title)}" placeholder="Название" ${fresh ? 'autofocus' : ''} aria-label="Название заметки">
@@ -847,7 +917,7 @@ import '../core/time.js';
         const body = $('#ns-body', sh).value;
         const heads = F().headingsOf(body);
         const toc = heads.length >= 2
-          ? `<nav class="toc" aria-label="Оглавление">${heads.map((h) => `<button class="toc-item l${h.level}" data-toc="${h.id}">${esc(h.text)}</button>`).join('')}</nav>` : '';
+          ? `<nav class="toc" aria-label="Оглавление">${heads.map((h) => `<button class="toc-item l${h.level}" data-toc="${esc(h.id)}">${esc(h.text)}</button>`).join('')}</nav>` : '';
         $('#ns-view', sh).innerHTML = (toc + F().mdToHtml(body)) || '<p class="hint">Пока пусто.</p>';
         // Картинки подгружаются по ссылке img:<id> из репозитория.
         $$('img[data-img]', $('#ns-view', sh)).forEach((img) => {
@@ -918,9 +988,10 @@ import '../core/time.js';
         const to = $('#ns-move', sh).value;
         const target = to === MS.VAULT ? (MS.vault && MS.vault.doc) : S.doc(to);
         if (!target) { toast('Сначала откройте сейф'); return; }
+        const intoVault = to === MS.VAULT && !isVault();
         F().moveItem(cur(), target, n.id);
         closeSheet();
-        toast('Заметка перенесена');
+        toast(intoVault ? 'Заметка в сейфе. Её открытые версии в спейсе стёрты' : 'Заметка перенесена');
         render();
       });
       const hist = $('#ns-hist', sh);
@@ -933,9 +1004,9 @@ import '../core/time.js';
       });
       const del = $('#ns-del', sh);
       if (del) del.addEventListener('click', () => {
-        const prev = S.remove(cur(), n.id);
+        const from = MS.cfg.space, prev = S.remove(cur(), n.id);
         closeSheet();
-        toast('Заметка удалена', () => { S.put(cur(), prev); render(); });
+        toast('Заметка удалена', () => undoRemove(from, prev));
       });
     }, render);
   }
@@ -1096,6 +1167,7 @@ import '../core/time.js';
       $('#bk-list', sh).addEventListener('click', (e) => {
         const b = e.target.closest('[data-bk]');
         if (!b) return;
+        if (!confirm(`Вернуть данные к копии «${b.dataset.bk}»? Текущее состояние сохранится отдельной копией, так что возврат можно отменить.`)) return;
         if (!F().restoreBackup(b.dataset.bk)) { toast('Копия не найдена'); return; }
         closeSheet(); render(); toast('Данные возвращены из копии');
       });
@@ -1119,19 +1191,15 @@ import '../core/time.js';
       $('#imp', sh).addEventListener('change', async (e) => {
         const f = e.target.files[0];
         if (!f) return;
+        let j;
+        try { j = JSON.parse(await f.text()); } catch { toast('Это не файл копии MSync'); return; }
         try {
-          const j = JSON.parse(await f.text());
-          if (!j.data || !j.data.spaces) throw new Error('bad');
-          for (const [id, d] of Object.entries(j.data.spaces)) {
-            MS.data.spaces[id] = S.merge(MS.data.spaces[id], d);
-            MS.meta.dirty[id] = (MS.meta.dirty[id] || 0) + 1;
-          }
-          if (j.vault && !MS.vaultApi.exists()) MS.vaultApi.setBlob(j.vault);
-          S.saveData(); S.saveMeta();
+          const r = F().importCopy(j);
           closeSheet();
-          toast('Копия загружена и объединена с текущими данными');
+          render();
+          toast(r.skipped ? `Копия загружена. Повреждённых спейсов пропущено: ${r.skipped}` : 'Копия загружена и объединена с текущими данными');
           MS.sync.schedule();
-        } catch { toast('Это не файл копии MSync'); }
+        } catch (err) { toast(err.message || 'Это не файл копии MSync'); }
       });
     }, render);
   }
@@ -1193,6 +1261,9 @@ import '../core/time.js';
       if (act.dataset.act === 'sync') { if (MS.sync.configured()) MS.sync.now(); else settingsSheet(); }
       if (act.dataset.act === 'settings') settingsSheet();
       if (act.dataset.act === 'lock') lockVault();
+      if (act.dataset.act === 'vault-overwrite') {
+        if (confirm('Записать сейф этого устройства на GitHub поверх? Записи сейфа с GitHub пропадут, если их нет здесь.')) fixVault(act.closest('form'), null);
+      }
       if (act.dataset.act === 'timer') {
         if (MS.time.running()) {
           const done = MS.time.stop();
@@ -1277,11 +1348,11 @@ import '../core/time.js';
         } else if (a === 'add-list') {
           const l = S.put(doc, { id: MS.uid(), type: 'list', name: 'Новый список', order: Math.max(0, ...listsOf(doc).map((x) => x.order || 0)) + 1 });
           render();
-          const inp = $(`[data-list-name="${l.id}"]`);
+          const inp = $(`[data-list-name="${esc(l.id)}"]`);
           if (inp) { inp.focus(); inp.select(); }
         } else if (a === 'add-today' || a === 'add-day-list') {
           const l = addDayList(doc, a === 'add-today' ? today() : calDay);
-          focusAfter = `[data-add="${l.id}"] input`;
+          focusAfter = `[data-add="${esc(l.id)}"] input`;
           render();
         } else if (a === 'go-cal') {
           view = 'calendar';
@@ -1316,6 +1387,7 @@ import '../core/time.js';
       e.preventDefault();
       const f = e.target;
       if (f.dataset.gate) { submitGate(f); return; }
+      if (f.matches('[data-vault-fix]')) { fixVault(f, f.elements.p1.value); return; }
       if (f.matches('[data-off-import]')) {
         const r = MS.days.importText(cur(), f.elements.text.value);
         const bad = r.bad.map((b) => b.line).join(', ');
@@ -1331,7 +1403,7 @@ import '../core/time.js';
         task.subs = task.subs || [];
         task.subs.push({ t: title, d: false });
         S.put(doc, task);
-        focusAfter = `[data-add-sub="${task.id}"] input`;
+        focusAfter = `[data-add-sub="${esc(task.id)}"] input`;
       } else if (f.dataset.add) {
         addTask(doc, f.dataset.add, title);
         focusAfter = `[data-add="${f.dataset.add}"] input`;
@@ -1339,7 +1411,7 @@ import '../core/time.js';
         const day = f.dataset.addDay;
         const l = listsOf(doc).find((x) => x.date === day) || addDayList(doc, day);
         addTask(doc, l.id, title);
-        focusAfter = `[data-add="${l.id}"] input`;
+        focusAfter = `[data-add="${esc(l.id)}"] input`;
       }
       render();
     });
@@ -1358,7 +1430,7 @@ import '../core/time.js';
         const name = e.target.value;
         if (name) {
           const list = F().applyTemplate(cur(), name);
-          if (list) { focusAfter = `[data-list="${list.id}"] input`; toast('Список создан из шаблона'); }
+          if (list) { focusAfter = `[data-list="${esc(list.id)}"] input`; toast('Список создан из шаблона'); }
           render();
         }
         return;
@@ -1396,7 +1468,7 @@ import '../core/time.js';
           const t = doc.items[id];
           if (t && t.order !== n + 1) { t.order = n + 1; S.put(doc, t); }
         });
-        focusAfter = `[data-id="${li.dataset.id}"] [data-grip]`;
+        focusAfter = `[data-id="${esc(li.dataset.id)}"] [data-grip]`;
         render();
         return;
       }
@@ -1460,8 +1532,22 @@ import '../core/time.js';
     MS.onSync = (changed) => {
       renderSide();
       const typing = /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement.tagName);
-      if (changed && !typing && !document.body.classList.contains('sheet-open')) renderMain();
+      const conflictChanged = isVault() && shownConflict !== MS.sync.state.vaultConflict;
+      if ((changed || conflictChanged) && !typing && !document.body.classList.contains('sheet-open')) renderMain();
     };
+    document.addEventListener('visibilitychange', onVisibility);
+    window.addEventListener('pagehide', lockVault);
+    // Память браузера кончилась даже после чистки копий и истории: правки на этом устройстве не сохраняются.
+    let fullShownAt = 0;
+    MS.onStorageFull = () => {
+      if (Date.now() - fullShownAt < 30000) return;
+      fullShownAt = Date.now();
+      toast(MS.sync.configured()
+        ? 'Память браузера заполнена: правки не сохраняются на этом устройстве. Они уйдут на GitHub при синхронизации.'
+        : 'Память браузера заполнена: правки не сохраняются. Сохраните копию в настройках.');
+    };
+    // Просим браузер не стирать данные приложения при нехватке места на диске.
+    if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
     window.addEventListener('focus', () => {
       if (MS.sync.configured() && Date.now() - MS.sync.state.at > 60000) MS.sync.now();
     });

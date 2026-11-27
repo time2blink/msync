@@ -11,9 +11,67 @@ const FORMAT = 2;
 const read = (k, d) => {
   try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; } catch { return d; }
 };
+// Место в localStorage кончилось: сначала освобождаем второстепенное (старые копии, длинную историю),
+// потом пробуем снова. Если не вышло — говорим пользователю, а не молчим в консоли.
+const isQuota = (e) => e && (e.name === 'QuotaExceededError' || e.name === 'NS_ERROR_DOM_QUOTA_REACHED' || e.code === 22 || e.code === 1014);
+const freers = []; // функции, которые освобождают место; возвращают true, если что-то удалили
+function freeSpace() {
+  for (const f of freers) { try { if (f()) return true; } catch { /* следующая */ } }
+  return false;
+}
 const write = (k, v) => {
-  try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) { console.warn('Не удалось сохранить', k, e); }
+  const s = JSON.stringify(v);
+  for (let i = 0; i < 20; i++) {
+    try { localStorage.setItem(k, s); return true; } catch (e) {
+      if (!isQuota(e) || !freeSpace()) { console.warn('Не удалось сохранить', k, e); break; }
+    }
+  }
+  if (MS.onStorageFull) MS.onStorageFull(k);
+  return false;
 };
+
+// Проверка данных, пришедших извне (GitHub, файл копии). id и даты попадают в атрибуты страницы,
+// цвет — в CSS, поэтому чужое значение не должно пройти дальше этой функции.
+const ID = /^[\w-]{1,64}$/;
+const DATE = /^\d{4}-\d{2}-\d{2}$/;
+const COLOR = /^#[0-9a-f]{6}$/i;
+const num = (v) => (typeof v === 'number' && Number.isFinite(v) ? v : 0);
+const isObj = (v) => !!v && typeof v === 'object' && !Array.isArray(v);
+function sanitize(doc, expectId) {
+  if (!isObj(doc) || !ID.test(String(doc.id)) || (expectId && doc.id !== expectId)) {
+    throw new Error('Файл спейса повреждён: ' + String(expectId || (doc && doc.id) || '?'));
+  }
+  doc.name = typeof doc.name === 'string' ? doc.name : '';
+  if (!COLOR.test(String(doc.color))) doc.color = doc.id === MS.VAULT ? MS.VAULT_COLOR : MS.COLORS[0];
+  doc.order = num(doc.order);
+  doc.updatedAt = num(doc.updatedAt);
+  doc.by = typeof doc.by === 'string' ? doc.by : '';
+  if (!isObj(doc.handoff)) doc.handoff = { text: '', updatedAt: 0, by: '' };
+  doc.handoff.text = typeof doc.handoff.text === 'string' ? doc.handoff.text : '';
+  doc.handoff.updatedAt = num(doc.handoff.updatedAt);
+  if (!isObj(doc.items)) doc.items = {};
+  for (const [k, it] of Object.entries(doc.items)) {
+    if (!ID.test(k) || !isObj(it) || it.id !== k || typeof it.type !== 'string' || !ID.test(it.type)) { delete doc.items[k]; continue; }
+    it.updatedAt = num(it.updatedAt);
+    for (const f of ['due', 'date']) if (f in it && it[f] !== '' && it[f] != null && !DATE.test(String(it[f]))) delete it[f];
+    if ('listId' in it && !ID.test(String(it.listId))) it.listId = 'inbox';
+    if ('order' in it) it.order = num(it.order);
+    if ('subs' in it && !Array.isArray(it.subs)) it.subs = [];
+    if ('tags' in it && !Array.isArray(it.tags)) it.tags = [];
+  }
+  if ('hist' in doc) doc.hist = sanitizeHist(doc.hist);
+  return doc;
+}
+// История версий: { ключ: [{ t, by, snap }] }, t попадает в атрибут кнопки «Вернуть».
+function sanitizeHist(h) {
+  const out = {};
+  if (!isObj(h)) return out;
+  for (const [k, list] of Object.entries(h)) {
+    if (!/^[\w-]{1,64}\/[\w-]{1,64}$/.test(k) || !Array.isArray(list)) continue;
+    out[k] = list.filter((e) => isObj(e) && typeof e.snap === 'string').map((e) => ({ t: num(e.t), by: String(e.by || ''), snap: e.snap }));
+  }
+  return out;
+}
 
 MS.VAULT = 'vault';
 MS.VAULT_COLOR = '#4a4f5a';
@@ -88,6 +146,7 @@ function checkFormat(doc) {
 // Перевод старого файла в текущий формат. Версия 1 → 2: добавляются метки правок.
 function migrate(doc) {
   checkFormat(doc);
+  sanitize(doc);
   if ((doc.v || 1) < FORMAT) {
     doc.v = FORMAT;
     for (const it of Object.values(doc.items || {})) { if (it.by === undefined) it.by = ''; }
@@ -107,7 +166,7 @@ function canon(v) {
 }
 
 const store = {
-  LS, read, write, merge, canon, blankDoc, stamp, newer, migrate, checkFormat, FORMAT,
+  LS, read, write, merge, canon, blankDoc, stamp, newer, migrate, checkFormat, sanitize, FORMAT, ID, freers,
 
   init() {
     MS.data = read(LS.data, null);
@@ -123,7 +182,16 @@ const store = {
         .forEach(([id, name, color], i) => { MS.data.spaces[id] = blankDoc(id, name, color, i); });
     }
     MS.data.v = FORMAT;
-    for (const d of Object.values(MS.data.spaces)) migrate(d);
+    for (const [id, d] of Object.entries(MS.data.spaces)) {
+      try {
+        migrate(d);
+        if (d.id !== id) throw new Error('id');
+      } catch (e) {
+        if (/новой версией/.test(e.message)) throw e;
+        console.warn('Повреждённый спейс пропущен', id, e);
+        delete MS.data.spaces[id];
+      }
+    }
     write(LS.data, MS.data);
     store.saveMeta();
     if (!MS.cfg.space || (MS.cfg.space !== MS.VAULT && !MS.data.spaces[MS.cfg.space])) {
@@ -160,9 +228,10 @@ const store = {
     return true;
   },
 
-  remove(doc, id) {
+  // purge: запись ушла в сейф — её версии в истории спейса тоже стираются (см. history.purge).
+  remove(doc, id, purge = false) {
     const prev = doc.items[id];
-    doc.items[id] = { id, type: prev ? prev.type : 'task', deleted: true, ...stamp() };
+    doc.items[id] = { id, type: prev ? prev.type : 'task', deleted: true, ...(purge ? { purged: true } : {}), ...stamp() };
     store.save(doc.id);
     return prev;
   },

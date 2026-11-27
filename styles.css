@@ -473,6 +473,15 @@ input:focus-visible, textarea:focus-visible, select:focus-visible { outline-offs
 .gate p { color: var(--text-2); font-size: 0.92rem; }
 .gate-err { color: var(--danger) !important; min-height: 1.3rem; }
 .gate.shake { animation: shake 320ms; }
+.vault-fix {
+  display: flex; flex-direction: column; gap: 0.6rem; margin: 0 0 1.2rem; padding: 1rem 1.1rem;
+  border-radius: var(--r-md); background: var(--surface); box-shadow: inset 0 0 0 1px var(--danger), var(--shadow-card);
+}
+.vault-fix p { font-size: 0.92rem; }
+.vault-fix input { background: var(--bg); box-shadow: inset 0 0 0 1px var(--line); }
+.vault-fix-row { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+.vault-fix .hint { margin: 0; color: var(--text-2); }
+.vault-fix .gate-err:empty { display: none; }
 @keyframes shake { 20% { transform: translateX(-7px); } 45% { transform: translateX(6px); } 70% { transform: translateX(-3px); } }
 
 input[type='password'], .sheet input:not(.sheet-title):not([type='file']), .sheet select, .sheet textarea, .gate input {

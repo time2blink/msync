@@ -34,7 +34,18 @@ import { MS } from './state.js';
     return { v: 1, kdf: 'PBKDF2-SHA256', iter: ITER, salt, iv: b64(iv), ct: b64(new Uint8Array(ct)) };
   }
 
+  // Шифр из чужого источника (GitHub, файл копии) проверяем до расшифровки:
+  // огромное число итераций подвесило бы вкладку, мусор в полях — сломал бы сейф.
+  const B64 = /^[A-Za-z0-9+/]+={0,2}$/;
+  function validBlob(b) {
+    return !!b && typeof b === 'object' && b.v === 1 && b.kdf === 'PBKDF2-SHA256'
+      && Number.isInteger(b.iter) && b.iter >= 100000 && b.iter <= 5000000
+      && [b.salt, b.iv, b.ct].every((x) => typeof x === 'string' && B64.test(x))
+      && unb64(b.iv).length === 12 && unb64(b.salt).length >= 16;
+  }
+
   async function decrypt(pass, blob) {
+    if (!validBlob(blob)) throw new Error('Повреждённый шифр сейфа');
     const k = await key(pass, blob.salt, blob.iter);
     try {
       const pt = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: unb64(blob.iv) }, k, unb64(blob.ct));
@@ -48,13 +59,13 @@ import { MS } from './state.js';
 
   MS.b64 = b64;
   MS.unb64 = unb64;
-  MS.crypto = { encrypt, decrypt };
+  MS.crypto = { encrypt, decrypt, validBlob };
   MS.vault = null; // { doc, pass, salt } пока открыт
 
   let chain = Promise.resolve();
 
   MS.vaultApi = {
-    blob() { return MS.store.read(MS.store.LS.vault, null); },
+    blob() { const b = MS.store.read(MS.store.LS.vault, null); return validBlob(b) ? b : null; },
     setBlob(b) { MS.store.write(MS.store.LS.vault, b); },
     exists() { return !!MS.vaultApi.blob(); },
     unlocked() { return !!MS.vault; },
@@ -68,15 +79,23 @@ import { MS } from './state.js';
     },
 
     async unlock(pass) {
+      await chain; // последняя запись перед блокировкой должна лечь раньше, чем мы прочитаем шифр
       const blob = MS.vaultApi.blob();
+      if (!blob) throw new Error('Сейфа нет');
       const doc = await decrypt(pass, blob); // бросает ошибку при неверном пароле
       MS.store.migrate(doc);
       MS.vault = { doc, pass, salt: blob.salt };
     },
 
+    // Сейф закрывается сразу, а последнее состояние дописывается в очередь записи из снимка.
+    // Так правка, сделанная перед блокировкой, не потеряется, а после блокировки править уже нечего.
     lock() {
+      const v = MS.vault;
       MS.vault = null;
-      keyCache.clear();
+      if (v) chain = chain.then(async () => MS.vaultApi.setBlob(await encrypt(v.pass, v.doc, v.salt)))
+        .catch((e) => console.warn('Сейф не сохранён', e));
+      chain = chain.then(() => { if (!MS.vault) keyCache.clear(); });
+      return chain;
     },
 
     // Записи идут по очереди, чтобы более старая версия не легла поверх новой.

@@ -12,7 +12,13 @@ function loadLocal() {
   try { return JSON.parse(localStorage.getItem(KEY)) || {}; } catch { return {}; }
 }
 function saveLocal(h) {
-  try { localStorage.setItem(KEY, JSON.stringify(h)); } catch (e) { console.warn('История не сохранена', e); }
+  // Не влезло — сокращаем историю вдвое и пробуем ещё раз. История важна меньше самих данных.
+  for (let i = 0; i < 6; i++) {
+    try { localStorage.setItem(KEY, JSON.stringify(h)); return; } catch (e) {
+      if (i === 5) { console.warn('История не сохранена', e); return; }
+      for (const k of Object.keys(h)) h[k] = h[k].slice(-Math.max(1, Math.floor(h[k].length / 2)));
+    }
+  }
 }
 
 // Таблица истории для спейса. Для сейфа — та, что лежит в открытом сейфе.
@@ -33,6 +39,15 @@ function union(a = [], b = []) {
   const seen = new Map();
   for (const e of [...a, ...b]) seen.set(e.t + '|' + e.by, e);
   return [...seen.values()].sort((x, y) => x.t - y.t).slice(-LIMIT);
+}
+
+// Запись перенесли из спейса в сейф: её открытые версии не должны жить в истории спейса.
+// Метка purged стоит на «надгробии» записи в спейсе и синхронизируется вместе с ним,
+// поэтому версии не вернутся и с другого компьютера, и из файла history/<спейс>.json.
+function purged(spaceId, itemId) {
+  const doc = spaceId !== MS.VAULT && MS.data && MS.data.spaces && MS.data.spaces[spaceId];
+  const it = doc && doc.items && doc.items[itemId];
+  return !!(it && it.purged);
 }
 
 // Слияние двух таблиц истории (используется при слиянии сейфа).
@@ -70,7 +85,7 @@ export const history = {
   exportSpace(spaceId) {
     const h = table(spaceId), prefix = spaceId + '/', out = {};
     for (const [k, list] of Object.entries(h)) {
-      if (!k.startsWith(prefix)) continue;
+      if (!k.startsWith(prefix) || purged(spaceId, k.slice(prefix.length))) continue;
       out[k.slice(prefix.length)] = list.map((e) => ({ t: e.t, by: e.by, item: JSON.parse(e.snap) }));
     }
     return out;
@@ -79,11 +94,36 @@ export const history = {
   // Слияние истории спейса с версией с GitHub.
   mergeSpace(spaceId, remote) {
     const h = table(spaceId), prefix = spaceId + '/';
-    for (const [itemId, list] of Object.entries(remote || {})) {
+    const isObj = (v) => !!v && typeof v === 'object' && !Array.isArray(v);
+    for (const [itemId, list] of Object.entries(isObj(remote) ? remote : {})) {
+      if (!/^[\w-]{1,64}$/.test(itemId) || !Array.isArray(list)) continue; // чужой мусор из файла не берём
       const k = prefix + itemId;
-      const incoming = (list || []).map((e) => ({ t: e.t, by: e.by, snap: JSON.stringify(e.item) }));
+      if (purged(spaceId, itemId)) { delete h[k]; continue; }
+      const incoming = list
+        .filter((e) => isObj(e) && isObj(e.item) && e.item.id === itemId && Number.isFinite(e.t))
+        .map((e) => ({ t: e.t, by: String(e.by || ''), snap: JSON.stringify(e.item) }));
       h[k] = union(h[k], incoming);
     }
+    commit(spaceId, h);
+  },
+
+  // Нехватка места: оставляем у каждой записи вдвое меньше версий. true — если что-то удалили.
+  trim() {
+    const h = loadLocal();
+    let cut = false;
+    for (const k of Object.keys(h)) {
+      if (h[k].length > 1) { h[k] = h[k].slice(-Math.ceil(h[k].length / 2)); cut = true; }
+    }
+    if (cut) saveLocal(h);
+    return cut;
+  },
+
+  // Стирает все версии записи в этом спейсе на этом компьютере.
+  // На GitHub файл истории перепишется при следующей синхронизации (см. purged выше).
+  purge(spaceId, itemId) {
+    if (spaceId === MS.VAULT) return;
+    const h = table(spaceId);
+    delete h[spaceId + '/' + itemId];
     commit(spaceId, h);
   },
 

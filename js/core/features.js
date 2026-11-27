@@ -142,7 +142,13 @@ export function moveItem(fromDoc, toDoc, id) {
   }
   delete copy.updatedAt; delete copy.by;
   const moved = S().put(toDoc, copy);
-  S().remove(fromDoc, id);
+  // В сейф: открытый текст не должен остаться ни в истории версий спейса, ни в ежедневных копиях.
+  const intoVault = toDoc.id === MS.VAULT && fromDoc.id !== MS.VAULT;
+  if (intoVault) {
+    MS.history.purge(fromDoc.id, id);
+    scrubBackups(fromDoc.id, id);
+  }
+  S().remove(fromDoc, id, intoVault);
   return moved;
 }
 
@@ -177,16 +183,38 @@ export function spaceToMd(doc) {
   return md;
 }
 
-// Безопасный показ Markdown: сначала экранируем всё, потом разрешаем только свою разметку.
+// Безопасный показ Markdown. Разметку ищем в исходном тексте, а не в готовом HTML:
+// каждый кусок экранируется отдельно, поэтому замена не может попасть внутрь атрибута
+// (раньше ссылка внутри alt="…" или data-wiki="…" ломала атрибут и давала XSS).
+const MD_INLINE = new RegExp([
+  '`([^`]+)`', // 1 код
+  '!\\[([^\\]]*)\\]\\(img:([\\w-]+)\\)', // 2 подпись, 3 id картинки
+  '\\[\\[([^\\]\\n]+)\\]\\]', // 4 вики-ссылка
+  '\\[((?:!\\[[^\\]]*\\]\\(img:[\\w-]+\\)|[^\\]])+)\\]\\((https?:\\/\\/[^\\s)]+)\\)', // 5 текст, 6 адрес
+  '\\*\\*([^*]+)\\*\\*', // 7 жирный
+  '(?<!\\S)(https?:\\/\\/[^\\s<]+)', // 8 голый адрес
+].join('|'), 'g');
+
 export function mdToHtml(src) {
   const esc = (s) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
-  const inline = (s) => esc(s)
-    .replace(/\[\[([^\]\n]+)\]\]/g, '<a href="#" class="wikilink" data-wiki="$1">$1</a>')
-    .replace(/!\[([^\]]*)\]\(img:([\w-]+)\)/g, '<img class="md-img" data-img="$2" alt="$1" src="" loading="lazy">')
-    .replace(/`([^`]+)`/g, '<code>$1</code>')
-    .replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>')
-    .replace(/\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)/g, '<a href="$2" target="_blank" rel="noopener">$1</a>')
-    .replace(/(^|\s)(https?:\/\/[^\s<]+)/g, '$1<a href="$2" target="_blank" rel="noopener">$2</a>');
+  const link = (href, inner) => `<a href="${esc(href)}" target="_blank" rel="noopener">${inner}</a>`;
+  // noLinks: внутри текста ссылки другие ссылки не создаём.
+  const inline = (s, noLinks = false) => {
+    const re = new RegExp(MD_INLINE.source, 'g');
+    let html = '', last = 0, m;
+    while ((m = re.exec(s))) {
+      html += esc(s.slice(last, m.index));
+      last = re.lastIndex;
+      if (m[1] !== undefined) html += `<code>${esc(m[1])}</code>`;
+      else if (m[3] !== undefined) html += `<img class="md-img" data-img="${m[3]}" alt="${esc(m[2])}" src="" loading="lazy">`;
+      else if (m[7] !== undefined) html += `<strong>${inline(m[7], noLinks)}</strong>`;
+      else if (noLinks) html += esc(m[0]);
+      else if (m[4] !== undefined) html += `<a href="#" class="wikilink" data-wiki="${esc(m[4])}">${esc(m[4])}</a>`;
+      else if (m[6] !== undefined) html += link(m[6], inline(m[5], true));
+      else html += link(m[8], esc(m[8]));
+    }
+    return html + esc(s.slice(last));
+  };
   const out = [];
   let list = false, code = false, para = [], headN = 0;
   const flushPara = () => { if (para.length) { out.push('<p>' + para.map(inline).join('<br>') + '</p>'); para = []; } };
@@ -259,28 +287,124 @@ export function applyTemplate(doc, name) {
 // ---------- ежедневные копии ----------
 // Раз в день сохраняем снимок данных (последние 7 дней). Это страховка на случай порчи localStorage.
 const BKEY = 'ms:backups';
+const BMAX = 8; // 7 дней + снимок «до возврата»
+function readBackups() {
+  try { const l = JSON.parse(localStorage.getItem(BKEY)); return Array.isArray(l) ? l : []; } catch { return []; }
+}
+function writeBackups(list) {
+  try { localStorage.setItem(BKEY, JSON.stringify(list)); return true; } catch (e) { console.warn('Копии не сохранены', e); return false; }
+}
 export function backupIfDue(today) {
-  let list = [];
-  try { list = JSON.parse(localStorage.getItem(BKEY)) || []; } catch { list = []; }
-  if (list.length && list[list.length - 1].date === today) return false;
+  const list = readBackups();
+  if (list.some((b) => b.date === today)) return false;
   list.push({ date: today, data: JSON.stringify(MS.data) });
-  list = list.slice(-7);
-  try { localStorage.setItem(BKEY, JSON.stringify(list)); } catch (e) { console.warn('Копия не сохранена', e); return false; }
+  // Копии — первое, чем жертвуем при нехватке места: при неудаче пробуем с меньшим числом копий.
+  for (let keep = BMAX; keep >= 1; keep--) if (writeBackups(list.slice(-keep))) return true;
+  return false;
+}
+// Нехватка места: удаляем самую старую копию. true — если было что удалить.
+function dropOldestBackup() {
+  const list = readBackups();
+  if (!list.length) return false;
+  list.shift();
+  if (list.length) writeBackups(list); else localStorage.removeItem(BKEY);
   return true;
 }
-export function backupList() {
-  let list = [];
-  try { list = JSON.parse(localStorage.getItem(BKEY)) || []; } catch { list = []; }
-  return list.map((b) => ({ date: b.date, size: b.data.length })).reverse();
+S().freers.push(dropOldestBackup, () => MS.history.trim());
+
+// Убирает запись из всех ежедневных копий (нужно при переносе в сейф).
+export function scrubBackups(spaceId, itemId) {
+  const list = readBackups();
+  let changed = false;
+  for (const b of list) {
+    let data;
+    try { data = JSON.parse(b.data); } catch { continue; }
+    const doc = data && data.spaces && data.spaces[spaceId];
+    if (doc && doc.items && doc.items[itemId]) {
+      delete doc.items[itemId];
+      b.data = JSON.stringify(data);
+      changed = true;
+    }
+  }
+  if (changed) writeBackups(list);
 }
-export function restoreBackup(date) {
-  let list = [];
-  try { list = JSON.parse(localStorage.getItem(BKEY)) || []; } catch { list = []; }
+
+export function backupList() {
+  return readBackups().map((b) => ({ date: b.date, size: (b.data || '').length })).reverse();
+}
+
+// Возврат к копии. Текущее состояние сначала сохраняется отдельной копией, поэтому возврат обратим.
+// Отличия от копии записываются как новые правки со свежими метками: иначе синхронизация
+// посчитала бы старые версии устаревшими и вернула бы всё как было (или молча разошлась с GitHub).
+// Спейсы, которых в копии нет, не трогаем.
+export function restoreBackup(date, now = new Date()) {
+  const list = readBackups();
   const b = list.find((x) => x.date === date);
   if (!b) return false;
-  MS.data = JSON.parse(b.data);
+  let old;
+  try { old = JSON.parse(b.data); } catch { return false; }
+  if (!old || !old.spaces) return false;
+  const pad = (n) => String(n).padStart(2, '0');
+  const label = `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())} ${pad(now.getHours())}:${pad(now.getMinutes())} · до возврата`;
+  list.push({ date: label, data: JSON.stringify(MS.data) });
+  for (let keep = BMAX; keep >= 1 && !writeBackups(list.slice(-keep)); keep--);
+
+  const bare = (x) => { if (!x) return ''; const { updatedAt, by, ...rest } = x; return S().canon(rest); };
+  for (const [id, was] of Object.entries(old.spaces)) {
+    try { S().migrate(was); if (was.id !== id) continue; } catch { continue; }
+    let doc = MS.data.spaces[id];
+    if (!doc) doc = MS.data.spaces[id] = S().blankDoc(id, was.name, was.color, was.order);
+    let touched = false;
+    for (const f of ['name', 'color', 'order']) if (doc[f] !== was[f]) { doc[f] = was[f]; touched = true; }
+    if (!!doc.deleted !== !!was.deleted) { if (was.deleted) doc.deleted = true; else delete doc.deleted; touched = true; }
+    if (touched) Object.assign(doc, S().stamp());
+    if ((doc.handoff || {}).text !== was.handoff.text) doc.handoff = { text: was.handoff.text, ...S().stamp() };
+    for (const [iid, it] of Object.entries(was.items)) {
+      const now = doc.items[iid];
+      if (bare(it) === bare(now)) continue;
+      if (now && now.purged) continue; // запись ушла в сейф: открытую копию из старой копии не возвращаем
+      const copy = { ...it, ...S().stamp() };
+      doc.items[iid] = copy;
+      MS.history.record(id, copy);
+    }
+    for (const [iid, it] of Object.entries(doc.items)) {
+      if (!was.items[iid] && !it.deleted) doc.items[iid] = { id: iid, type: it.type, deleted: true, ...S().stamp() };
+    }
+    MS.meta.dirty[id] = (MS.meta.dirty[id] || 0) + 1;
+  }
   S().saveData();
+  S().saveMeta();
+  if (MS.onChange) MS.onChange();
   return true;
+}
+
+// Загрузка файла копии (экспорт из настроек). Каждый спейс проверяется и переводится в текущий формат;
+// повреждённые пропускаются, файл более новой версии не принимается целиком.
+export function importCopy(j) {
+  if (!j || typeof j !== 'object' || !j.data || !j.data.spaces || typeof j.data.spaces !== 'object') {
+    throw new Error('Это не файл копии MSync');
+  }
+  const ok = [];
+  let skipped = 0;
+  for (const [id, d] of Object.entries(j.data.spaces)) {
+    try {
+      S().migrate(d);
+      if (d.id !== id) throw new Error('id');
+      ok.push(d);
+    } catch (e) {
+      if (/новой версией/.test(e.message)) throw e;
+      skipped++;
+    }
+  }
+  for (const d of ok) {
+    MS.data.spaces[d.id] = S().merge(MS.data.spaces[d.id], d);
+    MS.meta.dirty[d.id] = (MS.meta.dirty[d.id] || 0) + 1;
+  }
+  let vault = false;
+  if (j.vault && !MS.vaultApi.exists() && MS.crypto.validBlob(j.vault)) { MS.vaultApi.setBlob(j.vault); vault = true; }
+  S().saveData();
+  S().saveMeta();
+  return { spaces: ok.length, skipped, vault };
 }
 
 export const features = {
@@ -288,6 +412,6 @@ export const features = {
   wikiLinksOf, findByTitle, backlinksOf, headingsOf, sortNotes, pinnedEverywhere,
   STATUSES, statusOf, setStatus, REPEATS, completeTask, moveItem,
   noteToMd, spaceToMd, mdToHtml, todayAcrossSpaces,
-  templates, saveTemplate, applyTemplate, backupIfDue, backupList, restoreBackup,
+  templates, saveTemplate, applyTemplate, backupIfDue, backupList, restoreBackup, importCopy,
 };
 MS.features = features;

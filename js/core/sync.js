@@ -7,7 +7,8 @@ import './history.js';
   const dec = new TextDecoder();
   const { merge, canon } = MS.store;
 
-  const state = { status: 'off', error: '', at: 0, busy: false, again: false };
+  // vaultConflict: на GitHub лежит сейф, зашифрованный другим паролем (сейфы создали на двух устройствах).
+  const state = { status: 'off', error: '', at: 0, busy: false, again: false, vaultConflict: false };
   let backoffMs = 0; // сколько ждём перед повтором, если GitHub просит подождать
 
   function configured() {
@@ -61,7 +62,10 @@ import './history.js';
     const dirtyBefore = MS.meta.dirty[id] || 0;
     if (listedSha && listedSha === MS.meta.shas[path] && !dirtyBefore) return false;
     const remote = listedSha ? await getFile(path) : null;
-    if (remote) MS.store.checkFormat(remote.json); // файл новой версии не перезаписываем
+    if (remote) {
+      MS.store.checkFormat(remote.json); // файл новой версии не перезаписываем
+      MS.store.sanitize(remote.json, id); // id, даты и цвет из файла попадают в страницу
+    }
     const local = MS.data.spaces[id];
     const merged = merge(local, remote && remote.json);
     let sha = remote ? remote.sha : null;
@@ -82,6 +86,11 @@ import './history.js';
     const path = 'vault.json';
     const remote = await getFile(path);
     const localBlob = MS.vaultApi.blob();
+    if (remote && !MS.crypto.validBlob(remote.json)) {
+      // Повреждённый vault.json не берём. Если здесь есть свой сейф, предложим записать его поверх.
+      if (localBlob && MS.vault) state.vaultConflict = true;
+      return false;
+    }
     if (!localBlob) {
       if (remote) { MS.vaultApi.setBlob(remote.json); return true; }
       return false;
@@ -92,9 +101,16 @@ import './history.js';
     let remoteDoc = null;
     if (remote) {
       try { remoteDoc = await MS.crypto.decrypt(MS.vault.pass, remote.json); }
-      catch { throw new Error('Сейф на GitHub зашифрован другим мастер-паролем.'); }
+      catch {
+        // Не ломаем всю синхронизацию: спейсы и история идут дальше, а сейф ждёт решения в интерфейсе.
+        state.vaultConflict = true;
+        return false;
+      }
+      if (!MS.vault) return false; // заблокировали, пока расшифровывали
+      MS.store.checkFormat(remoteDoc);
+      MS.store.sanitize(remoteDoc, MS.VAULT);
     }
-    if (remoteDoc) MS.store.checkFormat(remoteDoc);
+    state.vaultConflict = false;
     const merged = merge(MS.vault.doc, remoteDoc);
     const changed = canon(merged) !== canon(MS.vault.doc);
     let sha = remote ? remote.sha : null;
@@ -113,6 +129,30 @@ import './history.js';
     MS.meta.shas[path] = sha;
     await MS.vaultApi.persist();
     return changed;
+  }
+
+  // Выход из конфликта сейфов. otherPass — пароль сейфа с GitHub: его записи вливаются в этот сейф,
+  // и на GitHub уходит общий сейф под паролем этого устройства. Без otherPass GitHub перезаписывается этим сейфом.
+  async function resolveVault(otherPass) {
+    if (!MS.vault) throw new Error('Сначала откройте сейф');
+    const path = 'vault.json';
+    const remote = await getFile(path);
+    let doc = MS.vault.doc;
+    if (remote && otherPass) {
+      let other;
+      try { other = await MS.crypto.decrypt(otherPass, remote.json); } catch { throw new Error('Этот пароль не подходит к сейфу на GitHub'); }
+      MS.store.checkFormat(other);
+      MS.store.sanitize(other, MS.VAULT);
+      if (!MS.vault) throw new Error('Сейф заблокирован');
+      doc = merge(MS.vault.doc, other);
+    }
+    const blob = await MS.crypto.encrypt(MS.vault.pass, doc, MS.vault.salt);
+    MS.meta.shas[path] = await putFile(path, blob, remote ? remote.sha : null);
+    if (MS.vault) MS.vault.doc = doc;
+    state.vaultConflict = false;
+    await MS.vaultApi.persist();
+    MS.store.saveMeta();
+    notify(true);
   }
 
   // Двоичные файлы (картинки) в приватном репозитории: байты туда и обратно, в base64.
@@ -144,7 +184,10 @@ import './history.js';
     const listing = (await api('spaces')) || [];
     const remoteShas = {};
     if (Array.isArray(listing)) {
-      for (const f of listing) if (f.name.endsWith('.json')) remoteShas[f.name.slice(0, -5)] = f.sha;
+      for (const f of listing) {
+        const id = f.name.endsWith('.json') ? f.name.slice(0, -5) : '';
+        if (MS.store.ID.test(id)) remoteShas[id] = f.sha; // имя файла становится id спейса
+      }
     }
     let changed = false;
     for (const id of new Set([...Object.keys(MS.data.spaces), ...Object.keys(remoteShas)])) {
@@ -212,5 +255,5 @@ import './history.js';
     timer = setTimeout(now, wait);
   }
 
-  MS.sync = { state, configured, now, schedule, putBinary, getBinary };
+  MS.sync = { state, configured, now, schedule, putBinary, getBinary, resolveVault };
 

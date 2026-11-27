@@ -2,6 +2,8 @@
 <html lang="ru">
 <head>
 <meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' blob: data:; connect-src 'self' https://api.github.com; manifest-src 'self'; worker-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta name="referrer" content="no-referrer">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>MSync</title>
 <meta name="theme-color" content="#f2f2f7" media="(prefers-color-scheme: light)">
@@ -9,16 +11,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="styles.css">
-<script>
-  // Ручная тема (настройки): применяем до отрисовки, чтобы не мигала не та тема.
-  try {
-    var t = localStorage.getItem('msync-theme');
-    var known = ['light', 'dark', 'rose-dawn', 'rose-pine', 'nord', 'dracula', 'tokyo-night'];
-    if (known.indexOf(t) >= 0) document.documentElement.dataset.theme = t;
-    var z = localStorage.getItem('msync-size');
-    if (['s', 'l', 'xl'].indexOf(z) >= 0) document.documentElement.dataset.size = z;
-  } catch (e) { /* хранилища нет: тема по системе, размер M */ }
-</script>
+<script src="js/boot.js"></script>
 </head>
 <body>
 <div class="app">
