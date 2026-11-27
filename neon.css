@@ -118,7 +118,7 @@
    Форма и линии считаются на самом элементе, поэтому у каждого свой размер среза:
    --tr — верхний правый угол, --bl — нижний левый (0 — без среза), --bc — цвет рамки, --fill — фон.
    Рамка по прямым сторонам — inset-тень, по срезам — линия с той стороны, что остаётся видимой. */
-:root[data-theme^='neon'] :is(.note, .card, .handoff, .offdays, .timebox, .vault-fix, .tasks, .add, .search, .btn, .cal-grid, .sheet) {
+:root[data-theme^='neon'] :is(.note, .card, .handoff, .offdays, .timebox, .vault-fix, .tasks, .add, .search, .btn, .cal-grid, .sheet, .share) {
   --tr: var(--cut); --bl: var(--cut); --bc: var(--rim); --fill: var(--surface);
   border-radius: 0; border: 0;
   clip-path: polygon(0 0, calc(100% - var(--tr)) 0, 100% var(--tr), 100% 100%, var(--bl) 100%, 0 calc(100% - var(--bl)));
@@ -609,3 +609,10 @@
 @media (prefers-contrast: more) {
   :root[data-theme^='neon'][data-theme$='-light'] { --text-2: #1b1930; --text-3: #4c4969; --line: rgba(27, 25, 48, 0.35); --rim: rgba(27, 25, 48, 0.45); }
 }
+
+/* ---------- общая ссылка ---------- */
+:root[data-theme^='neon'] .share { --cut: 18px; --bc: var(--edge); --fill: var(--sheet-bg); }
+:root[data-theme^='neon'] .share-title { font-family: var(--hud); font-weight: 800; color: var(--strong); text-shadow: var(--title-shadow); letter-spacing: 0.01em; }
+:root[data-theme^='neon'] .share-meta { font-family: var(--mono); font-size: 0.78rem; }
+:root[data-theme^='neon'] :is(.share-code input, .share-code-field) { border-radius: 0; font-family: var(--mono); background: var(--field); box-shadow: inset 0 0 0 1px var(--field-rim); }
+:root[data-theme^='neon'] .sheet .check-row input[type='checkbox'] { background: none; box-shadow: none; width: auto; min-height: 0; }

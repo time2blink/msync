@@ -1,0 +1,16 @@
+# Сервер общих ссылок MSync. Секрет CREATE_KEY задаётся командой wrangler secret put (в репозитории его нет).
+name = "msync-share"
+main = "src/index.js"
+compatibility_date = "2026-11-01"
+workers_dev = true
+
+[vars]
+ALLOWED_ORIGINS = "https://time2blink.github.io"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "msync-shares"
+database_id = "44aed11d-94eb-44a7-b44c-505a3e7d2779"
+
+[triggers]
+crons = ["17 3 * * *"]

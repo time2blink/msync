@@ -7,6 +7,7 @@ import '../core/days.js';
 import '../core/features.js';
 import '../core/images.js';
 import '../core/time.js';
+import '../core/share.js';
 // Интерфейс.
 
   const S = MS.store;
@@ -902,6 +903,7 @@ import '../core/time.js';
       <details class="hist"><summary>История версий</summary><div id="ns-hist">${fresh ? '' : histHtml(doc, n.id)}</div></details>
       <div class="sheet-foot">
         ${fresh ? '' : `<button class="btn danger" id="ns-del">${icon('trash', 16)} Удалить</button>`}
+        ${fresh ? '' : `<button class="btn" id="ns-share">${icon('link', 16)} Поделиться</button>`}
         <button class="btn" id="ns-copy">${icon('copy', 16)} Скопировать текст</button>
         <button class="btn" id="ns-md">Скачать .md</button>
         ${MS.cfg.space === MS.VAULT ? '' : `<button class="btn" id="ns-img">Картинка</button><input type="file" id="ns-file" accept="image/*" hidden>`}
@@ -913,6 +915,8 @@ import '../core/time.js';
       $('#ns-title', sh).addEventListener('input', (e) => { n.title = e.target.value; save(); });
       $('#ns-body', sh).addEventListener('input', (e) => { n.body = e.target.value; save(); });
       $('#ns-copy', sh).addEventListener('click', () => copyText(n.body));
+      const shareBtn = $('#ns-share', sh);
+      if (shareBtn) shareBtn.addEventListener('click', () => shareSheet(n));
       $('#ns-md', sh).addEventListener('click', () => download(`${n.title || 'заметка'}.md`, F().noteToMd(n), 'text/markdown'));
       const pinBtn = $('#ns-pin', sh);
       if (pinBtn) pinBtn.addEventListener('click', () => { F().togglePin(cur(), n.id); noteSheet(n.id); });
@@ -1121,6 +1125,72 @@ import '../core/time.js';
     else document.documentElement.dataset.size = id;
   }
 
+  // ---------- общие ссылки ----------
+  const fmtWhen = (t) => new Date(t).toLocaleString('ru-RU', { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' });
+  function shareSheet(note) {
+    const vault = isVault();
+    const doc = cur();
+    const accent = vault ? MS.VAULT_COLOR : (doc ? doc.color : '');
+    openSheet(`
+      <h2>Поделиться заметкой</h2>
+      <p class="hint">Получатель откроет «${esc(note.title || 'Без названия')}» по ссылке, только для чтения. Заметка шифруется на этом устройстве: на GitHub уходит шифр, ключ есть только в ссылке.</p>
+      ${vault ? '<p class="hint share-warn">Это запись из сейфа. Тот, у кого будет ссылка (и код), прочитает её.</p>' : ''}
+      <form id="share-form">
+        <label>Срок<select name="ttl">${MS.share.TTLS.map(([id, name]) => `<option value="${id}" ${id === '7d' ? 'selected' : ''}>${name}</option>`).join('')}</select></label>
+        <label class="check-row"><input type="checkbox" name="code" ${vault ? 'checked' : ''}><span>Нужен код. Его вы отправите отдельно, не в том же сообщении, что ссылку</span></label>
+        <label class="check-row" id="share-once-row"><input type="checkbox" name="once" disabled ${vault ? 'checked' : ''}><span>Открыть можно один раз. После открытия заметка удалится с сервера</span></label>
+        <div class="sheet-foot"><button class="btn primary">Создать ссылку</button></div>
+      </form>
+      <div id="share-out"></div>`, (sh) => {
+      const form = $('#share-form', sh);
+      // Одноразовые ссылки — только через сервер ссылок: проверяем, подключён ли он.
+      MS.share.serverKey().then((key) => {
+        const row = $('#share-once-row', sh);
+        if (!row) return;
+        if (key) form.elements.once.disabled = false;
+        else { form.elements.once.checked = false; row.querySelector('span').textContent = 'Одноразовые ссылки появятся, когда подключён сервер ссылок'; }
+      });
+      form.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const btn = $('button', form);
+        btn.disabled = true;
+        btn.textContent = 'Шифрую…';
+        try {
+          const theme = readTheme();
+          const r = await MS.share.createShare({ title: note.title, body: note.body },
+            { ttl: form.elements.ttl.value, withCode: form.elements.code.checked, once: form.elements.once.checked && !form.elements.once.disabled, theme: theme === 'auto' ? '' : theme, accent });
+          form.hidden = true;
+          $('#share-out', sh).innerHTML = `
+            <label>Ссылка<input id="share-url" readonly value="${esc(r.url)}"></label>
+            <div class="sheet-foot"><button class="btn primary" id="share-copy">${icon('copy', 16)} Скопировать ссылку</button></div>
+            ${r.code ? `<label>Код<input id="share-code" class="share-code-field" readonly value="${esc(r.code)}"></label>
+            <div class="sheet-foot"><button class="btn" id="share-copy-code">${icon('copy', 16)} Скопировать код</button></div>
+            <p class="hint">Код отправьте другим способом: голосом или в другом мессенджере. Без кода ссылка не откроется.</p>` : ''}
+            <p class="hint">${r.once ? 'Откроется один раз. ' : ''}Действует до ${esc(fmtWhen(r.exp))}. Сохраните ссылку сейчас: показать её ещё раз нельзя, только отозвать в настройках, в разделе «Общие ссылки».</p>`;
+          $('#share-copy', sh).addEventListener('click', () => copyText(r.url));
+          const cc = $('#share-copy-code', sh);
+          if (cc) cc.addEventListener('click', () => copyText(r.code));
+          $('#share-url', sh).addEventListener('focus', (ev) => ev.target.select());
+        } catch (err) {
+          btn.disabled = false;
+          btn.textContent = 'Создать ссылку';
+          toast(err.message || 'Не получилось создать ссылку');
+        }
+      });
+    });
+  }
+
+  async function loadShares(box) {
+    box.innerHTML = '<p class="hint">Загружаю…</p>';
+    try {
+      const list = await MS.share.listShares();
+      box.innerHTML = list.length ? list.map((x) => `<div class="hist-row share-row">
+          <span><b>${esc(x.title || 'Заметка с другого устройства')}</b><br><small>${x.exp < Date.now() ? 'срок истёк' : 'до ' + esc(fmtWhen(x.exp))}${x.code ? ', с кодом' : ''}${x.once ? ', одноразовая' : ''}</small></span>
+          <button class="btn danger" data-revoke="${esc(x.id)}">Отозвать</button></div>`).join('')
+        : '<p class="hint">Активных ссылок нет.</p>';
+    } catch (err) { box.innerHTML = `<p class="hint">${esc(err.message || 'Не удалось загрузить список')}</p>`; }
+  }
+
   function settingsSheet() {
     const gh = MS.cfg.gh || {};
     openSheet(`
@@ -1141,6 +1211,9 @@ import '../core/time.js';
         <div class="sheet-foot"><button class="btn primary">Сохранить и синхронизировать</button>
           ${gh.token ? '<button type="button" class="btn" id="gh-off">Отключить</button>' : ''}</div>
       </form>
+      <h3>Общие ссылки</h3>
+      <p class="hint">Заметки, которыми вы поделились. Просроченные удаляются сами. Ссылки идут через сервер ссылок, если он подключён (файл share.json в репозитории данных), иначе через gist — тогда токену нужно право Gists: Read and write.</p>
+      <div id="shares"><button type="button" class="btn" id="shares-load">Показать мои ссылки</button></div>
       <h3>Резервная копия</h3>
       <p class="hint">Файл со всеми спейсами. Сейф попадает в него зашифрованным.</p>
       <div class="sheet-foot">
@@ -1194,6 +1267,16 @@ import '../core/time.js';
       });
       const off = $('#gh-off', sh);
       if (off) off.addEventListener('click', () => { delete MS.cfg.gh; S.saveCfg(); MS.sync.state.status = 'off'; closeSheet(); });
+      const sharesBox = $('#shares', sh);
+      sharesBox.addEventListener('click', async (e) => {
+        if (e.target.closest('#shares-load')) { loadShares(sharesBox); return; }
+        const b = e.target.closest('[data-revoke]');
+        if (!b) return;
+        if (!confirm('Отозвать ссылку? Получатель больше не сможет её открыть.')) return;
+        b.disabled = true;
+        try { await MS.share.revokeShare(b.dataset.revoke); toast('Ссылка отозвана'); loadShares(sharesBox); }
+        catch (err) { b.disabled = false; toast(err.message || 'Не получилось отозвать'); }
+      });
       $('#bk-list', sh).addEventListener('click', (e) => {
         const b = e.target.closest('[data-bk]');
         if (!b) return;
@@ -1561,6 +1644,7 @@ import '../core/time.js';
     MS.onChange = () => MS.sync.schedule();
     MS.onSync = (changed) => {
       renderSide();
+      if (MS.sync.state.status === 'ok') MS.share.cleanupExpired().catch(() => { /* нет права на gists или нет связи: попробуем позже */ });
       const typing = /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement.tagName);
       const conflictChanged = isVault() && shownConflict !== MS.sync.state.vaultConflict;
       if ((changed || conflictChanged) && !typing && !document.body.classList.contains('sheet-open')) renderMain();
