@@ -131,6 +131,55 @@ export function completeTask(doc, task) {
   return S().put(doc, next);
 }
 
+// ---------- быстрый ввод фразой ----------
+// «позвонить Саше завтра #работа» → название «позвонить Саше #работа», срок завтра.
+// Понимает: сегодня, завтра, послезавтра, дни недели («в пятницу», «пт»), «через N дней»,
+// «через неделю», «через N недель», даты 28.11, 28.11.2026 и 28.11.26 (месяц двумя цифрами, чтобы
+// «1.5 кг» не стало датой). Теги остаются в названии.
+// today — строка YYYY-MM-DD, от неё считаются все сроки, поэтому результат предсказуем и проверяем.
+const WEEKDAYS = {
+  'понедельник': 1, 'пн': 1, 'вторник': 2, 'вт': 2, 'среда': 3, 'среду': 3, 'ср': 3, 'четверг': 4, 'чт': 4,
+  'пятница': 5, 'пятницу': 5, 'пт': 5, 'суббота': 6, 'субботу': 6, 'сб': 6, 'воскресенье': 0, 'вс': 0,
+};
+// Слово целиком: «завтрак» — не «завтра», «28.11.2026» — не «28.11» с хвостом.
+const B = '(?<![\\p{L}\\d_])';
+const E = '(?![\\p{L}\\d_])';
+const QUICK = [
+  [new RegExp(`${B}(сегодня|послезавтра|завтра)${E}`, 'iu'), (m, t) => addDays(t, { 'сегодня': 0, 'завтра': 1, 'послезавтра': 2 }[m[1].toLowerCase()])],
+  [new RegExp(`${B}через\\s+(\\d{1,3})\\s+(день|дня|дней|неделю|недели|недель)${E}`, 'iu'), (m, t) => addDays(t, +m[1] * (/^нед/i.test(m[2]) ? 7 : 1))],
+  [new RegExp(`${B}через\\s+неделю${E}`, 'iu'), (m, t) => addDays(t, 7)],
+  [new RegExp(`${B}(?:(?:в|во)\\s+)?(${Object.keys(WEEKDAYS).join('|')})${E}`, 'iu'), (m, t) => {
+    const want = WEEKDAYS[m[1].toLowerCase()];
+    const [y, mo, d] = t.split('-').map(Number);
+    const now = new Date(y, mo - 1, d).getDay();
+    return addDays(t, (want - now + 7) % 7 || 7); // сегодня пятница — «в пятницу» значит следующая
+  }],
+  [/(?<![\p{L}\d_.])(\d{1,2})\.(\d{2})(?:\.(\d{4}|\d{2}))?(?![\p{L}\d_]|\.\d)/u, (m, t) => {
+    const day = +m[1], mon = +m[2];
+    let year = m[3] ? +m[3] + (m[3].length === 2 ? 2000 : 0) : +t.slice(0, 4);
+    const iso = (yy) => `${yy}-${String(mon).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
+    const x = new Date(year, mon - 1, day);
+    if (x.getMonth() !== mon - 1 || x.getDate() !== day) return null; // 31.02 — не дата
+    if (!m[3] && iso(year) < t) year += 1; // 05.01 в ноябре — это январь следующего года
+    return iso(year);
+  }],
+];
+export function parseQuick(text, today) {
+  const src = String(text || '').trim();
+  let best = null;
+  for (const [re, toDate] of QUICK) {
+    const m = src.match(re);
+    if (!m || (best && best.m.index <= m.index)) continue;
+    const due = toDate(m, today);
+    if (due) best = { m, due };
+  }
+  if (!best) return { title: src, due: '' };
+  const title = (src.slice(0, best.m.index) + ' ' + src.slice(best.m.index + best.m[0].length)).replace(/\s+/g, ' ').trim();
+  // Во фразе только срок — оставляем её названием, пустую задачу не создаём.
+  if (!title) return { title: src, due: '' };
+  return { title, due: best.due };
+}
+
 // ---------- перенос элемента (сейф ↔ спейс) ----------
 export function moveItem(fromDoc, toDoc, id) {
   const it = fromDoc.items[id];
@@ -463,7 +512,7 @@ export function importCopy(j) {
 export const features = {
   tagsOf, allTags, itemsWithTag, linksOf, togglePin,
   wikiLinksOf, findByTitle, backlinksOf, headingsOf, sortNotes, pinnedEverywhere,
-  STATUSES, statusOf, setStatus, REPEATS, completeTask, moveItem,
+  STATUSES, statusOf, setStatus, REPEATS, completeTask, parseQuick, moveItem,
   noteToMd, spaceToMd, mdToHtml, mdToText, todayAcrossSpaces,
   templates, saveTemplate, applyTemplate, backupIfDue, backupList, restoreBackup, importCopy,
 };

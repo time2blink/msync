@@ -166,6 +166,10 @@ import './ripple.js';
     $('#fab').hidden = true;
     if (isVault() && !MS.vault) { c.innerHTML = vaultGate(); const i = $('input', c); if (i) i.focus(); return; }
     if (!doc) { c.innerHTML = ''; return; }
+    // Фокус стоял на строке записи: после перерисовки вернём его туда же, а если строки больше нет
+    // (удалили, отметили выполненной) — на соседнюю. Иначе клавиатура теряется после каждой правки.
+    const was = openers(), wasI = was.indexOf(document.activeElement);
+    const keepIds = wasI < 0 ? [] : [wasI, wasI + 1, wasI - 1].filter((i) => was[i]).map((i) => was[i].closest('[data-id]').dataset.id);
     c.innerHTML = query ? searchView(doc)
       : view === 'today' ? todayView()
         : view === 'board' ? boardView(doc)
@@ -177,6 +181,11 @@ import './ripple.js';
     if (isVault() && MS.vault && MS.sync.state.vaultConflict) c.insertAdjacentHTML('afterbegin', vaultConflictBanner());
     shownConflict = MS.sync.state.vaultConflict;
     if (focusAfter) { const el = $(focusAfter, c); if (el) el.focus(); focusAfter = null; }
+    else if (keepIds.length && !c.contains(document.activeElement)) {
+      const now = openers();
+      const b = keepIds.map((id) => now.find((x) => x.closest('[data-id]').dataset.id === id)).find(Boolean);
+      if (b) b.focus({ preventScroll: true });
+    }
     markOpenRow();
     syncFab(c, fabWas);
   }
@@ -1453,6 +1462,17 @@ import './ripple.js';
 
   // ---------- меню записи: клик двумя пальцами на тачпаде, правый клик или клавиша меню ----------
   // Всё, что раньше требовало перетаскивания или открытия окна, доступно здесь: срок, список, закрепить, удалить.
+  // Пункты срока: в меню записи и отдельным меню по клавише D.
+  function dueItems(doc, it) {
+    const setDue = (d) => () => { it.due = d; S.put(doc, it); render(); toast(d ? 'Срок: ' + dueLabel(d) : 'Срок убран'); };
+    const inDays = (n) => { const d = new Date(); d.setDate(d.getDate() + n); return dstr(d); };
+    return [
+      ['Срок: сегодня', setDue(today())],
+      ['Срок: завтра', setDue(inDays(1))],
+      ['Срок: через неделю', setDue(inDays(7))],
+      it.due ? ['Убрать срок', setDue('')] : null,
+    ].filter(Boolean);
+  }
   function ctxItemsFor(id) {
     const doc = cur();
     const it = doc && doc.items[id];
@@ -1468,18 +1488,13 @@ import './ripple.js';
       ];
     }
     if (it.type !== 'task') return null;
-    const setDue = (d) => () => { it.due = d; S.put(doc, it); render(); toast(d ? 'Срок: ' + dueLabel(d) : 'Срок убран'); };
-    const inDays = (n) => { const d = new Date(); d.setDate(d.getDate() + n); return dstr(d); };
     const others = listsOf(doc).filter((l) => l.id !== it.listId).slice(0, 8);
     return [
       ['Открыть', () => taskSheet(id)],
       [it.done ? 'Вернуть в работу' : 'Отметить выполненной', () => { const row = $(`#content [data-id="${CSS.escape(id)}"]`); if (row) toggleTask(row); }],
       [it.pinned ? 'Открепить' : 'Закрепить', () => pinTask(doc, id)],
       '-',
-      ['Срок: сегодня', setDue(today())],
-      ['Срок: завтра', setDue(inDays(1))],
-      ['Срок: через неделю', setDue(inDays(7))],
-      it.due ? ['Убрать срок', setDue('')] : null,
+      ...dueItems(doc, it),
       others.length ? '-' : null,
       ...others.map((l) => [`В список «${l.name}»`, () => { it.listId = l.id; S.put(doc, it); render(); toast(`Перенесено в «${l.name}»`); }]),
       '-',
@@ -1563,6 +1578,28 @@ import './ripple.js';
     b.focus({ preventScroll: true });
     b.scrollIntoView({ block: 'nearest', behavior: reduced() ? 'auto' : 'smooth' });
     if (panelOpen()) openItem(b.closest('[data-id]').dataset.id);
+    return true;
+  }
+
+  // ---------- одиночные клавиши на строке задачи ----------
+  // Фокус на задаче (стрелками или Tab): Пробел — выполнено, D — срок, P — закрепить, Delete — удалить с отменой.
+  // Enter открывает задачу сам: строка — это кнопка. e.code, а не e.key: клавиши работают и в русской раскладке (В, З).
+  function rowKey(e) {
+    if (e.shiftKey || document.body.classList.contains('sheet-open') || ctxOpen() || palOpen()) return false;
+    const b = document.activeElement;
+    if (!b || !b.matches || !b.matches('#content [data-id]:not([data-space]) [data-act="open"]')) return false;
+    const row = b.closest('[data-id]');
+    const doc = cur();
+    const it = doc && doc.items[row.dataset.id];
+    if (!it || it.type !== 'task' || it.deleted) return false;
+    const act = { Space: 'toggle', KeyD: 'due', KeyP: 'pin', Delete: 'del', Backspace: 'del' }[e.code];
+    if (!act) return false;
+    e.preventDefault(); // и Пробел не «нажимает» кнопку строки, открывая задачу
+    if (e.repeat) return true; // зажатая клавиша не переключает задачу туда-обратно
+    if (act === 'toggle') toggleTask(row);
+    else if (act === 'pin') pinTask(doc, it.id);
+    else if (act === 'del') removeItem(it.id, 'Задача удалена');
+    else { const r = b.getBoundingClientRect(); openCtx(r.left + 24, r.bottom + 4, dueItems(doc, it), b); }
     return true;
   }
 
@@ -1871,14 +1908,17 @@ import './ripple.js';
         task.subs.push({ t: title, d: false });
         S.put(doc, task);
         focusAfter = `[data-add-sub="${esc(task.id)}"] input`;
-      } else if (f.dataset.add) {
-        addTask(doc, f.dataset.add, title);
-        focusAfter = `[data-add="${f.dataset.add}"] input`;
-      } else if (f.dataset.addDay) {
-        const day = f.dataset.addDay;
-        const l = listsOf(doc).find((x) => x.date === day) || addDayList(doc, day);
-        addTask(doc, l.id, title);
-        focusAfter = `[data-add="${esc(l.id)}"] input`;
+      } else if (f.dataset.add || f.dataset.addDay) {
+        // Быстрый ввод: «позвонить завтра #работа» сразу получает срок, слово срока из названия убирается.
+        const q = F().parseQuick(title, today());
+        let listId = f.dataset.add;
+        if (!listId) {
+          const day = f.dataset.addDay;
+          listId = (listsOf(doc).find((x) => x.date === day) || addDayList(doc, day)).id;
+        }
+        addTask(doc, listId, q.title, q.due);
+        focusAfter = `[data-add="${esc(listId)}"] input`;
+        if (q.due) toast('Срок: ' + dueLabel(q.due));
       }
       render();
     });
@@ -2007,6 +2047,7 @@ import './ripple.js';
         if (stepItem(e.key === 'ArrowDown' ? 1 : -1)) e.preventDefault();
         return;
       }
+      if (rowKey(e)) return;
       if (e.key === '/') { e.preventDefault(); $('#search').focus(); }
       if (e.key === 'n' || e.key === 'т') {
         const i = $('.add input', $('#content'));
