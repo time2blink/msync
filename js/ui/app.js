@@ -1425,6 +1425,247 @@ import './ripple.js';
 
   // ---------- мелочи ----------
   let toastTimer = 0;
+  // Закрепить задачу: она встаёт первой в своём списке.
+  function pinTask(doc, id) {
+    const t = doc.items[id];
+    if (!t) return;
+    t.pinned = !t.pinned;
+    if (t.pinned) t.order = Math.min(0, ...tasksOf(doc).filter((x) => x.listId === t.listId).map((x) => x.order || 0)) - 1;
+    S.put(doc, t); render();
+  }
+  function removeItem(id, msg) {
+    const from = MS.cfg.space, prev = S.remove(cur(), id);
+    if (panelId === id) closePanel();
+    render();
+    toast(msg, () => undoRemove(from, prev));
+  }
+
+  // ---------- меню записи: клик двумя пальцами на тачпаде, правый клик или клавиша меню ----------
+  // Всё, что раньше требовало перетаскивания или открытия окна, доступно здесь: срок, список, закрепить, удалить.
+  function ctxItemsFor(id) {
+    const doc = cur();
+    const it = doc && doc.items[id];
+    if (!it || it.deleted) return null;
+    if (it.type === 'note') {
+      return [
+        ['Открыть', () => noteSheet(id)],
+        [it.pinned ? 'Открепить' : 'Закрепить', () => { F().togglePin(doc, id); render(); }],
+        ['Скопировать текст', () => copyText(it.body)],
+        ['Поделиться…', () => shareSheet(it)],
+        '-',
+        ['Удалить', () => removeItem(id, 'Заметка удалена'), 'danger'],
+      ];
+    }
+    if (it.type !== 'task') return null;
+    const setDue = (d) => () => { it.due = d; S.put(doc, it); render(); toast(d ? 'Срок: ' + dueLabel(d) : 'Срок убран'); };
+    const inDays = (n) => { const d = new Date(); d.setDate(d.getDate() + n); return dstr(d); };
+    const others = listsOf(doc).filter((l) => l.id !== it.listId).slice(0, 8);
+    return [
+      ['Открыть', () => taskSheet(id)],
+      [it.done ? 'Вернуть в работу' : 'Отметить выполненной', () => { const row = $(`#content [data-id="${CSS.escape(id)}"]`); if (row) toggleTask(row); }],
+      [it.pinned ? 'Открепить' : 'Закрепить', () => pinTask(doc, id)],
+      '-',
+      ['Срок: сегодня', setDue(today())],
+      ['Срок: завтра', setDue(inDays(1))],
+      ['Срок: через неделю', setDue(inDays(7))],
+      it.due ? ['Убрать срок', setDue('')] : null,
+      others.length ? '-' : null,
+      ...others.map((l) => [`В список «${l.name}»`, () => { it.listId = l.id; S.put(doc, it); render(); toast(`Перенесено в «${l.name}»`); }]),
+      '-',
+      ['Удалить', () => removeItem(id, 'Задача удалена'), 'danger'],
+    ].filter(Boolean);
+  }
+  let ctxList = null, ctxFrom = null;
+  const ctxOpen = () => !$('#ctx').hidden;
+  function openCtx(x, y, items, from) {
+    const m = $('#ctx');
+    m.innerHTML = items.map((it, i) => (it === '-'
+      ? '<div class="ctx-sep" role="separator"></div>'
+      : `<button type="button" role="menuitem" class="ctx-item ${it[2] || ''}" data-i="${i}" tabindex="-1">${esc(it[0])}</button>`)).join('');
+    m.hidden = false;
+    // Меню не выходит за край окна: у правого и нижнего края раскрывается в другую сторону.
+    const r = m.getBoundingClientRect();
+    m.style.left = Math.max(8, Math.min(x, innerWidth - r.width - 8)) + 'px';
+    m.style.top = Math.max(8, Math.min(y, innerHeight - r.height - 8)) + 'px';
+    ctxList = items; ctxFrom = from;
+    $('.ctx-item', m).focus({ preventScroll: true });
+  }
+  function closeCtx(refocus) {
+    if (!ctxOpen()) return;
+    const m = $('#ctx');
+    m.hidden = true; m.replaceChildren();
+    if (refocus && ctxFrom && ctxFrom.isConnected) ctxFrom.focus({ preventScroll: true });
+    ctxList = null; ctxFrom = null;
+  }
+  function bindCtx(c) {
+    const m = $('#ctx');
+    c.addEventListener('contextmenu', (e) => {
+      if (e.target.closest('input, textarea, select, a')) return; // в полях — обычное меню браузера
+      const row = e.target.closest('[data-id]');
+      if (!row || row.dataset.space) return; // строки «Сегодня» из других спейсов — без меню
+      const items = ctxItemsFor(row.dataset.id);
+      if (!items) return;
+      e.preventDefault();
+      let x = e.clientX, y = e.clientY;
+      if (!x && !y) { const r = row.getBoundingClientRect(); x = r.left + 24; y = r.top + r.height / 2; } // вызвано с клавиатуры
+      openCtx(x, y, items, e.target.closest('button') || row);
+    });
+    m.addEventListener('click', (e) => {
+      const b = e.target.closest('[data-i]');
+      if (!b) return;
+      const it = ctxList && ctxList[+b.dataset.i];
+      closeCtx(true);
+      if (it) it[1]();
+    });
+    m.addEventListener('keydown', (e) => {
+      const btns = $$('.ctx-item', m);
+      const i = btns.indexOf(document.activeElement);
+      if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+        e.preventDefault();
+        btns[(i + (e.key === 'ArrowDown' ? 1 : btns.length - 1)) % btns.length].focus();
+      } else if (e.key === 'Home' || e.key === 'End') {
+        e.preventDefault(); btns[e.key === 'Home' ? 0 : btns.length - 1].focus();
+      } else if (e.key === 'Escape') {
+        e.preventDefault(); e.stopPropagation(); closeCtx(true);
+      } else if (e.key === 'Tab') {
+        e.preventDefault(); closeCtx(true);
+      }
+    });
+    // Клик мимо меню, прокрутка, смена размера или уход со страницы — меню закрывается.
+    document.addEventListener('pointerdown', (e) => { if (ctxOpen() && !m.contains(e.target)) closeCtx(false); }, true);
+    window.addEventListener('blur', () => closeCtx(false));
+    window.addEventListener('resize', () => closeCtx(false));
+    document.addEventListener('scroll', () => closeCtx(false), true);
+  }
+
+  // ---------- стрелки: следующая и предыдущая запись ----------
+  // Открыта панель — ↑/↓ показывают в ней соседнюю запись. Панели нет — фокус переходит по строкам.
+  const openers = () => $$('#content [data-id]:not([data-space]) :is([data-act="open"], [data-act="open-note"])');
+  function stepItem(dir) {
+    const list = openers();
+    if (!list.length) return false;
+    const rowOfFocus = document.activeElement && document.activeElement.closest ? document.activeElement.closest('#content [data-id]') : null;
+    const fromId = panelOpen() && panelId ? panelId : (rowOfFocus ? rowOfFocus.dataset.id : null);
+    let i = list.findIndex((b) => b.closest('[data-id]').dataset.id === fromId);
+    i = i < 0 ? (dir > 0 ? 0 : list.length - 1) : Math.min(list.length - 1, Math.max(0, i + dir));
+    const b = list[i];
+    b.focus({ preventScroll: true });
+    b.scrollIntoView({ block: 'nearest', behavior: reduced() ? 'auto' : 'smooth' });
+    if (panelOpen()) openItem(b.closest('[data-id]').dataset.id);
+    return true;
+  }
+
+  // ---------- палитра команд: Ctrl+K (⌘K на Mac) ----------
+  // Перейти в раздел или спейс, найти задачу или заметку, создать запись, сменить тему — не отрывая рук от клавиатуры.
+  const isMac = /Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent);
+  const palOpen = () => !$('#pal').hidden;
+  let palItems = [], palSel = 0, palFrom = null;
+  function newTask() {
+    if (!$('.add input', $('#content'))) { view = 'tasks'; query = ''; $('#search').value = ''; render(); }
+    const i = $('.add input', $('#content'));
+    if (i) { i.scrollIntoView({ block: 'center' }); i.focus({ preventScroll: true }); }
+  }
+  function palSource(q) {
+    const out = [];
+    const add = (group, label, run, hint) => out.push({ group, label, run, hint: hint || '' });
+    add('Действия', 'Новая задача', newTask, 'N');
+    add('Действия', 'Новая заметка', () => { if (view !== 'notes') { view = 'notes'; render(); } noteSheet(); });
+    add('Действия', 'Синхронизировать', () => $('[data-act="sync"]').click());
+    add('Действия', MS.time.running() ? 'Остановить учёт времени' : 'Начать учёт времени', () => $('[data-act="timer"]').click());
+    add('Действия', 'Новый спейс', () => $('[data-act="new-space"]').click());
+    add('Действия', 'Настройки', () => $('[data-act="settings"]').click());
+    VIEWS.forEach(([id, name]) => add('Разделы', name, () => { query = ''; $('#search').value = ''; view = id; render(); }));
+    S.spaces().forEach((d) => add('Спейсы', d.name, () => $(`[data-space="${CSS.escape(d.id)}"]`).click()));
+    add('Спейсы', 'Сейф', () => $(`[data-space="${MS.VAULT}"]`).click());
+    THEMES.forEach(([id, name]) => add('Темы', 'Тема: ' + name, () => { setTheme(id); toast('Тема: ' + name); }));
+    // Записи текущего спейса появляются, когда начинаешь печатать.
+    const doc = cur();
+    if (q && doc && !(isVault() && !MS.vault)) {
+      Object.values(doc.items).filter((it) => !it.deleted && (it.type === 'task' || it.type === 'note'))
+        .forEach((it) => add(it.type === 'note' ? 'Заметки' : 'Задачи', it.title || (it.body || '').slice(0, 60) || 'Без названия',
+          () => { if (it.type === 'note' && view !== 'notes') { view = 'notes'; render(); } openItem(it.id); }, it.type === 'task' && it.done ? 'сделано' : ''));
+    }
+    if (!q) return out.filter((x) => x.group !== 'Темы');
+    // Совпадают все слова запроса; выше — то, что начинается с запроса.
+    const words = q.toLowerCase().split(/\s+/).filter(Boolean);
+    return out.map((x) => {
+      const l = x.label.toLowerCase();
+      if (!words.every((w) => l.includes(w))) return null;
+      const score = l.startsWith(words[0]) ? 0 : l.split(/[\s«:]+/).some((p) => p.startsWith(words[0])) ? 1 : 2;
+      return { ...x, score };
+    }).filter(Boolean).sort((a, b) => a.score - b.score).slice(0, 40);
+  }
+  function palRender() {
+    const q = $('#pal-q').value.trim();
+    palItems = palSource(q);
+    palSel = Math.min(palSel, Math.max(0, palItems.length - 1));
+    const list = $('#pal-list');
+    if (!palItems.length) { list.innerHTML = '<p class="pal-empty">Ничего не нашлось</p>'; $('#pal-q').removeAttribute('aria-activedescendant'); return; }
+    let lastGroup = '';
+    list.innerHTML = palItems.map((x, i) => {
+      const head = x.group !== lastGroup ? `<p class="pal-group" role="presentation">${esc(x.group)}</p>` : '';
+      lastGroup = x.group;
+      return `${head}<div class="pal-item ${i === palSel ? 'on' : ''}" role="option" id="pal-o${i}" data-i="${i}" aria-selected="${i === palSel}"><span>${esc(x.label)}</span>${x.hint ? `<kbd>${esc(x.hint)}</kbd>` : ''}</div>`;
+    }).join('');
+    $('#pal-q').setAttribute('aria-activedescendant', 'pal-o' + palSel);
+  }
+  function palMove(d) {
+    if (!palItems.length) return;
+    palSel = (palSel + d + palItems.length) % palItems.length;
+    $$('#pal-list .pal-item').forEach((el, i) => { el.classList.toggle('on', i === palSel); el.setAttribute('aria-selected', String(i === palSel)); });
+    const on = $(`#pal-o${palSel}`);
+    if (on) on.scrollIntoView({ block: 'nearest' });
+    $('#pal-q').setAttribute('aria-activedescendant', 'pal-o' + palSel);
+  }
+  function openPalette() {
+    if (palOpen()) { $('#pal-q').select(); return; }
+    closeCtx(false);
+    palFrom = document.activeElement;
+    $('#pal').hidden = false;
+    $('#pal-q').value = '';
+    palSel = 0;
+    palRender();
+    $('#pal-q').focus();
+  }
+  function closePalette(refocus) {
+    if (!palOpen()) return;
+    $('#pal').hidden = true;
+    $('#pal-list').replaceChildren();
+    if (refocus && palFrom && palFrom.isConnected) palFrom.focus({ preventScroll: true });
+    palFrom = null;
+  }
+  function palRun(i) {
+    const x = palItems[i];
+    if (!x) return;
+    closePalette(false);
+    x.run();
+  }
+  function bindPalette() {
+    $('#pal-q').addEventListener('input', () => { palSel = 0; palRender(); });
+    $('#pal-q').addEventListener('keydown', (e) => {
+      if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); palMove(e.key === 'ArrowDown' ? 1 : -1); }
+      else if (e.key === 'Enter') { e.preventDefault(); palRun(palSel); }
+      else if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); closePalette(true); }
+      else if (e.key === 'Tab') e.preventDefault();
+    });
+    $('#pal-list').addEventListener('pointermove', (e) => {
+      const o = e.target.closest('[data-i]');
+      if (o && +o.dataset.i !== palSel) palMove(+o.dataset.i - palSel);
+    });
+    $('#pal-list').addEventListener('click', (e) => { const o = e.target.closest('[data-i]'); if (o) palRun(+o.dataset.i); });
+    $('#pal').addEventListener('pointerdown', (e) => { if (e.target === $('#pal')) closePalette(true); });
+    const k = $('#search-kbd');
+    k.textContent = isMac ? '⌘K' : 'Ctrl K';
+    k.addEventListener('click', (e) => { e.preventDefault(); openPalette(); });
+    document.addEventListener('keydown', (e) => {
+      if ((e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey && (e.key === 'k' || e.key === 'K' || e.key === 'л' || e.key === 'Л')) {
+        if (document.body.classList.contains('sheet-open')) return; // поверх всплывающего окна палитра не открывается
+        e.preventDefault();
+        openPalette();
+      }
+    });
+  }
+
   function toast(msg, undo) {
     const el = $('#toast');
     el.innerHTML = `<span>${esc(msg)}</span>${undo ? '<button data-undo>Отменить</button>' : ''}`;
@@ -1559,12 +1800,8 @@ import './ripple.js';
           S.put(doc, task);
           render();
         } else if (a === 'open') taskSheet(li.dataset.id);
-        else if (a === 'pin') {
-          const t = doc.items[li.dataset.id];
-          t.pinned = !t.pinned;
-          if (t.pinned) t.order = Math.min(0, ...tasksOf(doc).filter((x) => x.listId === t.listId).map((x) => x.order || 0)) - 1;
-          S.put(doc, t); render();
-        } else if (a === 'add-list') {
+        else if (a === 'pin') pinTask(doc, li.dataset.id);
+        else if (a === 'add-list') {
           const l = S.put(doc, { id: MS.uid(), type: 'list', name: 'Новый список', order: Math.max(0, ...listsOf(doc).map((x) => x.order || 0)) + 1 });
           render();
           const inp = $(`[data-list-name="${esc(l.id)}"]`);
@@ -1744,13 +1981,21 @@ import './ripple.js';
     $('#scrim').addEventListener('click', closeSheet);
     $('#sheet').addEventListener('click', (e) => { if (e.target.closest('[data-close]')) closeSheet(); });
     $('#panel').addEventListener('click', (e) => { if (e.target.closest('[data-close]')) closePanel(); });
+    bindCtx(c);
+    bindPalette();
     // Окно сузили: панели больше нет места, закрываем её (правки уже сохранены).
     wideMQ.addEventListener('change', (e) => { if (!e.matches) closePanel(); });
 
     document.addEventListener('keydown', (e) => {
-      if (e.key === 'Escape') { closeSheet(); return; }
+      if (palOpen()) return; // клавиши палитры обрабатывает она сама
+      if (e.key === 'Escape') { if (ctxOpen()) closeCtx(true); else closeSheet(); return; }
       const typing = /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement.tagName);
       if (typing || e.metaKey || e.ctrlKey || e.altKey) return;
+      if ((e.key === 'ArrowDown' || e.key === 'ArrowUp') && !document.body.classList.contains('sheet-open') && !ctxOpen()
+        && !(document.activeElement.matches && document.activeElement.matches('[data-grip]'))) {
+        if (stepItem(e.key === 'ArrowDown' ? 1 : -1)) e.preventDefault();
+        return;
+      }
       if (e.key === '/') { e.preventDefault(); $('#search').focus(); }
       if (e.key === 'n' || e.key === 'т') {
         const i = $('.add input', $('#content'));

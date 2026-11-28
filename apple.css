@@ -490,3 +490,26 @@
 @media (prefers-reduced-transparency: reduce) {
   :root[data-theme^='apple'] .panel:not([hidden]) { -webkit-backdrop-filter: none; backdrop-filter: none; }
 }
+
+/* ---------- меню записи: стеклянное контекстное меню macOS ---------- */
+:root[data-theme^='apple'] .ctx {
+  border-radius: 14px; background: var(--a-glass-strong);
+  -webkit-backdrop-filter: var(--a-blur); backdrop-filter: var(--a-blur);
+  border: 1px solid var(--a-glass-rim); box-shadow: inset 0 1px 0 var(--a-glass-edge), var(--shadow-float);
+  animation: ctx-in 160ms var(--a-out);
+}
+:root[data-theme^='apple'] .ctx-item { border-radius: 8px; font-size: 0.9375rem; letter-spacing: -0.01em; }
+:root[data-theme^='apple'] .ctx-item:is(:focus, :focus-visible) { background: var(--a-solid); }
+@media (hover: hover) { :root[data-theme^='apple'] .ctx-item:hover { background: var(--a-solid); } }
+
+/* ---------- палитра команд: как Spotlight ---------- */
+:root[data-theme^='apple'] .pal { background: rgba(0, 0, 0, 0.12); }
+:root[data-theme^='apple'] .palette {
+  border-radius: 22px; background: var(--a-glass-strong); -webkit-backdrop-filter: var(--a-blur); backdrop-filter: var(--a-blur);
+  border: 1px solid var(--a-glass-rim); box-shadow: inset 0 1px 0 var(--a-glass-edge), var(--shadow-sheet);
+  animation: pal-in 300ms var(--a-spring);
+}
+:root[data-theme^='apple'] .palette input { height: 3.5rem; font-size: 1.375rem; letter-spacing: -0.015em; font-family: var(--a-display); }
+:root[data-theme^='apple'] .pal-item { border-radius: 10px; font-size: 1rem; letter-spacing: -0.01em; }
+:root[data-theme^='apple'] .pal-item.on { background: var(--a-solid); }
+:root[data-theme^='apple'] .search-kbd { border-radius: 6px; }

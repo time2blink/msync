@@ -949,3 +949,24 @@
   :root[data-theme^='material'] .note.is-open { box-shadow: inset 0 0 0 2px var(--m-primary); }
 }
 @keyframes m-panel-in { from { opacity: 0; transform: translateX(16px); } }
+
+/* ---------- меню записи: меню Material 3 ---------- */
+:root[data-theme^='material'] .ctx { padding: 0.5rem 0; gap: 0; border-radius: 8px; background: var(--m-surface-container); box-shadow: var(--m-e2); }
+:root[data-theme^='material'] .ctx-item { min-height: 2.75rem; padding: 0 1rem; border-radius: 0; font-size: 0.9375rem; letter-spacing: 0.01em; color: var(--m-on-surface); }
+:root[data-theme^='material'] .ctx-item:is(:focus, :focus-visible) { background: color-mix(in srgb, var(--m-on-surface) 10%, transparent); color: var(--m-on-surface); }
+@media (hover: hover) { :root[data-theme^='material'] .ctx-item:hover { background: color-mix(in srgb, var(--m-on-surface) 8%, transparent); color: var(--m-on-surface); } }
+:root[data-theme^='material'] .ctx-item.danger { color: var(--m-error); }
+:root[data-theme^='material'] .ctx-item.danger:is(:hover, :focus) { background: var(--m-error-container); color: var(--m-on-error-container); }
+:root[data-theme^='material'] .ctx-sep { margin: 0.5rem 0; background: var(--m-outline-variant); }
+
+/* ---------- палитра команд: развёрнутый поиск Material 3 ---------- */
+:root[data-theme^='material'] .pal { background: var(--m-scrim); }
+:root[data-theme^='material'] .palette { border-radius: var(--m-xl); background: var(--m-surface-high); box-shadow: var(--m-e3); }
+:root[data-theme^='material'] .palette input { height: 3.5rem; padding: 0 1.5rem; font-size: 1rem; border-bottom-color: var(--m-outline-variant); }
+:root[data-theme^='material'] .pal-list { padding: 0.5rem 0; }
+:root[data-theme^='material'] .pal-group { margin: 0.75rem 1.5rem 0.25rem; color: var(--m-primary); font-weight: 500; letter-spacing: 0.03em; }
+:root[data-theme^='material'] .pal-item { min-height: 3rem; padding: 0 1.5rem; border-radius: 0; color: var(--m-on-surface); }
+:root[data-theme^='material'] .pal-item.on { background: var(--m-secondary-container); color: var(--m-on-secondary-container); }
+:root[data-theme^='material'] .pal-item.on kbd { color: var(--m-on-secondary-container); border-color: var(--m-outline); }
+:root[data-theme^='material'] .pal-foot { padding: 0.75rem 1.5rem; border-top-color: var(--m-outline-variant); }
+:root[data-theme^='material'] .search-kbd { border-color: var(--m-outline-variant); color: var(--m-on-surface-variant); }

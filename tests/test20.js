@@ -44,6 +44,43 @@ const check = (n, ok, x = '') => res.push((ok ? 'PASS  ' : 'FAIL  ') + n + '  ' 
   const closed = await page.evaluate(() => ({ panel: document.body.classList.contains('panel-open'), kids: document.querySelector('#panel').childElementCount, open: document.querySelectorAll('#content .is-open').length }));
   check('Esc закрывает панель и стирает её содержимое', !closed.panel && closed.kids === 0 && closed.open === 0, JSON.stringify(closed));
 
+  // Меню по клику двумя пальцами (правый клик): срок одним пунктом.
+  const box = await (await page.$('.task:nth-child(3) .t-body')).boundingBox();
+  await page.mouse.click(box.x + 30, box.y + box.height / 2, { button: 'right' });
+  await sleep(200);
+  const menu = await page.evaluate(() => ({ open: !document.getElementById('ctx').hidden, items: [...document.querySelectorAll('#ctx .ctx-item')].map((x) => x.textContent) }));
+  check('правый клик по задаче открывает меню', menu.open && menu.items.includes('Срок: завтра') && menu.items.includes('Удалить'), JSON.stringify(menu.items));
+  await page.evaluate(() => [...document.querySelectorAll('#ctx .ctx-item')].find((x) => x.textContent === 'Срок: завтра').click());
+  await sleep(200);
+  check('пункт меню ставит срок', await page.evaluate(() => (document.querySelector('.task:nth-child(3) .chip') || {}).textContent === 'завтра'));
+  await page.mouse.click(box.x + 30, box.y + box.height / 2, { button: 'right' });
+  await sleep(150);
+  await page.keyboard.press('Escape');
+  await sleep(100);
+  check('Esc закрывает меню', await page.evaluate(() => document.getElementById('ctx').hidden));
+
+  // Стрелки: открыта первая задача, ↓ показывает вторую.
+  await page.click('.task:nth-child(1) .t-body');
+  await sleep(200);
+  await page.evaluate(() => document.activeElement.blur());
+  await page.keyboard.press('ArrowDown');
+  await sleep(300);
+  check('↓ открывает в панели следующую задачу', await page.evaluate(() => document.querySelector('#panel .sheet-title').value === 'Вторая задача'));
+  await page.keyboard.press('Escape');
+  await sleep(100);
+
+  // Палитра команд: Ctrl+K, поиск задачи, Enter открывает её.
+  await page.keyboard.down('Control'); await page.keyboard.press('KeyK'); await page.keyboard.up('Control');
+  await sleep(200);
+  check('Ctrl+K открывает палитру с фокусом в поле', await page.evaluate(() => !document.getElementById('pal').hidden && document.activeElement.id === 'pal-q'));
+  await page.keyboard.type('треть');
+  await sleep(100);
+  await page.keyboard.press('Enter');
+  await sleep(300);
+  check('палитра находит и открывает задачу', await page.evaluate(() => document.getElementById('pal').hidden && (document.querySelector('#panel .sheet-title') || {}).value === 'Третья'));
+  await page.keyboard.press('Escape');
+  await sleep(100);
+
   // Новая заметка — тоже в панели.
   await page.click('[data-view="notes"]');
   await sleep(200);

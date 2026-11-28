@@ -952,3 +952,65 @@ h1, h2, h3 { text-wrap: balance; }
 @media (min-width: 1100px) {
   .panel-open .fab { right: calc(clamp(22rem, 30vw, 28rem) + 2.25rem) !important; }
 }
+
+/* ---------- меню записи (клик двумя пальцами, правый клик) ----------
+   Как контекстное меню macOS: компактное, пункт под курсором подсвечен цветом спейса. */
+.ctx {
+  position: fixed; z-index: 40; min-width: 13.5rem; max-width: 19rem; padding: 0.3rem;
+  display: flex; flex-direction: column; gap: 1px;
+  border-radius: 12px; background: var(--surface);
+  box-shadow: var(--shadow-float), 0 0 0 0.5px var(--line);
+  transform-origin: top left; animation: ctx-in 120ms ease-out;
+}
+.ctx-item {
+  min-height: 1.9rem; padding: 0.3rem 0.7rem; border-radius: 7px;
+  font-size: 0.9rem; color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.ctx-item:focus { outline: none; }
+.ctx-item:focus, .ctx-item:focus-visible { background: color-mix(in srgb, var(--accent) 82%, #000); color: #fff; }
+@media (hover: hover) { .ctx-item:hover { background: color-mix(in srgb, var(--accent) 82%, #000); color: #fff; } }
+.ctx-item.danger { color: var(--danger); }
+.ctx-item.danger:is(:hover, :focus) { background: var(--danger); color: #fff; }
+.ctx-sep { height: 1px; margin: 0.25rem 0.5rem; background: var(--line); }
+@keyframes ctx-in { from { opacity: 0; transform: scale(0.97); } }
+@media (prefers-reduced-motion: reduce) { .ctx { animation: none; } }
+
+/* Выбор стрелками: подсветки пункта достаточно, рамка фокуса поверх неё лишняя. */
+#ctx .ctx-item:focus-visible { outline: none; }
+
+/* ---------- палитра команд (Ctrl+K / ⌘K) ---------- */
+.pal { position: fixed; inset: 0; z-index: 45; display: flex; justify-content: center; align-items: flex-start; padding: 14vh 1rem 1rem; background: rgba(0, 0, 0, 0.12); }
+.palette {
+  width: min(36rem, 100%); max-height: min(32rem, 76vh); display: flex; flex-direction: column;
+  background: var(--surface); border-radius: 16px; overflow: hidden;
+  box-shadow: var(--shadow-sheet), 0 0 0 0.5px var(--line);
+  animation: pal-in 160ms cubic-bezier(0.23, 1, 0.32, 1);
+}
+.palette input {
+  flex: none; height: 3.25rem; padding: 0 1.1rem; border: 0; border-bottom: 1px solid var(--line);
+  background: transparent; outline: none; font-size: 1.0625rem; color: var(--text);
+}
+.palette input::placeholder { color: var(--text-3); }
+.pal-list { flex: 1; overflow-y: auto; overscroll-behavior: contain; padding: 0.35rem; }
+.pal-group { margin: 0.5rem 0.7rem 0.2rem; font-size: 0.75rem; font-weight: 600; color: var(--text-3); }
+.pal-item {
+  display: flex; align-items: center; gap: 0.75rem; min-height: 2.25rem; padding: 0.3rem 0.7rem; border-radius: 8px;
+  font-size: 0.9375rem; color: var(--text); cursor: pointer;
+}
+.pal-item span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pal-item.on { background: color-mix(in srgb, var(--accent) 82%, #000); color: #fff; }
+.pal-item kbd, .pal-foot kbd, .search-kbd {
+  font: inherit; font-size: 0.75rem; font-weight: 600; line-height: 1; padding: 0.2rem 0.4rem; border-radius: 5px;
+  border: 1px solid var(--line); color: var(--text-3); background: transparent;
+}
+.pal-item.on kbd { color: #fff; border-color: rgba(255, 255, 255, 0.45); }
+.pal-empty { padding: 1.25rem 0.75rem; color: var(--text-2); text-align: center; }
+.pal-foot { flex: none; display: flex; align-items: center; gap: 0.35rem; padding: 0.55rem 1rem; border-top: 1px solid var(--line); font-size: 0.8125rem; color: var(--text-3); }
+.pal-foot kbd:not(:first-child) { margin-left: 0.15rem; }
+@keyframes pal-in { from { opacity: 0; transform: scale(0.98) translateY(-6px); } }
+@media (prefers-reduced-motion: reduce) { .palette { animation: none; } }
+/* Подсказка в строке поиска: показывается только там, где есть клавиатура и точный курсор. */
+.search-kbd { display: none; flex: none; cursor: pointer; }
+@media (hover: hover) and (pointer: fine) { .search-kbd { display: inline-block; } }
+/* Поле палитры — единственное в окне, курсор в нём и есть признак фокуса; рамка поверх поля не нужна. */
+#pal-q:focus-visible { outline: none; }

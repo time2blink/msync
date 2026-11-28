@@ -589,3 +589,28 @@
   :root[data-theme^='neon'] :is(.task, .card).is-open { background: var(--tint); box-shadow: inset 3px 0 0 var(--neon); }
   :root[data-theme^='neon'] .note.is-open { --bc: var(--neon); --fill: var(--tint); }
 }
+
+/* ---------- меню записи: панель терминала со срезанным углом ---------- */
+:root[data-theme^='neon'] .ctx {
+  border-radius: 0; padding: 0.35rem; background: var(--sheet-bg);
+  box-shadow: inset 0 0 0 1px var(--edge), 0 12px 32px rgba(0, 0, 0, 0.5);
+  clip-path: polygon(0 0, calc(100% - 10px) 0, 100% 10px, 100% 100%, 0 100%);
+}
+:root[data-theme^='neon'] .ctx-item { border-radius: 0; font-family: var(--hud); font-weight: 500; letter-spacing: 0.01em; }
+:root[data-theme^='neon'] .ctx-item:is(:focus, :focus-visible) { background: var(--tint-strong); color: var(--strong); box-shadow: inset 2px 0 0 var(--neon); }
+@media (hover: hover) { :root[data-theme^='neon'] .ctx-item:hover { background: var(--tint-strong); color: var(--strong); box-shadow: inset 2px 0 0 var(--neon); } }
+:root[data-theme^='neon'] .ctx-sep { background: var(--rim); }
+
+/* ---------- палитра команд: строка терминала ---------- */
+:root[data-theme^='neon'] .pal { background: var(--scrim); }
+:root[data-theme^='neon'] .palette {
+  border-radius: 0; background: var(--sheet-bg); box-shadow: inset 0 0 0 1px var(--edge), 0 0 40px color-mix(in srgb, var(--accent) 22%, transparent);
+  clip-path: polygon(0 0, calc(100% - 14px) 0, 100% 14px, 100% 100%, 14px 100%, 0 calc(100% - 14px));
+}
+:root[data-theme^='neon'] .palette input { font-family: var(--mono); border-bottom-color: var(--edge); }
+:root[data-theme^='neon'] .pal-group { font-family: var(--mono); color: var(--neon); }
+:root[data-theme^='neon'] .pal-item { border-radius: 0; font-family: var(--hud); }
+:root[data-theme^='neon'] .pal-item.on { background: var(--tint-strong); color: var(--strong); box-shadow: inset 2px 0 0 var(--neon); }
+:root[data-theme^='neon'] .pal-item.on kbd { color: var(--neon); border-color: var(--edge); }
+:root[data-theme^='neon'] :is(.pal-item kbd, .pal-foot kbd, .search-kbd) { border-radius: 0; font-family: var(--mono); }
+:root[data-theme^='neon'] .pal-foot { border-top-color: var(--edge); font-family: var(--mono); }
