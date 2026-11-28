@@ -340,23 +340,21 @@
 @keyframes m-ind-in { from { transform: scaleX(0.3); opacity: 0.5; } }
 
 /* ---------- кнопки ---------- */
-:root[data-theme^='material'] .btn {
-  height: 2.5rem; padding: 0 1.5rem; gap: 0.5rem; border-radius: 1.25rem; border: 0;
-  background-color: transparent; color: var(--m-primary);
-  box-shadow: inset 0 0 0 1px var(--m-outline-variant);
-  font-size: 0.875rem; font-weight: 500; letter-spacing: 0.007em;
+:root[data-theme^='material'] {
+  --btn-h: 2.5rem; --btn-pad: 0 1.5rem; --btn-gap: 0.5rem; --btn-r: 1.25rem; --btn-border: 0;
+  --btn-bg: transparent; --btn-text: var(--m-primary); --btn-shadow: inset 0 0 0 1px var(--m-outline-variant);
+  --btn-size: 0.875rem; --btn-weight: 500; --btn-track: 0.007em;
+  --btn-primary-bg: var(--m-primary); --btn-primary-text: var(--m-on-primary); --btn-primary-weight: 500;
+  /* Наведение показывает слой состояния (::after), фон кнопки не меняется. */
+  --btn-hover-bg: transparent; --btn-primary-hover-bg: var(--m-primary); --btn-primary-hover-shadow: var(--m-e1);
+  --btn-sm-h: 2.5rem; --btn-sm-pad: 0 1.5rem;
 }
 :root[data-theme^='material'] .btn:has(.ico) { padding-left: 1rem; }
 :root[data-theme^='material'] .btn .ico { width: 1.125rem; height: 1.125rem; }
-:root[data-theme^='material'] .btn.primary { background-color: var(--m-primary); color: var(--m-on-primary); box-shadow: none; }
 :root[data-theme^='material'] .btn.danger { color: var(--m-error); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--m-error) 45%, transparent); }
 :root[data-theme^='material'] .btn.big { height: 3.5rem; padding: 0 2rem; border-radius: 1.75rem; font-size: 1rem; }
 :root[data-theme^='material'] .btn:disabled { opacity: 1; color: color-mix(in srgb, var(--m-on-surface) 38%, transparent); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--m-on-surface) 12%, transparent); }
 :root[data-theme^='material'] .btn.primary:disabled { background-color: color-mix(in srgb, var(--m-on-surface) 12%, transparent); box-shadow: none; }
-@media (hover: hover) {
-  :root[data-theme^='material'] .btn:hover { background-color: transparent; }
-  :root[data-theme^='material'] .btn.primary:hover { background-color: var(--m-primary); box-shadow: var(--m-e1); }
-}
 /* Нажатие: пилюля чуть «сжимает» углы, как кнопки Material 3 Expressive. */
 :root[data-theme^='material'] :is(.btn, .fab):not(:disabled):active { transform: none; border-radius: 0.75rem; transition-duration: 100ms; transition-timing-function: var(--m-emph); }
 /* Отпускание: форма возвращается пружиной, нажатие (выше) — быстро, за 100 мс. */
@@ -575,23 +573,28 @@
 :root[data-theme^='material'] .vault-fix .hint { color: var(--m-on-error-container); }
 
 /* ---------- поля ввода: заполненные (filled text field) ---------- */
+:root[data-theme^='material'] {
+  --field-h: 3.5rem; --field-pad: 0.5rem 1rem; --field-r: 4px 4px 0 0;
+  --field-bg: var(--m-surface-highest); --field-shadow: inset 0 -1px 0 var(--m-on-surface-variant);
+  --field-focus-bg: var(--m-surface-highest); --field-focus-ring: inset 0 -2px 0 var(--m-primary);
+  --gate-bg: var(--m-surface-highest); --gate-shadow: inset 0 -1px 0 var(--m-on-surface-variant);
+}
 :root[data-theme^='material'] :is(input[type='password'], :is(.sheet, .panel) input:not(.sheet-title):not([type='file']), :is(.sheet, .panel) select, :is(.sheet, .panel) textarea:not(.sheet-title), .gate input, .share-code input) {
-  min-height: 3.5rem; padding: 0.5rem 1rem; border-radius: 4px 4px 0 0;
-  background: var(--m-surface-highest); box-shadow: inset 0 -1px 0 var(--m-on-surface-variant);
   font-size: 1rem; letter-spacing: 0.01em; color: var(--m-on-surface);
   transition: box-shadow 150ms var(--m-std), background-color 150ms var(--m-std);
 }
-:root[data-theme^='material'] :is(input[type='password'], :is(.sheet, .panel) input:not(.sheet-title):not([type='file']), :is(.sheet, .panel) select, :is(.sheet, .panel) textarea:not(.sheet-title), .gate input, .share-code input):focus {
-  background: var(--m-surface-highest); box-shadow: inset 0 -2px 0 var(--m-primary);
+/* Код на странице общей ссылки — поле вне окна, общими правилами окна не покрыто. */
+:root[data-theme^='material'] .share-code input {
+  min-height: var(--field-h); padding: var(--field-pad); border-radius: var(--field-r); background: var(--field-bg); box-shadow: var(--field-shadow);
 }
+:root[data-theme^='material'] :is(input[type='password'], .share-code input):focus { background: var(--field-focus-bg); box-shadow: var(--field-focus-ring); }
 @media (hover: hover) {
   :root[data-theme^='material'] :is(:is(.sheet, .panel) input:not(.sheet-title):not([type='file']), :is(.sheet, .panel) select, :is(.sheet, .panel) textarea:not(.sheet-title), .gate input):hover:not(:focus) {
     background: color-mix(in srgb, var(--m-on-surface) 6%, var(--m-surface-highest)); box-shadow: inset 0 -1px 0 var(--m-on-surface);
   }
 }
-:root[data-theme^='material'] .gate input { text-align: center; }
 :root[data-theme^='material'] :is(.sheet, .panel) .sheet-title:focus { background: none; box-shadow: none; }
-:root[data-theme^='material'] :is(.sheet, .panel) .add input:not(.sheet-title):not([type='file']) { background: none; box-shadow: none; min-height: 2.5rem; border-radius: 0; }
+:root[data-theme^='material'] :is(.sheet, .panel) .add input:not(.sheet-title):not([type='file']) { background: none; box-shadow: none; min-height: 2.5rem; padding: 0.5rem 1rem; border-radius: 0; }
 :root[data-theme^='material'] :is(.sheet, .panel) label:not(.btn) { font-size: 0.75rem; line-height: 1.33; letter-spacing: 0.03em; color: var(--m-on-surface-variant); gap: 0.375rem; }
 :root[data-theme^='material'] :is(.sheet, .panel) label.check-row { font-size: 0.875rem; line-height: 1.43; color: var(--m-on-surface); }
 :root[data-theme^='material'] :is(.sheet, .panel) .check-row input[type='checkbox'] { width: 18px; height: 18px; min-height: 0; padding: 0; margin: 1px 0 0; accent-color: var(--m-primary); box-shadow: none; background: none; }
@@ -601,10 +604,16 @@
 :root[data-theme^='material'] :is(.sheet, .panel) textarea.tall.tall:focus { box-shadow: inset 0 0 0 2px var(--m-primary); }
 
 /* ---------- окно: диалог на компьютере, нижний лист на телефоне ---------- */
-:root[data-theme^='material'] .scrim { background: var(--m-scrim); transition: opacity 300ms linear; }
+:root[data-theme^='material'] {
+  --scrim: var(--m-scrim);
+  --sheet-pad: 1.5rem; --sheet-gap: 1.25rem; --sheet-r: var(--m-xl); --sheet-bg: var(--m-surface-high); --sheet-shadow: var(--m-e3);
+  /* Нижний лист на телефоне: скругление 28 сверху, место под ручку. */
+  --sheet-r-phone: var(--m-xl) var(--m-xl) 0 0; --sheet-pad-phone: 2.25rem 1.25rem calc(1.5rem + env(safe-area-inset-bottom));
+  --sheet-bg-phone: var(--m-surface-low);
+}
+:root[data-theme^='material'] .scrim { transition: opacity 300ms linear; }
 :root[data-theme^='material'] .sheet {
-  padding: 1.5rem; gap: 1.25rem; border-radius: var(--m-xl);
-  background: var(--m-surface-high); box-shadow: var(--m-e3); filter: none;
+  filter: none;
   transform: translate(-50%, -50%) scale(0.94); transform-origin: 50% 40%;
   transition: opacity 150ms linear, transform 180ms var(--m-emph), visibility 0s 180ms;
 }
@@ -899,8 +908,7 @@
   /* Нижний лист: скругление 28 сверху, ручка для перетаскивания, выезжает снизу. */
   :root[data-theme^='material'] .sheet {
     left: 0; right: 0; top: auto; bottom: 0; width: auto; max-height: 90dvh;
-    padding: 2.25rem 1.25rem calc(1.5rem + env(safe-area-inset-bottom)); border-radius: var(--m-xl) var(--m-xl) 0 0;
-    background: var(--m-surface-low); transform: translateY(100%);
+    transform: translateY(100%);
     transition: opacity 150ms linear 80ms, transform 240ms var(--m-emph), visibility 0s 240ms;
   }
   :root[data-theme^='material'] .sheet-open .sheet { transform: translateY(0); transition: opacity 100ms linear, transform 450ms var(--m-emph-in), visibility 0s; }
@@ -945,11 +953,11 @@
     grid-template-columns: 5.5rem clamp(14rem, 18vw, 18rem) minmax(0, 1fr) auto;
     grid-template-areas: 'rail brand main panel' 'rail spaces main panel' 'rail quick main panel' 'rail foot main panel';
   }
-  :root[data-theme^='material'] .panel:not([hidden]) {
-    grid-area: panel; position: relative; top: auto; height: auto; min-height: 0;
-    margin: 0.75rem 0.75rem 0.75rem 0; padding: 1.5rem; gap: 1.25rem; border: 0; border-radius: var(--m-xl);
-    background: var(--m-surface); animation: m-panel-in 350ms var(--m-emph-in);
+  :root[data-theme^='material'] {
+    --panel-margin: 0.75rem 0.75rem 0.75rem 0; --panel-pad: 1.5rem; --panel-border-start: 0; --panel-r: var(--m-xl);
+    --panel-bg: var(--m-surface); --panel-anim: m-panel-in 350ms var(--m-emph-in);
   }
+  :root[data-theme^='material'] .panel:not([hidden]) { grid-area: panel; position: relative; top: auto; height: auto; min-height: 0; }
   :root[data-theme^='material'] .panel .sheet-x { right: 0.75rem; top: 0.75rem; width: 3rem; height: 3rem; }
   :root[data-theme^='material'] .task.is-open, :root[data-theme^='material'] .card.is-open { background-color: var(--m-secondary-container); }
   :root[data-theme^='material'] .note.is-open { box-shadow: inset 0 0 0 2px var(--m-primary); }
@@ -957,22 +965,28 @@
 @keyframes m-panel-in { from { opacity: 0; transform: translateX(16px); } }
 
 /* ---------- меню записи: меню Material 3 ---------- */
-:root[data-theme^='material'] .ctx { padding: 0.5rem 0; gap: 0; border-radius: 8px; background: var(--m-surface-container); box-shadow: var(--m-e2); }
-:root[data-theme^='material'] .ctx-item { min-height: 2.75rem; padding: 0 1rem; border-radius: 0; font-size: 0.9375rem; letter-spacing: 0.01em; color: var(--m-on-surface); }
-:root[data-theme^='material'] .ctx-item:is(:focus, :focus-visible) { background: color-mix(in srgb, var(--m-on-surface) 10%, transparent); color: var(--m-on-surface); }
-@media (hover: hover) { :root[data-theme^='material'] .ctx-item:hover { background: color-mix(in srgb, var(--m-on-surface) 8%, transparent); color: var(--m-on-surface); } }
-:root[data-theme^='material'] .ctx-item.danger { color: var(--m-error); }
-:root[data-theme^='material'] .ctx-item.danger:is(:hover, :focus) { background: var(--m-error-container); color: var(--m-on-error-container); }
-:root[data-theme^='material'] .ctx-sep { margin: 0.5rem 0; background: var(--m-outline-variant); }
+:root[data-theme^='material'] {
+  --menu-pad: 0.5rem 0; --menu-gap: 0; --menu-r: 8px; --menu-bg: var(--m-surface-container); --menu-shadow: var(--m-e2);
+  --menu-item-h: 2.75rem; --menu-item-pad: 0 1rem; --menu-item-r: 0; --menu-item-size: 0.9375rem; --menu-item-track: 0.01em;
+  --menu-item-color: var(--m-on-surface);
+  /* Слой состояния Material: фокус 10 %, наведение 8 % цвета текста. */
+  --menu-hl-bg: color-mix(in srgb, var(--m-on-surface) 10%, transparent);
+  --menu-hover-bg: color-mix(in srgb, var(--m-on-surface) 8%, transparent);
+  --menu-hl-text: var(--m-on-surface);
+  --menu-danger-bg: var(--m-error-container); --menu-danger-text: var(--m-on-error-container);
+  --menu-sep-margin: 0.5rem 0; --menu-sep: var(--m-outline-variant);
+}
 
 /* ---------- палитра команд: развёрнутый поиск Material 3 ---------- */
-:root[data-theme^='material'] .pal { background: var(--m-scrim); }
-:root[data-theme^='material'] .palette { border-radius: var(--m-xl); background: var(--m-surface-high); box-shadow: var(--m-e3); }
-:root[data-theme^='material'] .palette input { height: 3.5rem; padding: 0 1.5rem; font-size: 1rem; border-bottom-color: var(--m-outline-variant); }
-:root[data-theme^='material'] .pal-list { padding: 0.5rem 0; }
-:root[data-theme^='material'] .pal-group { margin: 0.75rem 1.5rem 0.25rem; color: var(--m-primary); font-weight: 500; letter-spacing: 0.03em; }
-:root[data-theme^='material'] .pal-item { min-height: 3rem; padding: 0 1.5rem; border-radius: 0; color: var(--m-on-surface); }
-:root[data-theme^='material'] .pal-item.on { background: var(--m-secondary-container); color: var(--m-on-secondary-container); }
-:root[data-theme^='material'] .pal-item.on kbd { color: var(--m-on-secondary-container); border-color: var(--m-outline); }
-:root[data-theme^='material'] .pal-foot { padding: 0.75rem 1.5rem; border-top-color: var(--m-outline-variant); }
+:root[data-theme^='material'] {
+  --pal-scrim: var(--m-scrim); --pal-r: var(--m-xl); --pal-bg: var(--m-surface-high); --pal-shadow: var(--m-e3);
+  --pal-line: var(--m-outline-variant);
+  --pal-input-h: 3.5rem; --pal-input-pad: 0 1.5rem; --pal-input-size: 1rem;
+  --pal-list-pad: 0.5rem 0;
+  --pal-group-margin: 0.75rem 1.5rem 0.25rem; --pal-group-color: var(--m-primary); --pal-group-weight: 500; --pal-group-track: 0.03em;
+  --pal-item-h: 3rem; --pal-item-pad: 0 1.5rem; --pal-item-r: 0; --pal-item-color: var(--m-on-surface);
+  --pal-hl-bg: var(--m-secondary-container); --pal-hl-text: var(--m-on-secondary-container); --pal-hl-mark: none;
+  --pal-hl-kbd: var(--m-on-secondary-container); --pal-hl-kbd-line: var(--m-outline);
+  --pal-foot-pad: 0.75rem 1.5rem;
+}
 :root[data-theme^='material'] .search-kbd { border-color: var(--m-outline-variant); color: var(--m-on-surface-variant); }

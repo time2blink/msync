@@ -212,8 +212,10 @@
 :root[data-theme^='neon'] :is(.btn, .seg, .seg button, .status-seg, .status-seg button, .tagchip, .icon-btn, .ghost, .md-tools button, .theme-card) { border-radius: 0; }
 :root[data-theme^='neon'] .md-group::before { background: var(--rim); }
 :root[data-theme^='neon'] .md-tools .md-hl { border-radius: 0; }
-:root[data-theme^='neon'] .btn { --cut: 8px; --bc: var(--edge); --fill: var(--control); font-family: var(--hud); font-weight: 600; letter-spacing: 0.02em; }
-:root[data-theme^='neon'] .btn.primary { --bc: var(--neon); --fill: var(--solid); color: var(--on-solid); }
+:root[data-theme^='neon'] { --btn-font: var(--hud); --btn-weight: 600; --btn-track: 0.02em; --btn-primary-text: var(--on-solid); }
+/* Форма и рамка кнопки — срезанный угол, его рисует общее правило срезов выше (--cut, --bc, --fill). */
+:root[data-theme^='neon'] .btn { --cut: 8px; --bc: var(--edge); --fill: var(--control); }
+:root[data-theme^='neon'] .btn.primary { --bc: var(--neon); --fill: var(--solid); }
 :root[data-theme^='neon'] .btn.danger { --bc: color-mix(in srgb, var(--danger) 60%, transparent); color: var(--danger); }
 @media (hover: hover) {
   :root[data-theme^='neon'] .btn:hover { --bc: var(--neon); --fill: color-mix(in srgb, var(--accent) 16%, var(--control)); }
@@ -243,19 +245,20 @@
 
 /* ---------- окно и уведомление ---------- */
 :root[data-theme^='neon'] .sheet { --cut: 18px; --bc: var(--edge); --fill: var(--sheet-bg); }
-:root[data-theme^='neon'] .scrim { background: var(--scrim); }
 :root[data-theme^='neon'] .toast {
   border-radius: 0; background: var(--toast-bg); color: var(--text);
   box-shadow: inset 0 0 0 1px var(--neon), 0 0 22px var(--glow);
 }
 :root[data-theme^='neon'] .toast button { color: var(--neon); border-radius: 0; background: var(--hover); }
-:root[data-theme^='neon'] :is(input[type='password'], :is(.sheet, .panel) input:not(.sheet-title):not([type='file']), :is(.sheet, .panel) select, :is(.sheet, .panel) textarea:not(.sheet-title), .gate input, .off-import textarea) {
-  border-radius: 0; background: var(--field);
-  box-shadow: inset 0 0 0 1px var(--field-rim); /* край поля виден: 3:1 к фону окна */
+:root[data-theme^='neon'] {
+  --field-r: 0; --field-bg: var(--field);
+  --field-shadow: inset 0 0 0 1px var(--field-rim); /* край поля виден: 3:1 к фону окна */
+  --field-focus-ring: inset 0 0 0 1px var(--neon); --field-focus-bg: var(--field-focus);
+  --gate-bg: var(--field); --gate-shadow: inset 0 0 0 1px var(--field-rim);
 }
-:root[data-theme^='neon'] :is(:is(.sheet, .panel) input:not(.sheet-title):not([type='file']), :is(.sheet, .panel) select, :is(.sheet, .panel) textarea:not(.sheet-title), .gate input, .off-import textarea, input[type='password']):focus { box-shadow: inset 0 0 0 1px var(--neon); background: var(--field-focus); }
-/* Поле внутри строки «+ Добавить шаг» — часть строки, а не отдельное поле в рамке. */
-:root[data-theme^='neon'] :is(.sheet, .panel) .add input:not(.sheet-title):not([type='file']) { background: none; box-shadow: none; }
+/* Поля вне окна (импорт нерабочих дней, пароль в «Исправить сейф») общими правилами окна не покрыты. */
+:root[data-theme^='neon'] .off-import textarea { border-radius: 0; background: var(--field); box-shadow: var(--field-shadow); }
+:root[data-theme^='neon'] :is(.off-import textarea, input[type='password']):focus { box-shadow: var(--field-focus-ring); background: var(--field-focus-bg); }
 :root[data-theme^='neon'] .add.inline { clip-path: none; border-radius: 0; box-shadow: inset 0 0 0 1px var(--field-rim); background: var(--field-row); }
 /* Превью тем в настройках: без скруглений внутри квадратной карточки. */
 :root[data-theme^='neon'] :is(.theme-prev, .theme-prev b) { border-radius: 0; }
@@ -589,35 +592,32 @@
 /* ---------- ноутбук и шире: панель открытой записи — третья колонка внутри консоли ---------- */
 @media (min-width: 1100px) {
   :root[data-theme^='neon'] .app { grid-template-columns: 16rem minmax(0, 1fr) auto; }
-  :root[data-theme^='neon'] .panel:not([hidden]) {
-    position: relative; top: auto; height: 100%; background: var(--sheet-bg);
-    border-left: 1px solid var(--edge); padding: 1.6rem 1.5rem 1.3rem;
-  }
+  :root[data-theme^='neon'] { --panel-bg: var(--sheet-bg); --panel-border-start: 1px solid var(--edge); --panel-pad: 1.6rem 1.5rem 1.3rem; }
+  :root[data-theme^='neon'] .panel:not([hidden]) { position: relative; top: auto; height: 100%; }
   :root[data-theme^='neon'] :is(.task, .card).is-open { background: var(--tint); box-shadow: inset 3px 0 0 var(--neon); }
   :root[data-theme^='neon'] .note.is-open { --bc: var(--neon); --fill: var(--tint); }
 }
 
 /* ---------- меню записи: панель терминала со срезанным углом ---------- */
-:root[data-theme^='neon'] .ctx {
-  border-radius: 0; padding: 0.35rem; background: var(--sheet-bg);
-  box-shadow: inset 0 0 0 1px var(--edge), 0 12px 32px rgba(0, 0, 0, 0.5);
-  clip-path: polygon(0 0, calc(100% - 10px) 0, 100% 10px, 100% 100%, 0 100%);
+:root[data-theme^='neon'] {
+  --menu-r: 0; --menu-pad: 0.35rem; --menu-bg: var(--sheet-bg);
+  --menu-shadow: inset 0 0 0 1px var(--edge), 0 12px 32px rgba(0, 0, 0, 0.5);
+  --menu-shape: polygon(0 0, calc(100% - 10px) 0, 100% 10px, 100% 100%, 0 100%);
+  --menu-item-r: 0; --menu-item-font: var(--hud); --menu-item-weight: 500; --menu-item-track: 0.01em;
+  --menu-hl-bg: var(--tint-strong); --menu-hl-text: var(--strong); --menu-hl-mark: inset 2px 0 0 var(--neon);
+  /* Опасный пункт подсвечивается как обычный: строкой терминала с полосой слева. */
+  --menu-danger-bg: var(--tint-strong); --menu-danger-text: var(--strong);
+  --menu-sep: var(--rim);
 }
-:root[data-theme^='neon'] .ctx-item { border-radius: 0; font-family: var(--hud); font-weight: 500; letter-spacing: 0.01em; }
-:root[data-theme^='neon'] .ctx-item:is(:focus, :focus-visible) { background: var(--tint-strong); color: var(--strong); box-shadow: inset 2px 0 0 var(--neon); }
-@media (hover: hover) { :root[data-theme^='neon'] .ctx-item:hover { background: var(--tint-strong); color: var(--strong); box-shadow: inset 2px 0 0 var(--neon); } }
-:root[data-theme^='neon'] .ctx-sep { background: var(--rim); }
 
 /* ---------- палитра команд: строка терминала ---------- */
-:root[data-theme^='neon'] .pal { background: var(--scrim); }
-:root[data-theme^='neon'] .palette {
-  border-radius: 0; background: var(--sheet-bg); box-shadow: inset 0 0 0 1px var(--edge), 0 0 40px color-mix(in srgb, var(--accent) 22%, transparent);
-  clip-path: polygon(0 0, calc(100% - 14px) 0, 100% 14px, 100% 100%, 14px 100%, 0 calc(100% - 14px));
+:root[data-theme^='neon'] {
+  --pal-scrim: var(--scrim); --pal-r: 0; --pal-bg: var(--sheet-bg);
+  --pal-shadow: inset 0 0 0 1px var(--edge), 0 0 40px color-mix(in srgb, var(--accent) 22%, transparent);
+  --pal-shape: polygon(0 0, calc(100% - 14px) 0, 100% 14px, 100% 100%, 14px 100%, 0 calc(100% - 14px));
+  --pal-line: var(--edge); --pal-input-font: var(--mono); --pal-foot-font: var(--mono);
+  --pal-group-font: var(--mono); --pal-group-color: var(--neon);
+  --pal-item-r: 0; --pal-item-font: var(--hud);
+  --pal-hl-kbd: var(--neon); --pal-hl-kbd-line: var(--edge);
+  --kbd-r: 0; --kbd-font: var(--mono);
 }
-:root[data-theme^='neon'] .palette input { font-family: var(--mono); border-bottom-color: var(--edge); }
-:root[data-theme^='neon'] .pal-group { font-family: var(--mono); color: var(--neon); }
-:root[data-theme^='neon'] .pal-item { border-radius: 0; font-family: var(--hud); }
-:root[data-theme^='neon'] .pal-item.on { background: var(--tint-strong); color: var(--strong); box-shadow: inset 2px 0 0 var(--neon); }
-:root[data-theme^='neon'] .pal-item.on kbd { color: var(--neon); border-color: var(--edge); }
-:root[data-theme^='neon'] :is(.pal-item kbd, .pal-foot kbd, .search-kbd) { border-radius: 0; font-family: var(--mono); }
-:root[data-theme^='neon'] .pal-foot { border-top-color: var(--edge); font-family: var(--mono); }

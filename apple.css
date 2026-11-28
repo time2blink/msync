@@ -177,17 +177,15 @@
 :root[data-theme^='apple'] .timer-btn.on { color: var(--accent-text); }
 
 /* ---------- кнопки-капсулы ---------- */
-:root[data-theme^='apple'] .btn {
-  height: 2.25rem; padding: 0 1rem; border-radius: 999px; border: 0;
-  background: var(--a-fill); color: var(--accent-text); box-shadow: none;
-  font-size: 0.9375rem; font-weight: 600; letter-spacing: -0.01em;
+:root[data-theme^='apple'] {
+  --btn-h: 2.25rem; --btn-pad: 0 1rem; --btn-r: 999px; --btn-border: 0;
+  --btn-bg: var(--a-fill); --btn-text: var(--accent-text); --btn-shadow: none;
+  --btn-size: 0.9375rem; --btn-weight: 600; --btn-track: -0.01em;
+  --btn-hover-bg: var(--a-fill-2);
+  --btn-primary-bg: var(--a-solid); --btn-primary-text: var(--a-on-accent);
+  --btn-primary-hover-bg: color-mix(in srgb, var(--a-solid) 88%, #000);
+  --btn-sm-h: 2.25rem; --btn-sm-pad: 0 1rem;
 }
-@media (hover: hover) {
-  :root[data-theme^='apple'] .btn:hover { background: var(--a-fill-2); }
-  :root[data-theme^='apple'] .btn.primary:hover { background: color-mix(in srgb, var(--a-solid) 88%, #000); }
-}
-:root[data-theme^='apple'] .btn.primary { background: var(--a-solid); color: var(--a-on-accent); }
-:root[data-theme^='apple'] .btn.danger { color: var(--danger); }
 :root[data-theme^='apple'] .btn.big { height: 3.125rem; padding: 0 1.5rem; font-size: 1.0625rem; }
 :root[data-theme^='apple'] .ghost { color: var(--accent-text); font-weight: 500; border-radius: 999px; }
 :root[data-theme^='apple'] .icon-btn { border-radius: 50%; }
@@ -264,11 +262,15 @@
 :root[data-theme^='apple'] :is(.offdays, .timebox) { border-radius: var(--r-lg); }
 
 /* ---------- окно ---------- */
-:root[data-theme^='apple'] .scrim { background: rgba(0, 0, 0, 0.22); transition: opacity 300ms ease; }
+:root[data-theme^='apple'] {
+  --scrim: rgba(0, 0, 0, 0.22);
+  --sheet-r: var(--a-sheet); --sheet-bg: var(--a-glass-strong); --sheet-blur: var(--a-blur);
+  --sheet-shadow: inset 0 1px 0 var(--a-glass-edge), var(--shadow-sheet);
+  /* Лист iOS 26 на телефоне: скруглён со всех сторон. */
+  --sheet-r-phone: 2.25rem; --sheet-pad-phone: 2rem 1.25rem 1.5rem;
+}
+:root[data-theme^='apple'] .scrim { transition: opacity 300ms ease; }
 :root[data-theme^='apple'] .sheet {
-  border-radius: var(--a-sheet); background: var(--a-glass-strong);
-  -webkit-backdrop-filter: var(--a-blur); backdrop-filter: var(--a-blur);
-  box-shadow: inset 0 1px 0 var(--a-glass-edge), var(--shadow-sheet);
   /* Закрытие: короче и меньше, чем открытие. Открытие: пружина без перелёта. */
   transform: translate(-50%, -50%) scale(0.96); filter: none;
   transition: opacity 180ms ease-out, transform 200ms var(--a-out), visibility 0s 200ms;
@@ -281,11 +283,12 @@
 :root[data-theme^='apple'] :is(.sheet, .panel) h3 { font-size: 0.8125rem; font-weight: 600; color: var(--text-2); letter-spacing: 0; }
 :root[data-theme^='apple'] .sheet-x { border-radius: 50%; background: var(--a-fill); width: 1.875rem; height: 1.875rem; color: var(--text-2); }
 :root[data-theme^='apple'] .sheet-x .ico { width: 14px; height: 14px; stroke-width: 2.5; }
-:root[data-theme^='apple'] :is(input[type='password'], :is(.sheet, .panel) input:not(.sheet-title):not([type='file']), :is(.sheet, .panel) select, :is(.sheet, .panel) textarea:not(.sheet-title), .gate input, .off-import textarea) {
-  min-height: 2.75rem; border-radius: 12px; background: var(--a-fill); font-size: 1.0625rem; letter-spacing: -0.012em;
+:root[data-theme^='apple'] {
+  --field-h: 2.75rem; --field-r: 12px; --field-bg: var(--a-fill); --field-focus-bg: var(--a-fill);
+  --gate-bg: var(--a-fill); --gate-shadow: none;
 }
-:root[data-theme^='apple'] .gate input { background: var(--surface); box-shadow: none; }
-:root[data-theme^='apple'] :is(.sheet, .panel) .add input:not(.sheet-title):not([type='file']) { background: none; min-height: 2.25rem; }
+:root[data-theme^='apple'] :is(input[type='password'], :is(.sheet, .panel) input:not(.sheet-title):not([type='file']), :is(.sheet, .panel) select, :is(.sheet, .panel) textarea:not(.sheet-title), .gate input, .off-import textarea) { font-size: 1.0625rem; letter-spacing: -0.012em; }
+:root[data-theme^='apple'] .off-import textarea { min-height: var(--field-h); border-radius: var(--field-r); background: var(--field-bg); }
 :root[data-theme^='apple'] :is(.sheet, .panel) textarea.tall.tall { border-radius: var(--r-md); }
 :root[data-theme^='apple'] :is(.sheet, .panel) label:not(.btn) { font-size: 0.8125rem; color: var(--text-2); letter-spacing: 0; }
 
@@ -438,7 +441,6 @@
   /* Лист iOS 26: отступает от краёв экрана и скруглён со всех сторон; ручка сверху; выезжает пружиной. */
   :root[data-theme^='apple'] .sheet {
     left: 0.5rem; right: 0.5rem; bottom: calc(0.5rem + env(safe-area-inset-bottom)); max-height: calc(92dvh - env(safe-area-inset-top));
-    border-radius: 2.25rem; padding: 2rem 1.25rem 1.5rem; background: var(--a-glass-strong);
     transform: translateY(calc(100% + 1rem));
     transition: opacity 200ms ease-out 80ms, transform 260ms var(--a-out), visibility 0s 300ms;
   }
@@ -479,41 +481,40 @@
    Открытая запись — плавающая стеклянная панель справа, парная к боковой панели слева. */
 @media (min-width: 1100px) {
   :root[data-theme^='apple'] .app { grid-template-columns: 17.5rem minmax(0, 1fr) auto; }
-  :root[data-theme^='apple'] .panel:not([hidden]) {
-    position: sticky; top: 0.75rem; height: calc(100dvh - 1.5rem); margin: 0.75rem 0.75rem 0.75rem 0;
-    padding: 1.5rem 1.375rem 1.25rem; border-radius: var(--a-sheet);
-    background: var(--a-glass-strong); -webkit-backdrop-filter: var(--a-blur); backdrop-filter: var(--a-blur);
-    border: 1px solid var(--a-glass-rim); box-shadow: inset 0 1px 0 var(--a-glass-edge), var(--a-glass-shadow);
-    animation: a-panel-in 590ms var(--a-spring);
+  :root[data-theme^='apple'] {
+    --panel-margin: 0.75rem 0.75rem 0.75rem 0; --panel-pad: 1.5rem 1.375rem 1.25rem; --panel-r: var(--a-sheet);
+    --panel-bg: var(--a-glass-strong); --panel-blur: var(--a-blur);
+    --panel-border: 1px solid var(--a-glass-rim); --panel-border-start: 1px solid var(--a-glass-rim);
+    --panel-shadow: inset 0 1px 0 var(--a-glass-edge), var(--a-glass-shadow);
+    --panel-anim: a-panel-in 590ms var(--a-spring);
   }
+  :root[data-theme^='apple'] .panel:not([hidden]) { position: sticky; top: 0.75rem; height: calc(100dvh - 1.5rem); }
   :root[data-theme^='apple'] .panel .sheet-x { border-radius: 50%; background: var(--a-fill); width: 1.875rem; height: 1.875rem; right: 1rem; top: 1rem; }
   :root[data-theme^='apple'] .task.is-open, :root[data-theme^='apple'] .card.is-open { background: color-mix(in srgb, var(--accent) 12%, var(--surface)); }
   :root[data-theme^='apple'] .note.is-open { box-shadow: 0 0 0 2px var(--accent); }
 }
 @keyframes a-panel-in { from { opacity: 0; transform: translateX(16px) scale(0.98); } }
 @media (prefers-reduced-transparency: reduce) {
-  :root[data-theme^='apple'] .panel:not([hidden]) { -webkit-backdrop-filter: none; backdrop-filter: none; }
+  :root[data-theme^='apple'] { --panel-blur: none; }
 }
 
 /* ---------- меню записи: стеклянное контекстное меню macOS ---------- */
-:root[data-theme^='apple'] .ctx {
-  border-radius: 14px; background: var(--a-glass-strong);
-  -webkit-backdrop-filter: var(--a-blur); backdrop-filter: var(--a-blur);
-  border: 1px solid var(--a-glass-rim); box-shadow: inset 0 1px 0 var(--a-glass-edge), var(--shadow-float);
-  animation: ctx-in 160ms var(--a-out);
+:root[data-theme^='apple'] {
+  --menu-r: 14px; --menu-bg: var(--a-glass-strong); --menu-blur: var(--a-blur); --menu-border: var(--a-glass-rim);
+  --menu-shadow: inset 0 1px 0 var(--a-glass-edge), var(--shadow-float);
+  --menu-anim: ctx-in 160ms var(--a-out);
+  --menu-item-r: 8px; --menu-item-size: 0.9375rem; --menu-item-track: -0.01em;
+  --menu-hl-bg: var(--a-solid);
+  /* Как в macOS: под курсором пункт подсвечен цветом спейса, и опасный тоже. */
+  --menu-danger-bg: var(--a-solid);
 }
-:root[data-theme^='apple'] .ctx-item { border-radius: 8px; font-size: 0.9375rem; letter-spacing: -0.01em; }
-:root[data-theme^='apple'] .ctx-item:is(:focus, :focus-visible) { background: var(--a-solid); }
-@media (hover: hover) { :root[data-theme^='apple'] .ctx-item:hover { background: var(--a-solid); } }
 
 /* ---------- палитра команд: как Spotlight ---------- */
-:root[data-theme^='apple'] .pal { background: rgba(0, 0, 0, 0.12); }
-:root[data-theme^='apple'] .palette {
-  border-radius: 22px; background: var(--a-glass-strong); -webkit-backdrop-filter: var(--a-blur); backdrop-filter: var(--a-blur);
-  border: 1px solid var(--a-glass-rim); box-shadow: inset 0 1px 0 var(--a-glass-edge), var(--shadow-sheet);
-  animation: pal-in 300ms var(--a-spring);
+:root[data-theme^='apple'] {
+  --pal-r: 22px; --pal-bg: var(--a-glass-strong); --pal-blur: var(--a-blur); --pal-border: var(--a-glass-rim);
+  --pal-shadow: inset 0 1px 0 var(--a-glass-edge), var(--shadow-sheet);
+  --pal-anim: pal-in 300ms var(--a-spring);
+  --pal-input-h: 3.5rem; --pal-input-size: 1.375rem; --pal-input-track: -0.015em; --pal-input-font: var(--a-display);
+  --pal-item-r: 10px; --pal-item-size: 1rem; --pal-item-track: -0.01em;
 }
-:root[data-theme^='apple'] .palette input { height: 3.5rem; font-size: 1.375rem; letter-spacing: -0.015em; font-family: var(--a-display); }
-:root[data-theme^='apple'] .pal-item { border-radius: 10px; font-size: 1rem; letter-spacing: -0.01em; }
-:root[data-theme^='apple'] .pal-item.on { background: var(--a-solid); }
 :root[data-theme^='apple'] .search-kbd { border-radius: 6px; }

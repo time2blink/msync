@@ -58,6 +58,33 @@
   }
 }
 
+/* ---------- переменные компонентов ----------
+   Общие правила компонентов ниже берут размеры, радиусы, поверхности и отступы из этих переменных.
+   Значения по умолчанию записаны прямо в правилах: var(--имя, значение). Тема меняет вид компонента,
+   задавая переменные в своём блоке :root[data-theme…], а не переписывая правила. Новый компонент
+   берёт те же переменные (например, фон и радиус меню для всплывающей панели), и все темы
+   оформляют его сразу. Своё правило в теме нужно только для того, что переменной не выражается:
+   срезанные углы Неона, слой состояния Material, движение окна.
+
+   Окно:    --scrim, --sheet-bg, --sheet-r, --sheet-pad, --sheet-gap, --sheet-shadow, --sheet-blur;
+            на телефоне --sheet-bg-phone, --sheet-r-phone, --sheet-pad-phone.
+   Панель:  --panel-bg, --panel-r, --panel-pad, --panel-margin, --panel-border, --panel-border-start,
+            --panel-shadow, --panel-blur, --panel-anim.
+   Меню:    --menu-bg, --menu-r, --menu-pad, --menu-gap, --menu-border, --menu-shadow, --menu-blur,
+            --menu-shape, --menu-anim; пункт --menu-item-h, -pad, -r, -size, -font, -weight, -track, -color;
+            подсветка --menu-hl-bg, --menu-hover-bg, --menu-hl-text, --menu-hl-mark, --menu-danger-bg,
+            --menu-danger-text; разделитель --menu-sep, --menu-sep-margin.
+   Палитра: --pal-scrim, --pal-bg, --pal-r, --pal-border, --pal-shadow, --pal-blur, --pal-shape, --pal-anim,
+            --pal-line, поле --pal-input-h, -pad, -size, -font, -track; --pal-list-pad;
+            группа --pal-group-margin, -font, -weight, -track, -color; пункт --pal-item-h, -pad, -r, -size,
+            -font, -track, -color; выбранный --pal-hl-bg, -text, -mark, --pal-hl-kbd, --pal-hl-kbd-line
+            (без них — как подсветка меню); подвал --pal-foot-pad, --pal-foot-font; клавиши --kbd-r, --kbd-font.
+   Кнопки:  --btn-h, --btn-pad, --btn-gap, --btn-r, --btn-border, --btn-bg, --btn-text, --btn-shadow,
+            --btn-size, --btn-font, --btn-weight, --btn-track, --btn-hover-bg; главная --btn-primary-bg,
+            -text, -shadow, -weight, -hover-bg, -hover-shadow; маленькая --btn-sm-h, --btn-sm-pad.
+   Поля:    --field-h, --field-pad, --field-r, --field-bg, --field-shadow, --field-focus-bg, --field-focus-ring;
+            поле пароля сейфа --gate-bg, --gate-shadow. */
+
 /* ---------- основа ---------- */
 * { box-sizing: border-box; }
 
@@ -202,18 +229,23 @@ input:focus-visible, textarea:focus-visible, select:focus-visible { outline-offs
 
 /* ---------- кнопки ---------- */
 .btn {
-  display: inline-flex; align-items: center; gap: 0.4rem;
-  height: 2.2rem; padding: 0 0.9rem; border-radius: 10px;
-  background: var(--surface); box-shadow: inset 0 0 0 1px var(--line), var(--shadow-card);
-  font-weight: 500; white-space: nowrap;
+  display: inline-flex; align-items: center; gap: var(--btn-gap, 0.4rem);
+  height: var(--btn-h, 2.2rem); padding: var(--btn-pad, 0 0.9rem); border-radius: var(--btn-r, 10px);
+  background: var(--btn-bg, var(--surface)); color: var(--btn-text, inherit);
+  box-shadow: var(--btn-shadow, inset 0 0 0 1px var(--line), var(--shadow-card));
+  font-family: var(--btn-font, inherit); font-size: var(--btn-size, inherit); font-weight: var(--btn-weight, 500);
+  letter-spacing: var(--btn-track, normal); white-space: nowrap;
   transition: transform 150ms ease-out, background-color 180ms, opacity 180ms;
-  border: 1px solid transparent;
+  border: var(--btn-border, 1px solid transparent);
 }
 @media (hover: hover) {
-  .btn:hover { background: color-mix(in srgb, var(--surface) 90%, var(--text)); }
-  .btn.primary:hover { background: color-mix(in srgb, var(--accent) 88%, #000); }
+  .btn:hover { background: var(--btn-hover-bg, color-mix(in srgb, var(--surface) 90%, var(--text))); }
+  .btn.primary:hover { background: var(--btn-primary-hover-bg, color-mix(in srgb, var(--accent) 88%, #000)); box-shadow: var(--btn-primary-hover-shadow, none); }
 }
-.btn.primary { background: var(--accent); color: #fff; box-shadow: none; font-weight: 600; }
+.btn.primary {
+  background: var(--btn-primary-bg, var(--accent)); color: var(--btn-primary-text, #fff);
+  box-shadow: var(--btn-primary-shadow, none); font-weight: var(--btn-primary-weight, 600);
+}
 .btn.danger { color: var(--danger); }
 .btn.big { height: 2.8rem; padding: 0 1.4rem; justify-content: center; font-size: 1rem; }
 .btn:disabled { opacity: 0.4; pointer-events: none; }
@@ -466,33 +498,37 @@ input:focus-visible, textarea:focus-visible, select:focus-visible { outline-offs
   border-radius: var(--r-md); background: var(--surface); box-shadow: inset 0 0 0 1px var(--danger), var(--shadow-card);
 }
 .vault-fix p { font-size: 0.92rem; }
-.vault-fix input { background: var(--bg); box-shadow: inset 0 0 0 1px var(--line); }
 .vault-fix-row { display: flex; flex-wrap: wrap; gap: 0.5rem; }
 .vault-fix .hint { margin: 0; color: var(--text-2); }
 .vault-fix .gate-err:empty { display: none; }
 @keyframes shake { 20% { transform: translateX(-7px); } 45% { transform: translateX(6px); } 70% { transform: translateX(-3px); } }
 
 input[type='password'], :is(.sheet, .panel) input:not(.sheet-title):not([type='file']), :is(.sheet, .panel) select, :is(.sheet, .panel) textarea:not(.sheet-title), .gate input {
-  width: 100%; min-height: 2.5rem; padding: 0.45rem 0.8rem; border-radius: 10px;
-  border: 0; background: var(--hover); outline: none;
+  width: 100%; min-height: var(--field-h, 2.5rem); padding: var(--field-pad, 0.45rem 0.8rem); border-radius: var(--field-r, 10px);
+  border: 0; background: var(--field-bg, var(--hover)); box-shadow: var(--field-shadow, none); outline: none;
   transition: box-shadow 180ms, background-color 180ms;
 }
-.gate input { background: var(--surface); box-shadow: inset 0 0 0 1px var(--line); text-align: center; }
+.gate input { background: var(--gate-bg, var(--surface)); box-shadow: var(--gate-shadow, inset 0 0 0 1px var(--line)); text-align: center; }
+.vault-fix input { box-shadow: var(--field-shadow, inset 0 0 0 1px var(--line)); }
 :is(.sheet, .panel) input:focus, :is(.sheet, .panel) select:focus, :is(.sheet, .panel) textarea:not(.sheet-title):focus, .gate input:focus {
-  box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 35%, transparent); background: var(--surface);
+  box-shadow: var(--field-focus-ring, 0 0 0 3px color-mix(in srgb, var(--accent) 35%, transparent)); background: var(--field-focus-bg, var(--surface));
 }
+/* Раскрытый список выпадающего поля рисует браузер. Фон поля полупрозрачный, поэтому Chrome клал список
+   на белое, а текст пунктов брал светлый из тёмной темы: пункты сливались с фоном. Даём пунктам фон и цвет темы. */
+select option, select optgroup { background-color: var(--surface); color: var(--text); }
 
 /* ---------- окно ---------- */
 .scrim {
-  position: fixed; inset: 0; z-index: 20; background: rgba(0, 0, 0, 0.28);
+  position: fixed; inset: 0; z-index: 20; background: var(--scrim, rgba(0, 0, 0, 0.28));
   opacity: 0; pointer-events: none; transition: opacity 260ms ease;
 }
 .sheet {
   position: fixed; z-index: 21; left: 50%; top: 50%;
   width: min(34rem, calc(100vw - 2rem)); max-height: min(44rem, calc(100dvh - 2rem)); overflow-y: auto;
-  padding: 1.5rem 1.5rem 1.3rem; border-radius: 22px; overscroll-behavior: contain;
-  background: var(--surface); box-shadow: var(--shadow-sheet);
-  display: flex; flex-direction: column; gap: 0.85rem;
+  padding: var(--sheet-pad, 1.5rem 1.5rem 1.3rem); border-radius: var(--sheet-r, 22px); overscroll-behavior: contain;
+  background: var(--sheet-bg, var(--surface)); box-shadow: var(--sheet-shadow, var(--shadow-sheet));
+  -webkit-backdrop-filter: var(--sheet-blur, none); backdrop-filter: var(--sheet-blur, none);
+  display: flex; flex-direction: column; gap: var(--sheet-gap, 0.85rem);
   opacity: 0; pointer-events: none; visibility: hidden;
   transform: translate(-50%, -48%) scale(0.96); filter: blur(6px);
   transition: opacity 200ms ease, transform 340ms var(--ease), filter 240ms ease, visibility 0s 340ms;
@@ -643,7 +679,9 @@ input[type='password'], :is(.sheet, .panel) input:not(.sheet-title):not([type='f
   .toast { bottom: 5.4rem; }
   .sheet {
     left: 0; right: 0; top: auto; bottom: 0; width: auto; max-height: 88dvh;
-    border-radius: 22px 22px 0 0; padding-bottom: calc(1.3rem + env(safe-area-inset-bottom));
+    border-radius: var(--sheet-r-phone, 22px 22px 0 0);
+    padding: var(--sheet-pad-phone, 1.5rem 1.5rem calc(1.3rem + env(safe-area-inset-bottom)));
+    background: var(--sheet-bg-phone, var(--sheet-bg, var(--surface)));
     transform: translateY(100%); filter: none;
   }
   .sheet-open .sheet { transform: translateY(0); }
@@ -838,7 +876,8 @@ h1, h2, h3 { text-wrap: balance; }
 .hist { margin-top: 0.4rem; }
 .hist summary { cursor: pointer; color: var(--text-2); font-size: 0.9rem; padding: 0.3rem 0; }
 .hist-row { display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; padding: 0.35rem 0; font-size: 0.9rem; color: var(--text-2); }
-.hist-row .btn { height: 1.9rem; padding: 0 0.6rem; }
+/* Маленькая кнопка в строке истории: тема может задать свой размер (--btn-sm-h, --btn-sm-pad). */
+.hist-row .btn { height: var(--btn-sm-h, 1.9rem); padding: var(--btn-sm-pad, 0 0.6rem); }
 .links { display: flex; flex-wrap: wrap; gap: 0.4rem 0.7rem; font-size: 0.88rem; }
 .links a { color: var(--accent-text); text-decoration: underline; text-underline-offset: 2px; overflow-wrap: anywhere; }
 .move-row { display: flex; align-items: flex-end; gap: 0.5rem; flex-wrap: wrap; }
@@ -974,8 +1013,12 @@ h1, h2, h3 { text-wrap: balance; }
   .panel:not([hidden]) {
     position: sticky; top: 0; height: 100dvh; width: clamp(22rem, 30vw, 28rem);
     display: flex; flex-direction: column; gap: 0.85rem; overflow-y: auto; overscroll-behavior: contain;
-    padding: 1.4rem 1.5rem 1.3rem; background: var(--surface); border-left: 1px solid var(--line);
-    animation: panel-in 220ms cubic-bezier(0.23, 1, 0.32, 1);
+    margin: var(--panel-margin, 0); padding: var(--panel-pad, 1.4rem 1.5rem 1.3rem); border-radius: var(--panel-r, 0);
+    background: var(--panel-bg, var(--surface));
+    border: var(--panel-border, 0); border-left: var(--panel-border-start, 1px solid var(--line));
+    box-shadow: var(--panel-shadow, none);
+    -webkit-backdrop-filter: var(--panel-blur, none); backdrop-filter: var(--panel-blur, none);
+    animation: var(--panel-anim, panel-in 220ms cubic-bezier(0.23, 1, 0.32, 1));
   }
   .panel .sheet-x { position: absolute; right: 0.9rem; top: 0.9rem; }
   .panel .fields { grid-template-columns: 1fr 1fr; }
@@ -1029,23 +1072,27 @@ h1, h2, h3 { text-wrap: balance; }
 /* ---------- меню записи (клик двумя пальцами, правый клик) ----------
    Как контекстное меню macOS: компактное, пункт под курсором подсвечен цветом спейса. */
 .ctx {
-  position: fixed; z-index: 40; min-width: 13.5rem; max-width: 19rem; padding: 0.3rem;
-  display: flex; flex-direction: column; gap: 1px;
-  border: 1px solid transparent; /* в режиме высокой контрастности тени пропадают, а рамка остаётся */
-  border-radius: 12px; background: var(--surface);
-  box-shadow: var(--shadow-float), 0 0 0 0.5px var(--line);
-  transform-origin: top left; animation: ctx-in 120ms ease-out;
+  position: fixed; z-index: 40; min-width: 13.5rem; max-width: 19rem; padding: var(--menu-pad, 0.3rem);
+  display: flex; flex-direction: column; gap: var(--menu-gap, 1px);
+  border: 1px solid var(--menu-border, transparent); /* в режиме высокой контрастности тени пропадают, а рамка остаётся */
+  border-radius: var(--menu-r, 12px); background: var(--menu-bg, var(--surface));
+  box-shadow: var(--menu-shadow, var(--shadow-float), 0 0 0 0.5px var(--line));
+  -webkit-backdrop-filter: var(--menu-blur, none); backdrop-filter: var(--menu-blur, none);
+  clip-path: var(--menu-shape, none);
+  transform-origin: top left; animation: var(--menu-anim, ctx-in 120ms ease-out);
 }
 .ctx-item {
-  min-height: 1.9rem; padding: 0.3rem 0.7rem; border-radius: 7px;
-  font-size: 0.9rem; color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  min-height: var(--menu-item-h, 1.9rem); padding: var(--menu-item-pad, 0.3rem 0.7rem); border-radius: var(--menu-item-r, 7px);
+  font-family: var(--menu-item-font, inherit); font-size: var(--menu-item-size, 0.9rem); font-weight: var(--menu-item-weight, inherit);
+  letter-spacing: var(--menu-item-track, normal);
+  color: var(--menu-item-color, var(--text)); white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
 }
 .ctx-item:focus { outline: none; }
-.ctx-item:focus, .ctx-item:focus-visible { background: color-mix(in srgb, var(--accent) 82%, #000); color: #fff; }
-@media (hover: hover) { .ctx-item:hover { background: color-mix(in srgb, var(--accent) 82%, #000); color: #fff; } }
+.ctx-item:focus, .ctx-item:focus-visible { background: var(--menu-hl-bg, color-mix(in srgb, var(--accent) 82%, #000)); color: var(--menu-hl-text, #fff); box-shadow: var(--menu-hl-mark, none); }
+@media (hover: hover) { .ctx-item:hover { background: var(--menu-hover-bg, var(--menu-hl-bg, color-mix(in srgb, var(--accent) 82%, #000))); color: var(--menu-hl-text, #fff); box-shadow: var(--menu-hl-mark, none); } }
 .ctx-item.danger { color: var(--danger); }
-.ctx-item.danger:is(:hover, :focus) { background: var(--danger); color: #fff; }
-.ctx-sep { height: 1px; margin: 0.25rem 0.5rem; background: var(--line); }
+.ctx-item.danger:is(:hover, :focus) { background: var(--menu-danger-bg, var(--danger)); color: var(--menu-danger-text, #fff); }
+.ctx-sep { height: 1px; margin: var(--menu-sep-margin, 0.25rem 0.5rem); background: var(--menu-sep, var(--line)); }
 @keyframes ctx-in { from { opacity: 0; transform: scale(0.97); } }
 @media (prefers-reduced-motion: reduce) { .ctx { animation: none; } }
 
@@ -1053,33 +1100,47 @@ h1, h2, h3 { text-wrap: balance; }
 #ctx .ctx-item:focus-visible { outline: none; }
 
 /* ---------- палитра команд (Ctrl+K / ⌘K) ---------- */
-.pal { position: fixed; inset: 0; z-index: 45; display: flex; justify-content: center; align-items: flex-start; padding: 14vh 1rem 1rem; background: rgba(0, 0, 0, 0.12); }
+.pal { position: fixed; inset: 0; z-index: 45; display: flex; justify-content: center; align-items: flex-start; padding: 14vh 1rem 1rem; background: var(--pal-scrim, rgba(0, 0, 0, 0.12)); }
 .palette {
   width: min(36rem, 100%); max-height: min(32rem, 76vh); display: flex; flex-direction: column;
-  background: var(--surface); border: 1px solid transparent; border-radius: 16px; overflow: hidden;
-  box-shadow: var(--shadow-sheet), 0 0 0 0.5px var(--line);
-  animation: pal-in 160ms cubic-bezier(0.23, 1, 0.32, 1);
+  background: var(--pal-bg, var(--surface)); border: 1px solid var(--pal-border, transparent); border-radius: var(--pal-r, 16px); overflow: hidden;
+  box-shadow: var(--pal-shadow, var(--shadow-sheet), 0 0 0 0.5px var(--line));
+  -webkit-backdrop-filter: var(--pal-blur, none); backdrop-filter: var(--pal-blur, none);
+  clip-path: var(--pal-shape, none);
+  animation: var(--pal-anim, pal-in 160ms cubic-bezier(0.23, 1, 0.32, 1));
 }
 .palette input {
-  flex: none; height: 3.25rem; padding: 0 1.1rem; border: 0; border-bottom: 1px solid var(--line);
-  background: transparent; outline: none; font-size: 1.0625rem; color: var(--text);
+  flex: none; height: var(--pal-input-h, 3.25rem); padding: var(--pal-input-pad, 0 1.1rem); border: 0; border-bottom: 1px solid var(--pal-line, var(--line));
+  background: transparent; outline: none; font-family: var(--pal-input-font, inherit); font-size: var(--pal-input-size, 1.0625rem);
+  letter-spacing: var(--pal-input-track, normal); color: var(--text);
 }
 .palette input::placeholder { color: var(--text-3); }
-.pal-list { flex: 1; overflow-y: auto; overscroll-behavior: contain; padding: 0.35rem; }
-.pal-group { margin: 0.5rem 0.7rem 0.2rem; font-size: 0.75rem; font-weight: 600; color: var(--text-3); }
+.pal-list { flex: 1; overflow-y: auto; overscroll-behavior: contain; padding: var(--pal-list-pad, 0.35rem); }
+.pal-group {
+  margin: var(--pal-group-margin, 0.5rem 0.7rem 0.2rem); font-family: var(--pal-group-font, inherit); font-size: 0.75rem;
+  font-weight: var(--pal-group-weight, 600); letter-spacing: var(--pal-group-track, inherit); color: var(--pal-group-color, var(--text-3));
+}
 .pal-item {
-  display: flex; align-items: center; gap: 0.75rem; min-height: 2.25rem; padding: 0.3rem 0.7rem; border-radius: 8px;
-  font-size: 0.9375rem; color: var(--text); cursor: pointer;
+  display: flex; align-items: center; gap: 0.75rem; min-height: var(--pal-item-h, 2.25rem); padding: var(--pal-item-pad, 0.3rem 0.7rem);
+  border-radius: var(--pal-item-r, 8px); font-family: var(--pal-item-font, inherit); font-size: var(--pal-item-size, 0.9375rem);
+  letter-spacing: var(--pal-item-track, inherit); color: var(--pal-item-color, var(--text)); cursor: pointer;
 }
 .pal-item span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.pal-item.on { background: color-mix(in srgb, var(--accent) 82%, #000); color: #fff; }
+/* Выбранный пункт палитры подсвечен так же, как пункт меню записи, если тема не задала своё. */
+.pal-item.on {
+  background: var(--pal-hl-bg, var(--menu-hl-bg, color-mix(in srgb, var(--accent) 82%, #000)));
+  color: var(--pal-hl-text, var(--menu-hl-text, #fff)); box-shadow: var(--pal-hl-mark, var(--menu-hl-mark, none));
+}
 .pal-item kbd, .pal-foot kbd, .search-kbd {
-  font: inherit; font-size: 0.75rem; font-weight: 600; line-height: 1; padding: 0.2rem 0.4rem; border-radius: 5px;
+  font: inherit; font-family: var(--kbd-font, inherit); font-size: 0.75rem; font-weight: 600; line-height: 1; padding: 0.2rem 0.4rem; border-radius: var(--kbd-r, 5px);
   border: 1px solid var(--line); color: var(--text-3); background: transparent;
 }
-.pal-item.on kbd { color: #fff; border-color: rgba(255, 255, 255, 0.45); }
+.pal-item.on kbd { color: var(--pal-hl-kbd, #fff); border-color: var(--pal-hl-kbd-line, rgba(255, 255, 255, 0.45)); }
 .pal-empty { padding: 1.25rem 0.75rem; color: var(--text-2); text-align: center; }
-.pal-foot { flex: none; display: flex; flex-wrap: wrap; align-items: center; gap: 0.3rem 1rem; padding: 0.55rem 1rem; border-top: 1px solid var(--line); font-size: 0.8125rem; color: var(--text-3); }
+.pal-foot {
+  flex: none; display: flex; flex-wrap: wrap; align-items: center; gap: 0.3rem 1rem; padding: var(--pal-foot-pad, 0.55rem 1rem);
+  border-top: 1px solid var(--pal-line, var(--line)); font-family: var(--pal-foot-font, inherit); font-size: 0.8125rem; color: var(--text-3);
+}
 .pal-foot span { display: inline-flex; align-items: center; gap: 0.3rem; }
 @keyframes pal-in { from { opacity: 0; transform: scale(0.98) translateY(-6px); } }
 @media (prefers-reduced-motion: reduce) { .palette { animation: none; } }
