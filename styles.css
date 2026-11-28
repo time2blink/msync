@@ -548,6 +548,9 @@ input[type='password'], .sheet input:not(.sheet-title):not([type='file']), .shee
 }
 .swatch.on { box-shadow: 0 0 0 2px var(--surface), 0 0 0 4px var(--c); transform: scale(0.9); }
 
+/* Плавающая кнопка «+»: есть только в темах, где она задумана (Material You, Apple), их файлы её показывают. */
+.fab { display: none; }
+
 /* ---------- уведомление ---------- */
 .toast {
   position: fixed; z-index: 30; left: 50%; bottom: 1.5rem;

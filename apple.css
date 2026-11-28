@@ -1,0 +1,472 @@
+/* ---------- темы «Apple» (светлая и тёмная) ----------
+   Внутренние имена apple и apple-dark. Вид приложений iOS 26 / iPadOS 26 (Liquid Glass):
+   на компьютере — плавающая стеклянная боковая панель, как в iPad и macOS; на телефоне —
+   стеклянная капсула вкладок внизу; списки — вставные группы с крупными скруглениями,
+   кнопки-капсулы, переключатели iOS, отметки как в «Напоминаниях», уведомление падает сверху.
+   Движение — пружины Apple: без перелёта для интерфейса, с лёгким перелётом для листов.
+   Все правила только под :root[data-theme^='apple'], остальные темы файл не трогает.
+   Шрифт: системный SF на устройствах Apple, Inter (ближайший к SF, есть кириллица) на остальных. */
+
+@font-face {
+  font-family: 'Inter A'; font-style: normal; font-display: swap; font-weight: 100 900;
+  src: url(fonts/inter-cyrillic-opsz-normal.woff2) format('woff2');
+  unicode-range: U+0301, U+0400-045F, U+0490-0491, U+04B0-04B1, U+2116;
+}
+@font-face {
+  font-family: 'Inter A'; font-style: normal; font-display: swap; font-weight: 100 900;
+  src: url(fonts/inter-latin-opsz-normal.woff2) format('woff2');
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+
+/* ---------- цвета: системные роли iOS ----------
+   Цвет спейса — tint, как у приложения на iOS: им окрашены кнопки, отметки и выбранные пункты.
+   Вторичный текст плотнее, чем в iOS (там secondaryLabel полупрозрачный и не дотягивает до 4.5:1). */
+:root[data-theme^='apple'] {
+  --bg: #f2f2f7;
+  --surface: #ffffff;
+  --a-elevated: #ffffff;
+  --text: #000000;
+  --text-2: #5e5e63;
+  --text-3: #6c6c70;
+  --line: rgba(60, 60, 67, 0.18);
+  --hover: rgba(120, 120, 128, 0.12);
+  --a-fill: rgba(120, 120, 128, 0.12);
+  --a-fill-2: rgba(120, 120, 128, 0.2);
+  --danger: #d70015;
+  --a-green: #34c759;
+  --tint: color-mix(in srgb, var(--accent) 6%, var(--bg));
+  --tint-strong: color-mix(in srgb, var(--accent) 14%, var(--surface));
+  --accent-text: color-mix(in srgb, var(--accent) 80%, #000); /* 4.5:1 и выше и на белом, и на сером фоне */
+  /* Заливка цветом спейса под белым текстом: затемнена, чтобы белый читался у всех цветов (5.5:1 и выше). */
+  --a-solid: color-mix(in srgb, var(--accent) 80%, #000);
+  --a-on-accent: #fff;
+  /* Стекло: полупрозрачная подложка, размытие, светлая кромка сверху, мягкая тень. */
+  --a-glass: rgba(255, 255, 255, 0.6);
+  --a-glass-strong: rgba(255, 255, 255, 0.82);
+  --a-glass-edge: rgba(255, 255, 255, 0.75);
+  --a-glass-rim: rgba(0, 0, 0, 0.06);
+  --a-glass-shadow: 0 8px 32px rgba(0, 0, 0, 0.08), 0 1px 3px rgba(0, 0, 0, 0.06);
+  --a-blur: blur(28px) saturate(190%);
+  --chrome: var(--a-glass);
+  --shadow-card: none;
+  --shadow-float: 0 12px 40px rgba(0, 0, 0, 0.12), 0 2px 6px rgba(0, 0, 0, 0.06);
+  --shadow-sheet: 0 24px 80px rgba(0, 0, 0, 0.18), 0 2px 8px rgba(0, 0, 0, 0.06);
+  /* Скругления iOS 26 крупнее прежних и концентричны: внешнее = внутреннее + отступ. */
+  --r-lg: 22px; --r-md: 14px; --r-sm: 10px; --a-sheet: 28px;
+  /* Пружины Apple, посчитаны по формуле: затухание 1.0 / отклик 0.4 (интерфейс, 590 мс)
+     и затухание 0.8 / отклик 0.3 (листы и уведомления, 400 мс, перелёт 1.5 %). */
+  --a-spring: linear(0, 0.057 4.2%, 0.180 8.3%, 0.320 12.5%, 0.454 16.7%, 0.572 20.8%, 0.670 25.0%, 0.749 29.2%, 0.812 33.3%, 0.860 37.5%, 0.896 41.7%, 0.924 45.8%, 0.944 50.0%, 0.959 54.2%, 0.971 58.3%, 0.979 62.5%, 0.985 66.7%, 0.989 70.8%, 0.992 75.0%, 0.994 79.2%, 0.996 83.3%, 0.997 87.5%, 0.998 91.7%, 0.999 95.8%, 1);
+  --a-spring-sheet: linear(0, 0.051 4.2%, 0.170 8.3%, 0.315 12.5%, 0.462 16.7%, 0.597 20.8%, 0.711 25.0%, 0.803 29.2%, 0.874 33.3%, 0.926 37.5%, 0.963 41.7%, 0.987 45.8%, 1.002 50.0%, 1.011 54.2%, 1.014 58.3%, 1.015 62.5%, 1.014 66.7%, 1.012 70.8%, 1.010 75.0%, 1.008 79.2%, 1.006 83.3%, 1.004 87.5%, 1.003 91.7%, 1.002 95.8%, 1);
+  --a-out: cubic-bezier(0.23, 1, 0.32, 1);
+  --ease: var(--a-out);
+  --a-font: -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Inter A', system-ui, sans-serif;
+  --a-display: -apple-system, BlinkMacSystemFont, 'SF Pro Display', 'Inter A', system-ui, sans-serif;
+  font-family: var(--a-font);
+  font-optical-sizing: auto;
+  color-scheme: light;
+}
+:root[data-theme='apple-dark'] {
+  --bg: #000000;
+  --surface: #1c1c1e;
+  --a-elevated: #2c2c2e;
+  --text: #ffffff;
+  --text-2: #aeaeb2;
+  --text-3: #8e8e93;
+  --line: rgba(84, 84, 88, 0.6);
+  --hover: rgba(120, 120, 128, 0.24);
+  --a-fill: rgba(120, 120, 128, 0.24);
+  --a-fill-2: rgba(120, 120, 128, 0.36);
+  --danger: #ff453a;
+  --a-green: #30d158;
+  --tint: color-mix(in srgb, var(--accent) 10%, var(--bg));
+  --tint-strong: color-mix(in srgb, var(--accent) 26%, var(--surface));
+  --accent-text: color-mix(in srgb, var(--accent) 50%, #fff);
+  --a-glass: rgba(36, 36, 40, 0.58);
+  --a-glass-strong: rgba(44, 44, 48, 0.82);
+  --a-glass-edge: rgba(255, 255, 255, 0.14);
+  --a-glass-rim: rgba(255, 255, 255, 0.08);
+  --a-glass-shadow: 0 8px 32px rgba(0, 0, 0, 0.5), 0 1px 3px rgba(0, 0, 0, 0.4);
+  --shadow-float: 0 12px 40px rgba(0, 0, 0, 0.6);
+  --shadow-sheet: 0 24px 80px rgba(0, 0, 0, 0.7);
+  color-scheme: dark;
+}
+
+/* Стеклянная поверхность: одна запись для боковой панели, капсулы вкладок, кнопки «+» и уведомления. */
+:root[data-theme^='apple'] :is(.sidebar, .views, .fab, .toast) {
+  background: var(--a-glass);
+  -webkit-backdrop-filter: var(--a-blur); backdrop-filter: var(--a-blur);
+  border: 1px solid var(--a-glass-rim);
+  box-shadow: inset 0 1px 0 var(--a-glass-edge), var(--a-glass-shadow);
+}
+
+/* ---------- основа ----------
+   Под стеклом нужен фон, который оно может преломить: два мягких пятна цвета спейса, как обои. */
+:root[data-theme^='apple'] body {
+  background:
+    radial-gradient(48rem 32rem at 12% -8%, color-mix(in srgb, var(--accent) 16%, transparent), transparent 70%),
+    radial-gradient(40rem 30rem at 100% 105%, color-mix(in srgb, var(--accent) 10%, transparent), transparent 70%),
+    var(--bg);
+  background-attachment: fixed;
+  letter-spacing: -0.01em;
+}
+:root[data-theme^='apple'] :focus-visible { outline: 3px solid color-mix(in srgb, var(--accent) 55%, transparent); outline-offset: 2px; }
+:root[data-theme^='apple'] ::selection { background: color-mix(in srgb, var(--accent) 28%, transparent); }
+
+/* Нажатие: отклик сразу на касание (0.97 за 100 мс), возврат — пружиной. */
+:root[data-theme^='apple'] :is(.btn, .icon-btn, .ghost, .space, .view, .foot-btn, .space-edit, .chip-btn, .tagchip,
+  .seg button, .status-seg button, .md-tools button, .theme-card, .fab, .note-open, .toc-item, .list-date) {
+  transition: transform 590ms var(--a-spring), background-color 150ms ease, color 150ms ease, box-shadow 200ms ease, opacity 150ms ease;
+}
+:root[data-theme^='apple'] :is(.btn, .icon-btn, .ghost, .space, .view, .foot-btn, .space-edit, .chip-btn, .tagchip,
+  .seg button, .status-seg button, .md-tools button, .theme-card, .fab, .note-open, .toc-item, .list-date):not(:disabled):active {
+  transform: scale(0.97); transition-duration: 100ms; transition-timing-function: ease-out;
+}
+
+/* ---------- шрифт: шкала iOS (основной текст 17 px) ---------- */
+:root[data-theme^='apple'] .toolbar h1 {
+  font-family: var(--a-display); font-size: 2.125rem; line-height: 1.2; font-weight: 700; letter-spacing: -0.02em;
+}
+:root[data-theme^='apple'] .t-title { font-size: 1.0625rem; line-height: 1.3; letter-spacing: -0.012em; }
+:root[data-theme^='apple'] :is(.add input, .add-sub input, .search input) { font-size: 1.0625rem; letter-spacing: -0.012em; }
+/* Название списка — крупно и цветом спейса, как список в «Напоминаниях». */
+:root[data-theme^='apple'] :is(.list-head h3, .list-name) {
+  font-family: var(--a-display); font-size: 1.375rem; line-height: 1.25; font-weight: 700; letter-spacing: -0.018em; color: var(--accent-text);
+}
+:root[data-theme^='apple'] .day-title, :root[data-theme^='apple'] .cal-head h2 { font-family: var(--a-display); font-size: 1.375rem; line-height: 1.25; font-weight: 700; letter-spacing: -0.018em; }
+:root[data-theme^='apple'] .count { font-size: 0.9375rem; color: var(--text-3); font-weight: 400; }
+
+/* ---------- верхняя панель: стекло появляется только когда под ней есть контент ---------- */
+:root[data-theme^='apple'] .toolbar { background: transparent; -webkit-backdrop-filter: none; backdrop-filter: none; }
+:root[data-theme^='apple'] .toolbar::after { content: none; }
+@supports (animation-timeline: scroll()) {
+  :root[data-theme^='apple'] .toolbar { animation: a-bar-glass linear both; animation-timeline: scroll(root); animation-range: 0 3rem; }
+}
+@keyframes a-bar-glass {
+  to {
+    background-color: var(--a-glass);
+    -webkit-backdrop-filter: var(--a-blur); backdrop-filter: var(--a-blur);
+    box-shadow: 0 1px 0 var(--a-glass-rim);
+  }
+}
+:root[data-theme^='apple'] .search {
+  height: 2.5rem; padding: 0 0.875rem; gap: 0.375rem; border-radius: 999px; background: var(--a-fill); color: var(--text-3);
+}
+:root[data-theme^='apple'] .search:focus-within { background: var(--a-fill); box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 35%, transparent); }
+:root[data-theme^='apple'] .search .ico { width: 1.125rem; height: 1.125rem; }
+
+/* ---------- пункты навигации ---------- */
+:root[data-theme^='apple'] .space, :root[data-theme^='apple'] .view, :root[data-theme^='apple'] .foot-btn {
+  border-radius: var(--r-sm); color: var(--text); font-size: 0.9375rem; letter-spacing: -0.01em;
+}
+:root[data-theme^='apple'] .view .ico { color: var(--accent-text); }
+:root[data-theme^='apple'] .foot-btn .ico { color: var(--text-2); }
+:root[data-theme^='apple'] .space .dot { width: 0.75rem; height: 0.75rem; }
+:root[data-theme^='apple'] .space.on {
+  background: color-mix(in srgb, var(--c) 16%, transparent); color: var(--text); font-weight: 600;
+}
+:root[data-theme^='apple'] .space.on .dot { background: var(--c); transform: none; }
+:root[data-theme^='apple'] .space.on .lockdot { color: var(--c); }
+:root[data-theme^='apple'] .view.on {
+  background: color-mix(in srgb, var(--accent) 16%, transparent); color: var(--text); font-weight: 600; box-shadow: none; border: 0;
+}
+:root[data-theme^='apple'] .view.on .ico { color: var(--accent-text); }
+:root[data-theme^='apple'] .quick-title { font-size: 0.8125rem; font-weight: 600; color: var(--text-2); letter-spacing: 0; }
+:root[data-theme^='apple'] .quick-item .ico { color: #ff9f0a; fill: currentColor; }
+:root[data-theme^='apple'] .timer-btn.on { color: var(--accent-text); }
+
+/* ---------- кнопки-капсулы ---------- */
+:root[data-theme^='apple'] .btn {
+  height: 2.25rem; padding: 0 1rem; border-radius: 999px; border: 0;
+  background: var(--a-fill); color: var(--accent-text); box-shadow: none;
+  font-size: 0.9375rem; font-weight: 600; letter-spacing: -0.01em;
+}
+@media (hover: hover) {
+  :root[data-theme^='apple'] .btn:hover { background: var(--a-fill-2); }
+  :root[data-theme^='apple'] .btn.primary:hover { background: color-mix(in srgb, var(--a-solid) 88%, #000); }
+}
+:root[data-theme^='apple'] .btn.primary { background: var(--a-solid); color: var(--a-on-accent); }
+:root[data-theme^='apple'] .btn.danger { color: var(--danger); }
+:root[data-theme^='apple'] .btn.big { height: 3.125rem; padding: 0 1.5rem; font-size: 1.0625rem; }
+:root[data-theme^='apple'] .ghost { color: var(--accent-text); font-weight: 500; border-radius: 999px; }
+:root[data-theme^='apple'] .icon-btn { border-radius: 50%; }
+:root[data-theme^='apple'] .link { color: var(--accent-text); text-decoration: none; }
+
+/* Сегментированный переключатель iOS: капсула-дорожка, выбранный сегмент — белая капсула с тенью. */
+:root[data-theme^='apple'] :is(.seg, .status-seg) { padding: 2px; border-radius: 999px; background: var(--a-fill); gap: 0; }
+:root[data-theme^='apple'] :is(.seg, .status-seg) button { border-radius: 999px; color: var(--text); font-weight: 500; }
+:root[data-theme^='apple'] :is(.seg, .status-seg) button.on {
+  background: var(--a-elevated); color: var(--text); font-weight: 600;
+  box-shadow: 0 3px 8px rgba(0, 0, 0, 0.12), 0 3px 1px rgba(0, 0, 0, 0.04);
+}
+:root[data-theme^='apple'] .note-mode button.on { background: var(--a-elevated); color: var(--text); }
+
+/* ---------- «Где остановился» ---------- */
+:root[data-theme^='apple'] .handoff {
+  display: flex; flex-direction: column; gap: 0.25rem; padding: 0.875rem 1.125rem 0.75rem;
+  border-radius: var(--r-lg); background: var(--surface);
+}
+:root[data-theme^='apple'] .handoff::before {
+  content: 'Где остановился' / ''; font-size: 0.8125rem; font-weight: 600; color: var(--accent-text); letter-spacing: 0;
+}
+:root[data-theme^='apple'] .handoff textarea { font-size: 1.0625rem; line-height: 1.35; min-height: 1.4rem; letter-spacing: -0.012em; }
+:root[data-theme^='apple'] .handoff textarea::placeholder { color: var(--text-3); }
+
+/* ---------- списки: вставные группы ---------- */
+:root[data-theme^='apple'] .list-head { padding: 0 0.25rem 0.5rem 1.125rem; }
+:root[data-theme^='apple'] .tasks { border-radius: var(--r-lg) var(--r-lg) 0 0; }
+:root[data-theme^='apple'] .task:first-child { border-radius: var(--r-lg) var(--r-lg) 0 0; }
+:root[data-theme^='apple'] .task { min-height: 2.875rem; align-items: center; }
+:root[data-theme^='apple'] .task:has(.t-subs) { align-items: flex-start; }
+:root[data-theme^='apple'] .task + .task::before { left: 3.25rem; height: 0.5px; background: var(--line); }
+:root[data-theme^='apple'] .add { border-radius: 0 0 var(--r-lg) var(--r-lg); box-shadow: inset 0 0.5px 0 var(--line); }
+:root[data-theme^='apple'] .tasks:empty + .add, :root[data-theme^='apple'] .add.solo { border-radius: var(--r-lg); box-shadow: none; }
+:root[data-theme^='apple'] .add-plus { color: var(--accent-text); }
+:root[data-theme^='apple'] .add-plus .ico { stroke-width: 2.25; }
+:root[data-theme^='apple'] .add.inline { border-radius: var(--r-md); background: var(--a-fill); box-shadow: none; }
+
+/* Отметка как в «Напоминаниях»: тонкое кольцо; выполнено — кольцо и точка цвета спейса, без галочки. */
+:root[data-theme^='apple'] .check::before {
+  inset: calc(50% - 11px); box-shadow: inset 0 0 0 1.5px var(--text-3);
+  transition: background-color 200ms ease, box-shadow 200ms ease, transform 590ms var(--a-spring);
+}
+:root[data-theme^='apple'] .check .ico { display: none; }
+:root[data-theme^='apple'] .is-done > .check::before {
+  background: radial-gradient(circle, var(--accent) 0 6.5px, transparent 7.5px);
+  box-shadow: inset 0 0 0 1.5px var(--accent);
+}
+:root[data-theme^='apple'] .check:active::before { transform: scale(0.88); transition-duration: 100ms; }
+@media (hover: hover) { :root[data-theme^='apple'] .check:hover::before { box-shadow: inset 0 0 0 1.5px var(--accent); background: transparent; } :root[data-theme^='apple'] .is-done > .check:hover::before { background: radial-gradient(circle, var(--accent) 0 6.5px, transparent 7.5px); } }
+:root[data-theme^='apple'] .check.small::before { inset: calc(50% - 9px); }
+:root[data-theme^='apple'] .sub.is-done > .check.small::before { background: radial-gradient(circle, var(--accent) 0 5px, transparent 6px); }
+
+:root[data-theme^='apple'] .chip { border-radius: 999px; padding: 0 0.5rem; font-size: 0.75rem; font-weight: 600; letter-spacing: 0; }
+:root[data-theme^='apple'] .chip.quiet { background: var(--a-fill); color: var(--text-2); }
+:root[data-theme^='apple'] .chip.now { background: var(--a-solid); color: var(--a-on-accent); }
+:root[data-theme^='apple'] .list-date { border-radius: 999px; }
+:root[data-theme^='apple'] .is-pinned .pin { color: #ff9f0a; }
+@media (hover: hover) { :root[data-theme^='apple'] .pin:hover { color: #ff9f0a; } }
+
+/* ---------- заметки, доска, теги, календарь ---------- */
+:root[data-theme^='apple'] .note { border-radius: var(--r-lg); border: 0; }
+:root[data-theme^='apple'] .note h3 { font-size: 1.0625rem; font-weight: 600; letter-spacing: -0.012em; line-height: 1.3; }
+:root[data-theme^='apple'] .note p { font-size: 0.9375rem; line-height: 1.4; }
+:root[data-theme^='apple'] .card { border-radius: 18px; padding: 0.75rem 0.875rem; }
+:root[data-theme^='apple'] .cards:empty { border-radius: 18px; }
+:root[data-theme^='apple'] .tagchip { border-radius: 999px; background: var(--a-fill); color: var(--text); }
+:root[data-theme^='apple'] .tagchip.open { background: var(--a-solid); color: var(--a-on-accent); }
+:root[data-theme^='apple'] .cal-grid { border-radius: var(--r-lg); gap: 0.5px; }
+:root[data-theme^='apple'] .cal-grid.cal-now { box-shadow: none; }
+:root[data-theme^='apple'] .cell.sel { background: var(--tint-strong); box-shadow: none; }
+:root[data-theme^='apple'] .num { font-weight: 500; }
+:root[data-theme^='apple'] .ev { border-radius: 6px; }
+:root[data-theme^='apple'] :is(.offdays, .timebox) { border-radius: var(--r-lg); }
+
+/* ---------- окно ---------- */
+:root[data-theme^='apple'] .scrim { background: rgba(0, 0, 0, 0.22); transition: opacity 300ms ease; }
+:root[data-theme^='apple'] .sheet {
+  border-radius: var(--a-sheet); background: var(--a-glass-strong);
+  -webkit-backdrop-filter: var(--a-blur); backdrop-filter: var(--a-blur);
+  box-shadow: inset 0 1px 0 var(--a-glass-edge), var(--shadow-sheet);
+  /* Закрытие: короче и меньше, чем открытие. Открытие: пружина без перелёта. */
+  transform: translate(-50%, -50%) scale(0.96); filter: none;
+  transition: opacity 180ms ease-out, transform 200ms var(--a-out), visibility 0s 200ms;
+}
+:root[data-theme^='apple'] .sheet-open .sheet {
+  transform: translate(-50%, -50%) scale(1);
+  transition: opacity 150ms ease-out, transform 590ms var(--a-spring), visibility 0s;
+}
+:root[data-theme^='apple'] .sheet h2, :root[data-theme^='apple'] .sheet-title { font-family: var(--a-display); font-size: 1.375rem; font-weight: 700; letter-spacing: -0.018em; line-height: 1.25; }
+:root[data-theme^='apple'] .sheet h3 { font-size: 0.8125rem; font-weight: 600; color: var(--text-2); letter-spacing: 0; }
+:root[data-theme^='apple'] .sheet-x { border-radius: 50%; background: var(--a-fill); width: 1.875rem; height: 1.875rem; color: var(--text-2); }
+:root[data-theme^='apple'] .sheet-x .ico { width: 14px; height: 14px; stroke-width: 2.5; }
+:root[data-theme^='apple'] :is(input[type='password'], .sheet input:not(.sheet-title):not([type='file']), .sheet select, .sheet textarea, .gate input, .off-import textarea) {
+  min-height: 2.75rem; border-radius: 12px; background: var(--a-fill); font-size: 1.0625rem; letter-spacing: -0.012em;
+}
+:root[data-theme^='apple'] .gate input { background: var(--surface); box-shadow: none; }
+:root[data-theme^='apple'] .sheet .add input:not(.sheet-title):not([type='file']) { background: none; min-height: 2.25rem; }
+:root[data-theme^='apple'] .sheet textarea.tall.tall { border-radius: var(--r-md); }
+:root[data-theme^='apple'] .sheet label:not(.btn) { font-size: 0.8125rem; color: var(--text-2); letter-spacing: 0; }
+
+/* Флажки в окне — переключатели iOS: капсула 51×31, белая ручка; включено — зелёный. */
+:root[data-theme^='apple'] .sheet .check-row input[type='checkbox'] {
+  -webkit-appearance: none; appearance: none; position: relative; flex: none;
+  width: 3.1875rem; height: 1.9375rem; min-height: 0; margin: -0.3rem 0 0; padding: 0; border-radius: 999px;
+  background: var(--a-fill-2); box-shadow: none; cursor: pointer;
+  transition: background-color 250ms ease;
+}
+:root[data-theme^='apple'] .sheet .check-row input[type='checkbox']::before {
+  content: ''; position: absolute; top: 2px; left: 2px; width: 1.6875rem; height: 1.6875rem; border-radius: 50%;
+  background: #fff; box-shadow: 0 3px 8px rgba(0, 0, 0, 0.15), 0 3px 1px rgba(0, 0, 0, 0.06);
+  transition: transform 590ms var(--a-spring);
+}
+:root[data-theme^='apple'] .sheet .check-row input[type='checkbox']:checked { background: var(--a-green); }
+:root[data-theme^='apple'] .sheet .check-row input[type='checkbox']:checked::before { transform: translateX(1.25rem); }
+:root[data-theme^='apple'] .sheet .check-row input[type='checkbox']:disabled { opacity: 0.4; cursor: default; }
+:root[data-theme^='apple'] .sheet .check-row input[type='checkbox']:focus-visible { outline: 3px solid color-mix(in srgb, var(--accent) 55%, transparent); outline-offset: 2px; }
+
+:root[data-theme^='apple'] .swatch.on { transform: none; box-shadow: 0 0 0 3px var(--surface), 0 0 0 5px var(--c); }
+:root[data-theme^='apple'] .theme-card { border-radius: 18px; }
+:root[data-theme^='apple'] .theme-prev { border-radius: 12px; }
+:root[data-theme^='apple'] .gate-ico { border-radius: 22px; background: var(--a-solid); }
+
+/* ---------- уведомление: стеклянная капсула падает сверху и уходит туда же ---------- */
+:root[data-theme^='apple'] .toast {
+  top: calc(0.75rem + env(safe-area-inset-top)); bottom: auto;
+  min-height: 3rem; padding: 0.375rem 0.375rem 0.375rem 1.125rem; border-radius: 999px;
+  color: var(--text); font-size: 0.9375rem; font-weight: 500; letter-spacing: -0.01em;
+  transform: translate(-50%, calc(-100% - 1.5rem));
+  transition: opacity 200ms ease-out, transform 250ms var(--a-out);
+}
+:root[data-theme^='apple'] .toast.on { transform: translate(-50%, 0); transition: opacity 150ms ease-out, transform 404ms var(--a-spring-sheet); }
+:root[data-theme^='apple'] .toast button { background: var(--a-solid); color: var(--a-on-accent); border-radius: 999px; padding: 0.4rem 0.875rem; font-weight: 600; }
+
+/* ---------- кнопка «+» (новая задача или заметка): стеклянная капсула ---------- */
+:root[data-theme^='apple'] .fab {
+  position: fixed; z-index: 9; right: 1.5rem; bottom: 1.5rem;
+  display: inline-flex; align-items: center; gap: 0.375rem; height: 3rem; padding: 0 1.25rem 0 1rem; border-radius: 999px;
+  color: var(--accent-text); font-size: 1.0625rem; font-weight: 600; letter-spacing: -0.012em; white-space: nowrap;
+}
+:root[data-theme^='apple'] .fab .ico { width: 1.375rem; height: 1.375rem; stroke-width: 2.25; }
+:root[data-theme^='apple'] .view-notes .row-actions:has(> [data-act='new-note']:only-child) { display: none; }
+
+/* ---------- текст заметки ---------- */
+:root[data-theme^='apple'] .md-view { font-size: 1.0625rem; line-height: 1.5; letter-spacing: -0.01em; max-width: 68ch; }
+:root[data-theme^='apple'] .md-view :is(h2, h3, h4, h5) { font-family: var(--a-display); font-weight: 700; letter-spacing: -0.018em; line-height: 1.25; }
+:root[data-theme^='apple'] .md-view li::marker { color: var(--accent-text); }
+:root[data-theme^='apple'] .md-view blockquote { border-left-color: var(--accent); }
+:root[data-theme^='apple'] .md-view code { border-radius: 6px; font-family: ui-monospace, 'SF Mono', 'JetBrains Mono', monospace; }
+:root[data-theme^='apple'] .md-view pre { border-radius: var(--r-md); }
+
+/* ---------- компьютер: плавающая стеклянная боковая панель, как в iPadOS 26 и macOS ---------- */
+@media (min-width: 761px) {
+  :root[data-theme^='apple'] .app { grid-template-columns: 17.5rem minmax(0, 1fr); grid-template-rows: none; }
+  :root[data-theme^='apple'] .sidebar {
+    position: sticky; top: 0.75rem; height: calc(100dvh - 1.5rem); margin: 0.75rem 0 0.75rem 0.75rem;
+    flex-direction: column; align-items: stretch; gap: 1.25rem; padding: 1.25rem 0.75rem 0.75rem;
+    border-radius: var(--a-sheet); overflow-y: auto; overscroll-behavior: contain;
+  }
+  :root[data-theme^='apple'] .brand { text-align: left; padding: 0 0.5rem; font-family: var(--a-display); font-size: 1.375rem; font-weight: 700; letter-spacing: -0.018em; }
+  :root[data-theme^='apple'] .spaces { flex-direction: column; flex-wrap: nowrap; justify-content: flex-start; gap: 1px; }
+  /* Заголовки разделов панели, как в боковом меню iPad. */
+  :root[data-theme^='apple'] :is(.spaces, .views)::before {
+    content: attr(aria-label) / ''; display: block; padding: 0 0.5rem 0.375rem; font-size: 0.8125rem; font-weight: 600; color: var(--text-2); letter-spacing: 0;
+  }
+  :root[data-theme^='apple'] .space { min-height: 2.375rem; padding: 0.375rem 0.5rem; border-radius: var(--r-sm); gap: 0.625rem; }
+  :root[data-theme^='apple'] .space .dot { margin: 0 0.3125rem; }
+  :root[data-theme^='apple'] .space-row { gap: 0.125rem; }
+  :root[data-theme^='apple'] .add-space { color: var(--accent-text); }
+  :root[data-theme^='apple'] .add-space .space-name { display: inline; }
+  :root[data-theme^='apple'] .views { flex-direction: column; gap: 1px; padding: 0; border-radius: 0; background: none; border: 0; box-shadow: none; -webkit-backdrop-filter: none; backdrop-filter: none; }
+  :root[data-theme^='apple'] .view { min-height: 2.375rem; padding: 0.375rem 0.5rem; gap: 0.625rem; }
+  :root[data-theme^='apple'] .quick { margin-top: 0; }
+  :root[data-theme^='apple'] .quick-title { padding: 0 0.5rem; }
+  :root[data-theme^='apple'] .side-foot { position: static; flex-direction: column; gap: 1px; margin-top: auto; }
+  :root[data-theme^='apple'] .side-foot .foot-btn { min-height: 2.375rem; padding: 0.375rem 0.5rem; border-radius: var(--r-sm); }
+  :root[data-theme^='apple'] .side-foot .foot-label, :root[data-theme^='apple'] .sync-btn .foot-label { display: inline; }
+  :root[data-theme^='apple'] .toolbar {
+    flex-direction: row; align-items: center; justify-content: space-between; gap: 1.5rem; text-align: left;
+    padding: 1.5rem max(2rem, calc((100% - var(--col)) / 2 + 2rem)) 0.75rem;
+  }
+  :root[data-theme^='apple'] .toolbar h1 { flex: 1; text-align: left; font-size: 2.125rem; }
+  :root[data-theme^='apple'] .search { width: min(17rem, 36%); }
+  :root[data-theme^='apple'] .content { padding: 0.75rem 2rem 6rem; }
+}
+@media (min-width: 761px) and (max-height: 820px) {
+  :root[data-theme^='apple'] .sidebar { gap: 0.875rem; }
+  :root[data-theme^='apple'] :is(.space, .view, .side-foot .foot-btn) { min-height: 2.125rem; padding-block: 0.25rem; }
+}
+
+/* ---------- телефон: как экран iOS — кнопки справа, крупный заголовок, поиск, капсулы спейсов ---------- */
+@media (max-width: 760px) {
+  html[data-theme^='apple'] { scroll-padding-top: 1rem; }
+  :root[data-theme^='apple'] .sidebar, :root[data-theme^='apple'] .main, :root[data-theme^='apple'] .toolbar { display: contents; }
+  :root[data-theme^='apple'] .app {
+    display: grid; min-height: 100dvh; align-content: start;
+    grid-template-columns: 1rem minmax(0, 1fr) 1rem;
+    grid-template-areas: '. foot .' '. title .' '. search .' 'spaces spaces spaces' 'quick quick quick' '. content .';
+  }
+  :root[data-theme^='apple'] .brand { display: none; }
+  /* Строка навигации: кнопки действий справа, как в шапке приложения iOS. */
+  :root[data-theme^='apple'] .side-foot {
+    grid-area: foot; justify-self: end; position: static; flex-direction: row; gap: 0.25rem;
+    margin: 0 -0.375rem 0 0; padding: calc(0.375rem + env(safe-area-inset-top)) 0 0; background: none;
+  }
+  :root[data-theme^='apple'] .side-foot .foot-btn { width: 2.75rem; height: 2.75rem; min-height: 0; padding: 0; justify-content: center; border-radius: 50%; }
+  :root[data-theme^='apple'] .side-foot .foot-btn .ico { width: 1.375rem; height: 1.375rem; color: var(--accent-text); }
+  :root[data-theme^='apple'] .toolbar h1 { grid-area: title; padding: 0.125rem 0 0.625rem; white-space: normal; overflow-wrap: anywhere; }
+  :root[data-theme^='apple'] .search { grid-area: search; width: auto; }
+  :root[data-theme^='apple'] .spaces {
+    grid-area: spaces; flex-direction: row; flex-wrap: nowrap; gap: 0.5rem; overflow-x: auto; scrollbar-width: none;
+    padding: 0.875rem 1rem 0.375rem;
+  }
+  :root[data-theme^='apple'] .spaces::-webkit-scrollbar { display: none; }
+  :root[data-theme^='apple'] .space-row { flex: none; gap: 0.125rem; }
+  :root[data-theme^='apple'] .space { flex: none; white-space: nowrap; min-height: 2.125rem; padding: 0.25rem 0.875rem 0.25rem 0.625rem; border-radius: 999px; background: var(--a-fill); }
+  :root[data-theme^='apple'] .space.on { background: var(--a-solid); color: var(--a-on-accent); }
+  :root[data-theme^='apple'] .space.on .dot { background: var(--a-on-accent); }
+  :root[data-theme^='apple'] .space.on .lockdot { color: var(--a-on-accent); }
+  :root[data-theme^='apple'] .add-space { background: var(--a-fill); color: var(--accent-text); }
+  :root[data-theme^='apple'] .quick {
+    grid-area: quick; flex-direction: row; flex-wrap: nowrap; align-items: center; gap: 0.5rem; margin: 0.25rem 0 0;
+    padding: 0.25rem 1rem; overflow-x: auto; scrollbar-width: none;
+  }
+  :root[data-theme^='apple'] .quick:empty { display: none; }
+  :root[data-theme^='apple'] .quick-title { flex: none; margin: 0; padding: 0; }
+  :root[data-theme^='apple'] .quick .quick-item { flex: none; flex-direction: row; white-space: nowrap; min-height: 2rem; padding: 0.25rem 0.75rem 0.25rem 0.5rem; gap: 0.375rem; border-radius: 999px; background: var(--a-fill); }
+  :root[data-theme^='apple'] .content { grid-area: content; max-width: none; margin: 0; padding: 0.75rem 0 calc(9rem + env(safe-area-inset-bottom)); }
+  /* Капсула вкладок iOS 26: парит над контентом, выбранная вкладка — светлая подложка и цвет спейса. */
+  :root[data-theme^='apple'] .views {
+    left: 0.75rem; right: 0.75rem; bottom: calc(0.5rem + env(safe-area-inset-bottom));
+    padding: 0.25rem; gap: 0; justify-content: space-between; border-radius: 999px;
+  }
+  :root[data-theme^='apple'] .views .view {
+    flex: 1 1 0; min-width: 0; min-height: 3.375rem; padding: 0.3rem 0 0.25rem; gap: 0.125rem;
+    border-radius: 999px; font-size: 0.625rem; font-weight: 500; letter-spacing: -0.02em; color: var(--text);
+  }
+  :root[data-theme^='apple'] .views .view .ico { color: var(--text); }
+  :root[data-theme^='apple'] .views .view.on { background: var(--a-fill); color: var(--accent-text); }
+  :root[data-theme^='apple'] .views .view.on .ico { color: var(--accent-text); }
+  :root[data-theme^='apple'] .views .view span { max-width: 100%; white-space: nowrap; }
+  :root[data-theme^='apple'] .toast { left: 50%; max-width: calc(100vw - 1.5rem); }
+  /* Кнопка «+» — круглая, над капсулой вкладок справа. */
+  :root[data-theme^='apple'] .fab { right: 0.75rem; bottom: calc(4.75rem + env(safe-area-inset-bottom)); width: 3.25rem; height: 3.25rem; padding: 0; justify-content: center; }
+  :root[data-theme^='apple'] .fab span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+  /* Лист iOS 26: отступает от краёв экрана и скруглён со всех сторон; ручка сверху; выезжает пружиной. */
+  :root[data-theme^='apple'] .sheet {
+    left: 0.5rem; right: 0.5rem; bottom: calc(0.5rem + env(safe-area-inset-bottom)); max-height: calc(92dvh - env(safe-area-inset-top));
+    border-radius: 2.25rem; padding: 2rem 1.25rem 1.5rem; background: var(--a-glass-strong);
+    transform: translateY(calc(100% + 1rem));
+    transition: opacity 200ms ease-out 80ms, transform 260ms var(--a-out), visibility 0s 300ms;
+  }
+  :root[data-theme^='apple'] .sheet-open .sheet { transform: translateY(0); transition: opacity 100ms ease-out, transform 404ms var(--a-spring-sheet), visibility 0s; }
+  :root[data-theme^='apple'] .sheet::before {
+    content: ''; position: absolute; top: 0.5rem; left: 50%; width: 2.25rem; height: 5px; margin-left: -1.125rem; border-radius: 3px; background: var(--a-fill-2);
+  }
+  :root[data-theme^='apple'] .sheet-x { top: 1rem; right: 1rem; }
+}
+@media (max-width: 360px) {
+  :root[data-theme^='apple'] .views .view:not(.on) span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+}
+
+/* ---------- общая ссылка ---------- */
+:root[data-theme^='apple'] .share { border-radius: var(--a-sheet); }
+:root[data-theme^='apple'] .share-title { font-family: var(--a-display); font-weight: 700; letter-spacing: -0.02em; }
+
+/* ---------- доступность ---------- */
+@media (prefers-reduced-motion: reduce) {
+  /* Без движения: окна и уведомление только проявляются, без пружин и сдвигов. */
+  :root[data-theme^='apple'] .sheet, :root[data-theme^='apple'] .sheet-open .sheet { transform: translate(-50%, -50%); }
+  :root[data-theme^='apple'] .toast, :root[data-theme^='apple'] .toast.on { transform: translate(-50%, 0); }
+}
+@media (prefers-reduced-motion: reduce) and (max-width: 760px) {
+  :root[data-theme^='apple'] .sheet, :root[data-theme^='apple'] .sheet-open .sheet { transform: none; }
+}
+@media (prefers-reduced-transparency: reduce) {
+  :root[data-theme^='apple'] { --a-glass: var(--surface); --a-glass-strong: var(--surface); }
+  :root[data-theme^='apple'] :is(.sidebar, .views, .fab, .toast, .sheet) { -webkit-backdrop-filter: none; backdrop-filter: none; }
+}
+@media (prefers-contrast: more) {
+  :root[data-theme^='apple'] { --line: rgba(60, 60, 67, 0.5); --text-2: var(--text); --a-glass: var(--surface); }
+  :root[data-theme='apple-dark'] { --line: rgba(235, 235, 245, 0.4); }
+  :root[data-theme^='apple'] :is(.sidebar, .views, .fab, .toast) { border-color: var(--text-3); }
+}

@@ -183,7 +183,7 @@ import './ripple.js';
   let shownView = null;
   let shownTab = null;
 
-  // Плавающая кнопка тем «Material You»: главное действие экрана — новая заметка или новая задача.
+  // Плавающая кнопка тем «Material You» и «Apple»: главное действие экрана — новая заметка или новая задача.
   // В остальных темах кнопка скрыта стилями.
   function syncFab(c, animate) {
     const fab = $('#fab');
@@ -1110,6 +1110,8 @@ import './ripple.js';
     ['neon-hud-light', 'Киберпанк HUD светлая', ['#d9d8e5', '#f8f7fc', '#1b1930', '#00a9c7']],
     ['material', 'Material You', ['#efeef4', '#fbfbfe', '#1b1b20', '#4b5bdb']],
     ['material-dark', 'Material You тёмная', ['#1e1f24', '#131418', '#e4e2e8', '#b9c3ff']],
+    ['apple', 'Apple', ['#f2f2f7', '#ffffff', '#000000', '#4b5bdb']],
+    ['apple-dark', 'Apple тёмная', ['#000000', '#1c1c1e', '#ffffff', '#4b5bdb']],
   ];
   const readTheme = () => { try { return localStorage.getItem('msync-theme') || 'auto'; } catch { return 'auto'; } };
   // Темы «Киберпанк»: строка состояния телефона и рамка окна браузера — под цвет фона темы.
@@ -1118,9 +1120,9 @@ import './ripple.js';
     const metas = document.querySelectorAll('meta[name="theme-color"]');
     const theme = document.documentElement.dataset.theme;
     clearTimeout(paintTimer);
-    // Темы «Material You»: цвет фона выводится из цвета спейса и плавно меняется вместе с ним,
-    // поэтому берём готовый цвет страницы сейчас и ещё раз после перехода.
-    if (theme && theme.startsWith('material')) {
+    // Темы «Material You» и «Apple»: берём готовый цвет фона страницы (у Material он выводится из цвета спейса
+    // и плавно меняется вместе с ним, поэтому — сейчас и ещё раз после перехода).
+    if (theme && (theme.startsWith('material') || theme.startsWith('apple'))) {
       const apply = () => {
         const c = cssToHex(getComputedStyle(document.body).backgroundColor);
         metas.forEach((m) => { if (!m.dataset.def) m.dataset.def = m.content; m.content = c; });
