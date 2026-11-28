@@ -966,7 +966,7 @@ h1, h2, h3 { text-wrap: balance; }
     padding: 1.25rem max(2.25rem, calc((100% - var(--col)) / 2 + 2.25rem)) 1rem; /* край = край колонки списка */
   }
   .toolbar h1 { flex: 1; text-align: left; font-size: clamp(1.7rem, 2.4vw, 2.2rem); }
-  .search { width: min(17rem, 34%); min-width: 12.5rem; }
+  .search { width: min(17rem, 34%); min-width: 14rem; }
 
   /* Панель: своя прокрутка, остаётся на месте, пока листаешь список. */
   .panel:not([hidden]) {
@@ -983,6 +983,40 @@ h1, h2, h3 { text-wrap: balance; }
   .task.is-open, .card.is-open { background: var(--tint-strong); }
   .note.is-open { box-shadow: 0 0 0 2px var(--accent), var(--shadow-card); }
 }
+/* ---------- Рассвет и Токио: окно по центру экрана ----------
+   Как консоль в Неоне: спейсы, список и панель собраны в одно окно со скруглёнными углами,
+   вокруг поля фона. Окно занимает высоту экрана, список и панель прокручиваются внутри него. */
+@media (min-width: 1100px) {
+  :root:is([data-theme='rose-dawn'], [data-theme='tokyo-night']) {
+    --gap-out: clamp(0.75rem, 2.2vw, 2.25rem); --win-w: 80rem; --win-r: 18px;
+  }
+  :root:is([data-theme='rose-dawn'], [data-theme='tokyo-night']) body {
+    background:
+      radial-gradient(70rem 40rem at 50% 50%, color-mix(in srgb, var(--accent) var(--win-glow), transparent), transparent 70%),
+      var(--bg-out);
+    background-attachment: fixed;
+  }
+  :root:is([data-theme='rose-dawn'], [data-theme='tokyo-night']) .app {
+    width: min(var(--win-w), calc(100% - 2 * var(--gap-out)));
+    height: calc(100dvh - 2 * var(--gap-out)); min-height: 30rem;
+    margin: var(--gap-out) auto; grid-template-rows: minmax(0, 1fr);
+    border-radius: var(--win-r); overflow: hidden;
+    background: var(--bg);
+    box-shadow: 0 0 0 1px var(--line), var(--win-shadow);
+  }
+  :root:is([data-theme='rose-dawn'], [data-theme='tokyo-night']) .sidebar { position: relative; top: auto; height: auto; }
+  :root:is([data-theme='rose-dawn'], [data-theme='tokyo-night']) .main { height: 100%; overflow-y: auto; overscroll-behavior: contain; }
+  :root:is([data-theme='rose-dawn'], [data-theme='tokyo-night']) .panel:not([hidden]) { position: relative; top: auto; height: 100%; }
+}
+:root[data-theme='rose-dawn'] {
+  --bg-out: #f2e9e1; --win-glow: 12%;
+  --win-shadow: 0 24px 60px rgba(87, 82, 121, 0.14), 0 2px 8px rgba(87, 82, 121, 0.06);
+}
+:root[data-theme='tokyo-night'] {
+  --bg-out: #13141c; --win-glow: 14%;
+  --win-shadow: 0 30px 80px rgba(0, 0, 0, 0.55), 0 2px 10px rgba(0, 0, 0, 0.3);
+}
+
 @keyframes panel-in { from { opacity: 0; transform: translateX(12px); } }
 @media (prefers-reduced-motion: reduce) { .panel:not([hidden]) { animation: none; } }
 /* Пока открыта панель, кнопка «+» стоит у правого края списка, а не поверх панели. */
