@@ -745,11 +745,21 @@ h1, h2, h3 { text-wrap: balance; }
 .quick-item { font-size: 0.9rem; }
 .quick-item span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
-.board { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0.75rem; align-items: start; }
+.board {
+  display: grid; grid-template-columns: repeat(3, minmax(14rem, 1fr)); gap: 0.75rem; align-items: start;
+  /* Колонка не уже 14rem. Если места мало (узкое окно или открыта панель справа), доска листается вбок
+     свайпом двумя пальцами, а край следующей колонки выглядывает — видно, что там есть ещё. */
+  overflow-x: auto; overscroll-behavior-x: contain; scroll-snap-type: x proximity; scrollbar-width: thin;
+  padding: 2px 2px 0.5rem; margin: -2px -2px 0; /* запас под тени и рамку фокуса, которые обрезала бы прокрутка */
+}
+.board .col { min-width: 0; scroll-snap-align: start; }
 .board .col .list-head h3 { font-size: 0.95rem; }
 .cards { display: flex; flex-direction: column; gap: 0.5rem; }
 .card { background: var(--surface); border-radius: 12px; padding: 0.6rem 0.7rem; display: flex; flex-direction: column; gap: 0.4rem; }
 .card .t-body { padding: 0; font-weight: 500; overflow-wrap: anywhere; }
+/* Переключатель статуса в карточке всегда ровно по её ширине: три равные части, ничего не вылезает. */
+.card .status-seg { align-self: stretch; }
+.card .status-seg button { flex: 1 1 0; min-width: 0; padding: 0 0.25rem; text-align: center; overflow: hidden; text-overflow: ellipsis; }
 /* Статус задачи: три сегмента, текущий выделен. Видно и где задача сейчас, и куда её можно перенести. */
 .status-seg {
   display: flex; gap: 2px; padding: 2px; border-radius: 10px; background: var(--hover); align-self: flex-start;
@@ -767,7 +777,7 @@ h1, h2, h3 { text-wrap: balance; }
 /* Пустая колонка: видно, что там ничего нет, и куда перетаскивать не нужно. */
 .cards:empty { min-height: 4.5rem; border-radius: 12px; border: 1px dashed var(--line); }
 .cards:empty::before { content: 'Пусто'; display: grid; place-items: center; height: 4.5rem; color: var(--text-3); font-size: 0.85rem; }
-@media (max-width: 760px) { .board { grid-template-columns: 1fr; } }
+@media (max-width: 760px) { .board { grid-template-columns: 1fr; overflow-x: visible; padding: 0; margin: 0; } }
 
 .tagbar { display: flex; flex-wrap: wrap; gap: 0.4rem; margin-bottom: 1rem; }
 /* Чип тега: текст и счётчик в одной строке с отступом, счётчик чуть приглушён и стоит по базовой линии. */
@@ -929,7 +939,7 @@ h1, h2, h3 { text-wrap: balance; }
     padding: 1.25rem max(2rem, calc((100% - var(--col)) / 2 + 2rem)) 1rem;
   }
   .toolbar h1 { flex: 1; text-align: left; font-size: clamp(1.7rem, 2.4vw, 2.2rem); }
-  .search { width: min(17rem, 34%); }
+  .search { width: min(17rem, 34%); min-width: 12.5rem; }
 
   /* Панель: своя прокрутка, остаётся на месте, пока листаешь список. */
   .panel:not([hidden]) {

@@ -406,7 +406,7 @@
 }
 @keyframes m-check-in { from { width: 0; margin-left: 0; opacity: 0; } }
 :root[data-theme^='material'] .status-seg { align-self: stretch; }
-:root[data-theme^='material'] .status-seg button { flex: 1 1 auto; height: 2rem; padding: 0 0.5rem; font-size: 0.8125rem; }
+:root[data-theme^='material'] .status-seg button { flex: 1 1 0; min-width: 0; height: 2rem; padding: 0 0.25rem; font-size: 0.8125rem; }
 /* В узкой карточке доски галочка не помещается: выбранный сегмент отмечен только заливкой. */
 :root[data-theme^='material'] .status-seg button.on::before { content: none; }
 :root[data-theme^='material'] .status-seg button:not(:disabled):active { transform: none; }
@@ -751,7 +751,7 @@
     padding: 1.5rem max(2rem, calc((100% - var(--col)) / 2 + 2rem)) 1rem;
   }
   :root[data-theme^='material'] .toolbar h1 { flex: 1; text-align: left; font-size: 2rem; line-height: 1.2; }
-  :root[data-theme^='material'] .search { width: min(22rem, 38%); min-width: 13.5rem; }
+  :root[data-theme^='material'] .search { width: min(22rem, 38%); min-width: 16rem; }
   :root[data-theme^='material'] .content { padding: 0.5rem 2rem 7rem; }
   :root[data-theme^='material'] .fab { right: 2.25rem; bottom: 2.25rem; }
 }
