@@ -51,9 +51,9 @@ async function fakeGithub(page) {
   const p = A.page;
 
   // 1. CSP: приложение работает без нарушений, а встроенный обработчик не исполняется.
-  const theme = await p.evaluate(() => { localStorage.setItem('msync-theme', 'nord'); return true; });
+  const theme = await p.evaluate(() => { localStorage.setItem('msync-theme', 'tokyo-night'); return true; });
   await p.reload(); await sleep(300);
-  check('тема применяется до отрисовки (boot.js)', theme && await p.evaluate(() => document.documentElement.dataset.theme === 'nord'));
+  check('тема применяется до отрисовки (boot.js)', theme && await p.evaluate(() => document.documentElement.dataset.theme === 'tokyo-night'));
   await p.evaluate(() => { document.body.insertAdjacentHTML('beforeend', '<img src="x:y" onerror="window.__inl=1">'); });
   await sleep(200);
   check('CSP не даёт исполнить встроенный обработчик', !(await p.evaluate(() => window.__inl)) && A.csp.length === 1, A.csp.length);

@@ -1097,17 +1097,10 @@ import './ripple.js';
   // Превью: фон, поверхность, текст, акцент. Сами цвета тем задаёт styles.css.
   const THEMES = [
     ['auto', 'Как в системе', ['#f2f2f7', '#ffffff', '#1d1d1f', '#3a6cf0']],
-    ['light', 'Светлая', ['#f2f2f7', '#ffffff', '#1d1d1f', '#3a6cf0']],
-    ['dark', 'Тёмная', ['#000000', '#1c1c1e', '#f5f5f7', '#3a6cf0']],
     ['rose-dawn', 'Rosé Pine Dawn', ['#faf4ed', '#fffaf3', '#575279', '#286983']],
-    ['rose-pine', 'Rosé Pine', ['#191724', '#1f1d2e', '#e0def4', '#c4a7e7']],
-    ['nord', 'Nord', ['#2e3440', '#3b4252', '#eceff4', '#88c0d0']],
-    ['dracula', 'Dracula', ['#282a36', '#44475a', '#f8f8f2', '#bd93f9']],
     ['tokyo-night', 'Tokyo Night', ['#1a1b26', '#24283b', '#c0caf5', '#7aa2f7']],
     ['neon', 'Киберпанк', ['#08070f', '#12101f', '#ece9ff', '#ff2d95']],
-    ['neon-hud', 'Киберпанк HUD', ['#08070f', '#12101f', '#ece9ff', '#3ff3ff']],
     ['neon-light', 'Киберпанк светлая', ['#d9d8e5', '#f8f7fc', '#1b1930', '#c4105f']],
-    ['neon-hud-light', 'Киберпанк HUD светлая', ['#d9d8e5', '#f8f7fc', '#1b1930', '#00a9c7']],
     ['material', 'Material You', ['#efeef4', '#fbfbfe', '#1b1b20', '#4b5bdb']],
     ['material-dark', 'Material You тёмная', ['#1e1f24', '#131418', '#e4e2e8', '#b9c3ff']],
     ['apple', 'Apple', ['#f2f2f7', '#ffffff', '#000000', '#4b5bdb']],
