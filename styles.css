@@ -467,13 +467,13 @@ input:focus-visible, textarea:focus-visible, select:focus-visible { outline-offs
 .vault-fix .gate-err:empty { display: none; }
 @keyframes shake { 20% { transform: translateX(-7px); } 45% { transform: translateX(6px); } 70% { transform: translateX(-3px); } }
 
-input[type='password'], .sheet input:not(.sheet-title):not([type='file']), .sheet select, .sheet textarea, .gate input {
+input[type='password'], :is(.sheet, .panel) input:not(.sheet-title):not([type='file']), :is(.sheet, .panel) select, :is(.sheet, .panel) textarea, .gate input {
   width: 100%; min-height: 2.5rem; padding: 0.45rem 0.8rem; border-radius: 10px;
   border: 0; background: var(--hover); outline: none;
   transition: box-shadow 180ms, background-color 180ms;
 }
 .gate input { background: var(--surface); box-shadow: inset 0 0 0 1px var(--line); text-align: center; }
-.sheet input:focus, .sheet select:focus, .sheet textarea:focus, .gate input:focus {
+:is(.sheet, .panel) input:focus, :is(.sheet, .panel) select:focus, :is(.sheet, .panel) textarea:focus, .gate input:focus {
   box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 35%, transparent); background: var(--surface);
 }
 
@@ -501,15 +501,15 @@ input[type='password'], .sheet input:not(.sheet-title):not([type='file']), .shee
 /* hidden всегда скрывает элемент, даже если у класса задан display (иначе панель оформления видна в режиме «Читать»). */
 [hidden] { display: none !important; }
 .sheet-x { position: absolute; right: 0.9rem; top: 0.9rem; }
-.sheet h2 { font-size: 1.35rem; letter-spacing: -0.022em; font-weight: 700; padding-right: 2rem; }
-.sheet h3 { font-size: 0.95rem; font-weight: 650; margin-top: 0.6rem; }
-.sheet form { display: flex; flex-direction: column; gap: 0.8rem; }
-.sheet form.add { flex-direction: row; gap: 0.15rem; }
-.sheet .add input:not(.sheet-title):not([type='file']) { background: none; box-shadow: none; min-height: 2.25rem; padding: 0 0.35rem; }
-.sheet label:not(.btn) { display: flex; flex-direction: column; gap: 0.3rem; font-size: 0.8rem; color: var(--text-2); }
-.sheet label input, .sheet label select { font-size: 1rem; color: var(--text); }
-.sheet textarea { resize: vertical; line-height: 1.5; }
-.sheet textarea.tall { min-height: 14rem; }
+:is(.sheet, .panel) h2 { font-size: 1.35rem; letter-spacing: -0.022em; font-weight: 700; padding-right: 2rem; }
+:is(.sheet, .panel) h3 { font-size: 0.95rem; font-weight: 650; margin-top: 0.6rem; }
+:is(.sheet, .panel) form { display: flex; flex-direction: column; gap: 0.8rem; }
+:is(.sheet, .panel) form.add { flex-direction: row; gap: 0.15rem; }
+:is(.sheet, .panel) .add input:not(.sheet-title):not([type='file']) { background: none; box-shadow: none; min-height: 2.25rem; padding: 0 0.35rem; }
+:is(.sheet, .panel) label:not(.btn) { display: flex; flex-direction: column; gap: 0.3rem; font-size: 0.8rem; color: var(--text-2); }
+:is(.sheet, .panel) label input, :is(.sheet, .panel) label select { font-size: 1rem; color: var(--text); }
+:is(.sheet, .panel) textarea { resize: vertical; line-height: 1.5; }
+:is(.sheet, .panel) textarea.tall { min-height: 14rem; }
 .sheet-title {
   width: calc(100% - 2rem); border: 0; background: none; outline: none; padding: 0;
   font-size: 1.35rem; font-weight: 700; letter-spacing: -0.022em;
@@ -517,7 +517,7 @@ input[type='password'], .sheet input:not(.sheet-title):not([type='file']), .shee
 .fields { display: grid; grid-template-columns: 1fr 1fr; gap: 0.75rem; }
 .sheet-foot { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; margin-top: 0.4rem; }
 /* Блоки окна не сжимаются: при длинном тексте окно прокручивается, а текст не наезжает на соседние блоки. */
-.sheet > * { flex-shrink: 0; }
+:is(.sheet, .panel) > * { flex-shrink: 0; }
 .sheet:has(textarea.tall) .md-view { flex: 1 0 auto; min-height: 12rem; }
 .subs:empty { display: none; }
 .sub { display: flex; align-items: center; gap: 0.2rem; }
@@ -894,9 +894,61 @@ h1, h2, h3 { text-wrap: balance; }
 .share-noimg { color: var(--text-3); font-style: italic; }
 .share-warn { color: var(--text); font-weight: 600; }
 .share-row small { color: var(--text-3); }
-.sheet .check-row input[type='checkbox'] {
+:is(.sheet, .panel) .check-row input[type='checkbox'] {
   width: auto; min-height: 0; flex: none; margin: 0.2rem 0 0; padding: 0;
   background: none; box-shadow: none; accent-color: var(--accent);
 }
-.sheet label.check-row { flex-direction: row; align-items: flex-start; gap: 0.6rem; font-size: 0.9rem; color: var(--text); }
+:is(.sheet, .panel) label.check-row { flex-direction: row; align-items: flex-start; gap: 0.6rem; font-size: 0.9rem; color: var(--text); }
 .share-code .gate-err:empty { display: none; }
+
+/* ---------- ноутбук и шире: три колонки ----------
+   Слева спейсы и разделы, посередине список, справа открытая задача или заметка (панель).
+   Окно уже 1100 px — прежняя раскладка с шапкой сверху, задача открывается всплывающим окном.
+   Темы со своей раскладкой (neon, material, apple) задают колонки в своих файлах. */
+.panel { display: none; }
+@media (min-width: 1100px) {
+  html { scroll-padding-top: 6rem; }
+  .app { grid-template-columns: 15rem minmax(0, 1fr) auto; grid-template-rows: none; }
+  .sidebar {
+    position: sticky; top: 0; height: 100dvh; overflow-y: auto;
+    flex-direction: column; align-items: stretch; gap: 1.4rem; padding: 1.4rem 0.9rem 1rem;
+    border-bottom: 0; border-right: 1px solid var(--line);
+    background: color-mix(in srgb, var(--surface) 60%, var(--bg));
+  }
+  .brand { padding: 0 0.6rem; text-align: left; font-size: 1.05rem; }
+  .spaces { flex-direction: column; flex-wrap: nowrap; justify-content: flex-start; gap: 2px; }
+  .space { min-height: 2.3rem; padding: 0.4rem 0.65rem; border-radius: var(--r-sm); }
+  .views { flex-direction: column; gap: 2px; padding: 0; border-radius: 0; background: none; }
+  .view { min-height: 2.3rem; padding: 0.4rem 0.65rem; border-radius: var(--r-sm); }
+  .view.on { box-shadow: var(--shadow-card), 0 1px 3px rgba(0, 0, 0, 0.06); }
+  .side-foot { position: static; margin-top: auto; flex-direction: column; gap: 2px; }
+  .side-foot .foot-btn { min-height: 2.3rem; padding: 0.4rem 0.65rem; border-radius: var(--r-sm); }
+  .side-foot .foot-label, .sync-btn .foot-label { display: inline; }
+  .toolbar {
+    flex-direction: row; justify-content: space-between; align-items: center; gap: 1.5rem; text-align: left;
+    padding: 1.25rem max(2rem, calc((100% - var(--col)) / 2 + 2rem)) 1rem;
+  }
+  .toolbar h1 { flex: 1; text-align: left; font-size: clamp(1.7rem, 2.4vw, 2.2rem); }
+  .search { width: min(17rem, 34%); }
+
+  /* Панель: своя прокрутка, остаётся на месте, пока листаешь список. */
+  .panel:not([hidden]) {
+    position: sticky; top: 0; height: 100dvh; width: clamp(22rem, 30vw, 28rem);
+    display: flex; flex-direction: column; gap: 0.85rem; overflow-y: auto; overscroll-behavior: contain;
+    padding: 1.4rem 1.5rem 1.3rem; background: var(--surface); border-left: 1px solid var(--line);
+    animation: panel-in 220ms cubic-bezier(0.23, 1, 0.32, 1);
+  }
+  .panel .sheet-x { position: absolute; right: 0.9rem; top: 0.9rem; }
+  .panel .fields { grid-template-columns: 1fr 1fr; }
+  .panel textarea.tall { flex: 1 0 auto; min-height: 16rem; }
+  .panel .md-view { flex: 1 0 auto; }
+  /* Открытая запись в списке. */
+  .task.is-open, .card.is-open { background: var(--tint-strong); }
+  .note.is-open { box-shadow: 0 0 0 2px var(--accent), var(--shadow-card); }
+}
+@keyframes panel-in { from { opacity: 0; transform: translateX(12px); } }
+@media (prefers-reduced-motion: reduce) { .panel:not([hidden]) { animation: none; } }
+/* Пока открыта панель, кнопка «+» стоит у правого края списка, а не поверх панели. */
+@media (min-width: 1100px) {
+  .panel-open .fab { right: calc(clamp(22rem, 30vw, 28rem) + 2.25rem) !important; }
+}

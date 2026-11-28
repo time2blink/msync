@@ -45,7 +45,7 @@ const check = (n, ok, x = '') => res.push((ok ? 'PASS  ' : 'FAIL  ') + n + '  ' 
   check('оглавление видно в режиме чтения', await page.evaluate(() => !!document.querySelector('#ns-view .toc')));
   await page.evaluate(() => document.querySelector('#ns-view .wikilink').click());
   await sleep(250);
-  check('клик по ссылке открывает заметку «Пароли»', await page.evaluate(() => document.querySelector('#sheet .sheet-title').value === 'Пароли'));
+  check('клик по ссылке открывает заметку «Пароли»', await page.evaluate(() => document.querySelector('#panel .sheet-title, #sheet .sheet-title').value === 'Пароли'));
   await page.evaluate(() => { document.querySelector('[data-mode="read"]').click(); });
   await sleep(100);
   await page.evaluate(() => { const el = [...document.querySelectorAll('#ns-view .wikilink')].find((x) => x.dataset.wiki === 'Нет такой'); el.click(); });

@@ -148,6 +148,7 @@ import './ripple.js';
     $('#title').textContent = isVault() ? 'Сейф' : (doc ? doc.name : '');
     // Темы «Неон» и «Хром» (neon*): при смене спейса название коротко «сбоит». В остальных темах у класса нет стилей.
     if (shownSpace !== MS.cfg.space) {
+      if (shownSpace !== null) closePanel(); // запись из прошлого спейса не остаётся открытой
       const t = $('#title');
       if (shownSpace !== null) { t.classList.remove('glitch'); void t.offsetWidth; t.classList.add('glitch'); }
       shownSpace = MS.cfg.space;
@@ -176,6 +177,7 @@ import './ripple.js';
     if (isVault() && MS.vault && MS.sync.state.vaultConflict) c.insertAdjacentHTML('afterbegin', vaultConflictBanner());
     shownConflict = MS.sync.state.vaultConflict;
     if (focusAfter) { const el = $(focusAfter, c); if (el) el.focus(); focusAfter = null; }
+    markOpenRow();
     syncFab(c, fabWas);
   }
   let shownConflict = false;
@@ -706,6 +708,7 @@ import './ripple.js';
     // Открытое окно могло показывать запись сейфа: закрываем и стираем его содержимое из страницы.
     closeSheet();
     clearSheet();
+    closePanel();
     render();
   }
 
@@ -753,8 +756,63 @@ import './ripple.js';
   }
 
   // ---------- окна ----------
+  // Широкий экран (ноутбук и больше): задача и заметка открываются в правой панели рядом со списком,
+  // а не во всплывающем окне. Остальные окна (настройки, спейс, «Поделиться») всегда всплывающие.
+  const wideMQ = matchMedia('(min-width: 1100px)');
+  const panelOpen = () => document.body.classList.contains('panel-open');
+  let panelClose = null;
+  let panelId = null;
+  let liveTimer = 0;
+  function openPanel(html, onMount, onClose, id) {
+    const p = $('#panel');
+    // Другая запись уже открыта: сначала закрываем её как обычно (onClose перерисовывает экран).
+    const prev = panelClose; panelClose = null;
+    if (prev) prev();
+    p.innerHTML = `<button class="icon-btn sheet-x" data-close aria-label="Закрыть панель" title="Закрыть (Esc)">${icon('x', 18)}</button>${html}`;
+    p.hidden = false;
+    p.scrollTop = 0;
+    document.body.classList.add('panel-open');
+    panelClose = onClose || null;
+    panelId = id || null;
+    if (onMount) onMount(p);
+    markOpenRow();
+    const f = $('[autofocus]', p);
+    if (f) setTimeout(() => f.focus(), 30);
+  }
+  function closePanel() {
+    if (!panelOpen()) return;
+    const p = $('#panel');
+    // Фокус был в панели: вернём его на строку открытой записи, чтобы клавиатура не потерялась.
+    const hadFocus = p.contains(document.activeElement);
+    const was = panelId;
+    document.body.classList.remove('panel-open');
+    p.hidden = true;
+    p.replaceChildren(); // текст заметки не остаётся в странице
+    const fn = panelClose; panelClose = null; panelId = null;
+    clearTimeout(liveTimer);
+    if (fn) fn();
+    markOpenRow();
+    if (hadFocus && was) {
+      const row = $(`#content [data-id="${CSS.escape(was)}"] :is([data-act="open"], [data-act="open-note"])`);
+      if (row) row.focus();
+    }
+  }
+  // Правка в панели сразу видна в списке рядом (с короткой задержкой, чтобы не перерисовывать на каждую букву).
+  function panelLive() {
+    if (!panelOpen()) return;
+    clearTimeout(liveTimer);
+    liveTimer = setTimeout(() => { if (!document.body.classList.contains('sheet-open')) renderMain(); }, 300);
+  }
+  // Строка открытой записи подсвечена, чтобы было видно, что показано справа.
+  function markOpenRow() {
+    $$('#content .is-open').forEach((el) => el.classList.remove('is-open'));
+    if (!panelId) return;
+    $$(`#content [data-id="${CSS.escape(panelId)}"]`).forEach((el) => el.classList.add('is-open'));
+  }
+
   let sheetClose = null;
-  function openSheet(html, onMount, onClose) {
+  function openSheet(html, onMount, onClose, opts) {
+    if (opts && opts.panel && wideMQ.matches) { openPanel(html, onMount, onClose, opts.panel); return; }
     const sh = $('#sheet');
     sh.innerHTML = `<button class="icon-btn sheet-x" data-close aria-label="Закрыть">${icon('x', 18)}</button>${html}`;
     sheetClose = onClose || null;
@@ -773,8 +831,9 @@ import './ripple.js';
     clearTimeout(sheetClearTimer);
     if (!document.body.classList.contains('sheet-open')) $('#sheet').replaceChildren();
   }
+  // Закрывает всплывающее окно, а если его нет — правую панель (так работают Esc, «Готово» и удаление).
   function closeSheet() {
-    if (!document.body.classList.contains('sheet-open')) return;
+    if (!document.body.classList.contains('sheet-open')) { closePanel(); return; }
     document.body.classList.remove('sheet-open');
     const shell = $('.app'); if (shell) shell.inert = false;
     const fn = sheetClose;
@@ -797,7 +856,7 @@ import './ripple.js';
     const t = doc.items[id];
     if (!t) return;
     const lists = listsOf(doc);
-    const save = () => { const d = cur(); if (d && d.items[id] && !d.items[id].deleted) S.put(d, t); };
+    const save = () => { const d = cur(); if (d && d.items[id] && !d.items[id].deleted) { S.put(d, t); panelLive(); } };
     const subsHtml = () => (t.subs || []).map((s, n) => `
       <li class="sub ${s.d ? 'is-done' : ''}">
         <button class="check small" data-sub="${n}" aria-label="Отметить шаг">${icon('done', 12)}</button>
@@ -858,7 +917,7 @@ import './ripple.js';
         closeSheet();
         toast('Задача удалена', () => undoRemove(from, prev));
       });
-    }, render);
+    }, render, { panel: id });
   }
 
   // Список версий элемента для окна: последние 20, с кнопкой «Вернуть».
@@ -901,7 +960,7 @@ import './ripple.js';
     if (fresh) n = { id: MS.uid(), type: 'note', title: '', body: '', createdAt: Date.now() };
     // Существующая заметка открывается на «Читать», новая — сразу на «Править».
     const startRead = !fresh;
-    const save = () => { const d = cur(); if (d) S.put(d, n); };
+    const save = () => { const d = cur(); if (d) { S.put(d, n); panelLive(); } };
     const others = S.spaces().filter((d) => d.id !== MS.cfg.space);
     const moveOpts = [...others.map((d) => `<option value="${esc(d.id)}">${esc(d.name)}</option>`),
       MS.cfg.space !== MS.VAULT ? `<option value="${MS.VAULT}">Сейф</option>` : ''].join('');
@@ -1049,7 +1108,7 @@ import './ripple.js';
         closeSheet();
         toast('Заметка удалена', () => undoRemove(from, prev));
       });
-    }, render);
+    }, render, { panel: n.id });
   }
 
   function spaceSheet(id) {
@@ -1684,6 +1743,9 @@ import './ripple.js';
 
     $('#scrim').addEventListener('click', closeSheet);
     $('#sheet').addEventListener('click', (e) => { if (e.target.closest('[data-close]')) closeSheet(); });
+    $('#panel').addEventListener('click', (e) => { if (e.target.closest('[data-close]')) closePanel(); });
+    // Окно сузили: панели больше нет места, закрываем её (правки уже сохранены).
+    wideMQ.addEventListener('change', (e) => { if (!e.matches) closePanel(); });
 
     document.addEventListener('keydown', (e) => {
       if (e.key === 'Escape') { closeSheet(); return; }

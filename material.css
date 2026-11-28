@@ -575,30 +575,30 @@
 :root[data-theme^='material'] .vault-fix .hint { color: var(--m-on-error-container); }
 
 /* ---------- поля ввода: заполненные (filled text field) ---------- */
-:root[data-theme^='material'] :is(input[type='password'], .sheet input:not(.sheet-title):not([type='file']), .sheet select, .sheet textarea, .gate input, .share-code input) {
+:root[data-theme^='material'] :is(input[type='password'], :is(.sheet, .panel) input:not(.sheet-title):not([type='file']), :is(.sheet, .panel) select, :is(.sheet, .panel) textarea, .gate input, .share-code input) {
   min-height: 3.5rem; padding: 0.5rem 1rem; border-radius: 4px 4px 0 0;
   background: var(--m-surface-highest); box-shadow: inset 0 -1px 0 var(--m-on-surface-variant);
   font-size: 1rem; letter-spacing: 0.01em; color: var(--m-on-surface);
   transition: box-shadow 150ms var(--m-std), background-color 150ms var(--m-std);
 }
-:root[data-theme^='material'] :is(input[type='password'], .sheet input:not(.sheet-title):not([type='file']), .sheet select, .sheet textarea, .gate input, .share-code input):focus {
+:root[data-theme^='material'] :is(input[type='password'], :is(.sheet, .panel) input:not(.sheet-title):not([type='file']), :is(.sheet, .panel) select, :is(.sheet, .panel) textarea, .gate input, .share-code input):focus {
   background: var(--m-surface-highest); box-shadow: inset 0 -2px 0 var(--m-primary);
 }
 @media (hover: hover) {
-  :root[data-theme^='material'] :is(.sheet input:not(.sheet-title):not([type='file']), .sheet select, .sheet textarea, .gate input):hover:not(:focus) {
+  :root[data-theme^='material'] :is(:is(.sheet, .panel) input:not(.sheet-title):not([type='file']), :is(.sheet, .panel) select, :is(.sheet, .panel) textarea, .gate input):hover:not(:focus) {
     background: color-mix(in srgb, var(--m-on-surface) 6%, var(--m-surface-highest)); box-shadow: inset 0 -1px 0 var(--m-on-surface);
   }
 }
 :root[data-theme^='material'] .gate input { text-align: center; }
-:root[data-theme^='material'] .sheet .sheet-title:focus { background: none; box-shadow: none; }
-:root[data-theme^='material'] .sheet .add input:not(.sheet-title):not([type='file']) { background: none; box-shadow: none; min-height: 2.5rem; border-radius: 0; }
-:root[data-theme^='material'] .sheet label:not(.btn) { font-size: 0.75rem; line-height: 1.33; letter-spacing: 0.03em; color: var(--m-on-surface-variant); gap: 0.375rem; }
-:root[data-theme^='material'] .sheet label.check-row { font-size: 0.875rem; line-height: 1.43; color: var(--m-on-surface); }
-:root[data-theme^='material'] .sheet .check-row input[type='checkbox'] { width: 18px; height: 18px; min-height: 0; padding: 0; margin: 1px 0 0; accent-color: var(--m-primary); box-shadow: none; background: none; }
+:root[data-theme^='material'] :is(.sheet, .panel) .sheet-title:focus { background: none; box-shadow: none; }
+:root[data-theme^='material'] :is(.sheet, .panel) .add input:not(.sheet-title):not([type='file']) { background: none; box-shadow: none; min-height: 2.5rem; border-radius: 0; }
+:root[data-theme^='material'] :is(.sheet, .panel) label:not(.btn) { font-size: 0.75rem; line-height: 1.33; letter-spacing: 0.03em; color: var(--m-on-surface-variant); gap: 0.375rem; }
+:root[data-theme^='material'] :is(.sheet, .panel) label.check-row { font-size: 0.875rem; line-height: 1.43; color: var(--m-on-surface); }
+:root[data-theme^='material'] :is(.sheet, .panel) .check-row input[type='checkbox'] { width: 18px; height: 18px; min-height: 0; padding: 0; margin: 1px 0 0; accent-color: var(--m-primary); box-shadow: none; background: none; }
 /* Текст заметки — большое поле без линии снизу, со скруглением карточки. */
 /* .tall.tall: селектор поля выше по специфичности, иначе его линия снизу перебивает это правило. */
-:root[data-theme^='material'] .sheet textarea.tall.tall { border-radius: var(--r-md); box-shadow: none; padding: 1rem; line-height: 1.6; }
-:root[data-theme^='material'] .sheet textarea.tall.tall:focus { box-shadow: inset 0 0 0 2px var(--m-primary); }
+:root[data-theme^='material'] :is(.sheet, .panel) textarea.tall.tall { border-radius: var(--r-md); box-shadow: none; padding: 1rem; line-height: 1.6; }
+:root[data-theme^='material'] :is(.sheet, .panel) textarea.tall.tall:focus { box-shadow: inset 0 0 0 2px var(--m-primary); }
 
 /* ---------- окно: диалог на компьютере, нижний лист на телефоне ---------- */
 :root[data-theme^='material'] .scrim { background: var(--m-scrim); transition: opacity 300ms linear; }
@@ -612,13 +612,13 @@
   transform: translate(-50%, -50%) scale(1);
   transition: opacity 120ms linear, transform 380ms var(--m-emph-in), visibility 0s;
 }
-:root[data-theme^='material'] .sheet h2, :root[data-theme^='material'] .sheet-title {
+:root[data-theme^='material'] :is(.sheet, .panel) h2, :root[data-theme^='material'] .sheet-title {
   font-size: 1.5rem; line-height: 1.3; font-weight: 400; letter-spacing: 0; color: var(--m-on-surface);
 }
-:root[data-theme^='material'] .sheet h3 { font-size: 0.875rem; line-height: 1.43; font-weight: 500; letter-spacing: 0.007em; color: var(--m-primary); margin-top: 0.75rem; }
+:root[data-theme^='material'] :is(.sheet, .panel) h3 { font-size: 0.875rem; line-height: 1.43; font-weight: 500; letter-spacing: 0.007em; color: var(--m-primary); margin-top: 0.75rem; }
 :root[data-theme^='material'] .sheet-x { right: 0.75rem; top: 0.75rem; width: 3rem; height: 3rem; }
 :root[data-theme^='material'] .sheet-foot { gap: 0.5rem; margin-top: 0.5rem; }
-:root[data-theme^='material'] .sheet .hist-row { min-height: 3rem; font-size: 0.875rem; letter-spacing: 0.01em; color: var(--m-on-surface); }
+:root[data-theme^='material'] :is(.sheet, .panel) .hist-row { min-height: 3rem; font-size: 0.875rem; letter-spacing: 0.01em; color: var(--m-on-surface); }
 :root[data-theme^='material'] .hist summary { color: var(--m-primary); font-size: 0.875rem; font-weight: 500; }
 
 /* Цвет спейса и карточки тем в настройках. */
@@ -751,7 +751,7 @@
     padding: 1.5rem max(2rem, calc((100% - var(--col)) / 2 + 2rem)) 1rem;
   }
   :root[data-theme^='material'] .toolbar h1 { flex: 1; text-align: left; font-size: 2rem; line-height: 1.2; }
-  :root[data-theme^='material'] .search { width: min(22rem, 38%); }
+  :root[data-theme^='material'] .search { width: min(22rem, 38%); min-width: 13.5rem; }
   :root[data-theme^='material'] .content { padding: 0.5rem 2rem 7rem; }
   :root[data-theme^='material'] .fab { right: 2.25rem; bottom: 2.25rem; }
 }
@@ -930,3 +930,22 @@
 @media (prefers-reduced-transparency: reduce) {
   :root[data-theme^='material'] .toolbar, :root[data-theme^='material'] .views { background: var(--m-surface-container); }
 }
+
+/* ---------- широкий экран: «список + подробности» Material 3 ----------
+   Открытая запись — третий лист со скруглёнными углами справа, как канонический list-detail.
+   Панель спейсов немного сужается, чтобы списку хватило места на 13″. */
+@media (min-width: 1100px) {
+  :root[data-theme^='material'] .app {
+    grid-template-columns: 5.5rem clamp(14rem, 18vw, 18rem) minmax(0, 1fr) auto;
+    grid-template-areas: 'rail brand main panel' 'rail spaces main panel' 'rail quick main panel' 'rail foot main panel';
+  }
+  :root[data-theme^='material'] .panel:not([hidden]) {
+    grid-area: panel; position: relative; top: auto; height: auto; min-height: 0;
+    margin: 0.75rem 0.75rem 0.75rem 0; padding: 1.5rem; gap: 1rem; border: 0; border-radius: var(--m-xl);
+    background: var(--m-surface); animation: m-panel-in 350ms var(--m-emph-in);
+  }
+  :root[data-theme^='material'] .panel .sheet-x { right: 0.75rem; top: 0.75rem; width: 3rem; height: 3rem; }
+  :root[data-theme^='material'] .task.is-open, :root[data-theme^='material'] .card.is-open { background-color: var(--m-secondary-container); }
+  :root[data-theme^='material'] .note.is-open { box-shadow: inset 0 0 0 2px var(--m-primary); }
+}
+@keyframes m-panel-in { from { opacity: 0; transform: translateX(16px); } }

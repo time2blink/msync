@@ -174,7 +174,7 @@
 }
 
 /* ---------- списки и задачи ---------- */
-:root[data-theme^='neon'] :is(.list-head h3, .list-name, .day-title, .cal-head h2, .note h3, .sheet h2, .sheet-title, .sheet h3, .gate h2) {
+:root[data-theme^='neon'] :is(.list-head h3, .list-name, .day-title, .cal-head h2, .note h3, :is(.sheet, .panel) h2, .sheet-title, :is(.sheet, .panel) h3, .gate h2) {
   font-family: var(--hud); font-weight: 700; letter-spacing: 0.01em;
 }
 :root[data-theme^='neon'] .count { color: var(--neon); }
@@ -246,13 +246,13 @@
   box-shadow: inset 0 0 0 1px var(--neon), 0 0 22px var(--glow);
 }
 :root[data-theme^='neon'] .toast button { color: var(--neon); border-radius: 0; background: var(--hover); }
-:root[data-theme^='neon'] :is(input[type='password'], .sheet input:not(.sheet-title):not([type='file']), .sheet select, .sheet textarea, .gate input, .off-import textarea) {
+:root[data-theme^='neon'] :is(input[type='password'], :is(.sheet, .panel) input:not(.sheet-title):not([type='file']), :is(.sheet, .panel) select, :is(.sheet, .panel) textarea, .gate input, .off-import textarea) {
   border-radius: 0; background: var(--field);
   box-shadow: inset 0 0 0 1px var(--field-rim); /* край поля виден: 3:1 к фону окна */
 }
-:root[data-theme^='neon'] :is(.sheet input:not(.sheet-title):not([type='file']), .sheet select, .sheet textarea, .gate input, .off-import textarea, input[type='password']):focus { box-shadow: inset 0 0 0 1px var(--neon); background: var(--field-focus); }
+:root[data-theme^='neon'] :is(:is(.sheet, .panel) input:not(.sheet-title):not([type='file']), :is(.sheet, .panel) select, :is(.sheet, .panel) textarea, .gate input, .off-import textarea, input[type='password']):focus { box-shadow: inset 0 0 0 1px var(--neon); background: var(--field-focus); }
 /* Поле внутри строки «+ Добавить шаг» — часть строки, а не отдельное поле в рамке. */
-:root[data-theme^='neon'] .sheet .add input:not(.sheet-title):not([type='file']) { background: none; box-shadow: none; }
+:root[data-theme^='neon'] :is(.sheet, .panel) .add input:not(.sheet-title):not([type='file']) { background: none; box-shadow: none; }
 :root[data-theme^='neon'] .add.inline { clip-path: none; border-radius: 0; box-shadow: inset 0 0 0 1px var(--field-rim); background: var(--field-row); }
 /* Превью тем в настройках: без скруглений внутри квадратной карточки. */
 :root[data-theme^='neon'] :is(.theme-prev, .theme-prev b) { border-radius: 0; }
@@ -577,4 +577,15 @@
 :root[data-theme^='neon'] .share-title { font-family: var(--hud); font-weight: 800; color: var(--strong); text-shadow: var(--title-shadow); letter-spacing: 0.01em; }
 :root[data-theme^='neon'] .share-meta { font-family: var(--mono); font-size: 0.78rem; }
 :root[data-theme^='neon'] :is(.share-code input, .share-code-field) { border-radius: 0; font-family: var(--mono); background: var(--field); box-shadow: inset 0 0 0 1px var(--field-rim); }
-:root[data-theme^='neon'] .sheet .check-row input[type='checkbox'] { background: none; box-shadow: none; width: auto; min-height: 0; }
+:root[data-theme^='neon'] :is(.sheet, .panel) .check-row input[type='checkbox'] { background: none; box-shadow: none; width: auto; min-height: 0; }
+
+/* ---------- ноутбук и шире: панель открытой записи — третья колонка внутри консоли ---------- */
+@media (min-width: 1100px) {
+  :root[data-theme^='neon'] .app { grid-template-columns: 16rem minmax(0, 1fr) auto; }
+  :root[data-theme^='neon'] .panel:not([hidden]) {
+    position: relative; top: auto; height: 100%; background: var(--sheet-bg);
+    border-left: 1px solid var(--edge); padding: 1.6rem 1.5rem 1.3rem;
+  }
+  :root[data-theme^='neon'] :is(.task, .card).is-open { background: var(--tint); box-shadow: inset 3px 0 0 var(--neon); }
+  :root[data-theme^='neon'] .note.is-open { --bc: var(--neon); --fill: var(--tint); }
+}

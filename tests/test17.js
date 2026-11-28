@@ -82,10 +82,11 @@ const check = (n, ok, x = '') => res.push((ok ? 'PASS  ' : 'FAIL  ') + n + '  ' 
   await sleep(700);
   const locked = await page.evaluate(() => ({
     open: document.body.classList.contains('sheet-open'),
-    leftover: document.querySelector('#sheet').innerHTML.includes('ОТКРЫТЫЙ_ТЕКСТ'),
+    leftover: (document.querySelector('#sheet').innerHTML + document.querySelector('#panel').innerHTML).includes('ОТКРЫТЫЙ_ТЕКСТ'),
+    panel: document.body.classList.contains('panel-open'),
     vault: !!MS.vault,
   }));
-  check('после блокировки текста сейфа нет в странице', !locked.open && !locked.leftover && !locked.vault, JSON.stringify(locked));
+  check('после блокировки текста сейфа нет в странице', !locked.open && !locked.panel && !locked.leftover && !locked.vault, JSON.stringify(locked));
 
   check('ошибок в консоли нет', !errs.length, errs.join(' | '));
   await browser.close();
