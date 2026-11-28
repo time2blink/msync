@@ -9,6 +9,7 @@ import '../core/images.js';
 import '../core/time.js';
 import '../core/share.js';
 import './ripple.js';
+import { mdEdit, mdIndent } from './md-edit.js';
 // Интерфейс.
 
   const S = MS.store;
@@ -43,6 +44,13 @@ import './ripple.js';
     grip: '<circle cx="9" cy="6" r="1.3" fill="currentColor"/><circle cx="15" cy="6" r="1.3" fill="currentColor"/><circle cx="9" cy="12" r="1.3" fill="currentColor"/><circle cx="15" cy="12" r="1.3" fill="currentColor"/><circle cx="9" cy="18" r="1.3" fill="currentColor"/><circle cx="15" cy="18" r="1.3" fill="currentColor"/>',
     edit: '<path d="M4 20h4L19 9l-4-4L4 16zM13 7l4 4"/>',
     link: '<path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1"/><path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/>',
+    // Панель оформления заметки.
+    ol: '<path d="M10.5 6h9.5M10.5 12h9.5M10.5 18h9.5"/><path d="M4 4.5l1.5-1v5M3.5 14.6a1.5 1.5 0 0 1 3 .1c0 1.2-3 2.3-3 3.8h3"/>',
+    checklist: '<rect x="3.5" y="4" width="6.5" height="6.5" rx="1.5"/><path d="M5.2 7.3l1.3 1.3 2.1-2.4"/><rect x="3.5" y="13.5" width="6.5" height="6.5" rx="1.5"/><path d="M13.5 7.25h7M13.5 16.75h7"/>',
+    quote: '<path d="M5 5v14"/><path d="M9.5 8h10.5M9.5 12h10.5M9.5 16h6.5"/>',
+    hr: '<path d="M3.5 12h17"/><path d="M7 6.5h10M7 17.5h10" opacity=".45"/>',
+    code: '<path d="M8.5 7l-5 5 5 5M15.5 7l5 5-5 5"/>',
+    codeblock: '<rect x="3.5" y="4.5" width="17" height="15" rx="2.5"/><path d="M10 9.5L7.5 12l2.5 2.5M14 9.5l2.5 2.5-2.5 2.5"/>',
   };
   const icon = (n, size = 20) =>
     `<svg class="ico" width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${P[n]}</svg>`;
@@ -963,6 +971,40 @@ import './ripple.js';
     return `<p class="hint">Ссылаются сюда:</p>` + refs.map((r) => `<button class="chip-btn" data-open-id="${esc(r.id)}">${esc(r.title || (r.body || '').slice(0, 30) || 'без названия')}</button>`).join(' ');
   }
 
+  // Кнопки оформления по группам. Группы разделены тонкой чертой (стили .md-group), чтобы
+  // шестнадцать кнопок читались как четыре набора, а не как сплошной ряд значков.
+  const MD_TOOLS = [
+    ['Текст', [
+      ['bold', 'Жирный', 'Ctrl+B', '<b>B</b>'],
+      ['italic', 'Курсив', 'Ctrl+I', '<i class="md-i">I</i>'],
+      ['strike', 'Зачёркнутый', '', '<s>S</s>'],
+      ['mark', 'Маркер', '', '<span class="md-hl">A</span>'],
+      ['code', 'Код', '', icon('code', 18)],
+    ]],
+    ['Заголовки', [
+      ['h1', 'Заголовок 1', '', '<span class="md-h">H<small>1</small></span>'],
+      ['h2', 'Заголовок 2', '', '<span class="md-h">H<small>2</small></span>'],
+      ['h3', 'Заголовок 3', '', '<span class="md-h">H<small>3</small></span>'],
+    ]],
+    ['Списки', [
+      ['ul', 'Маркированный список', 'Tab — вложить пункт', icon('list', 18)],
+      ['ol', 'Нумерованный список', 'Tab — вложить пункт', icon('ol', 18)],
+      ['check', 'Чек-бокс', '', icon('checklist', 18)],
+      ['quote', 'Цитата', '', icon('quote', 18)],
+    ]],
+    ['Вставка', [
+      ['link', 'Ссылка', '', icon('link', 18)],
+      ['wiki', 'Ссылка на заметку', '[[название]]', '<span class="md-wiki">[[ ]]</span>'],
+      ['hr', 'Разделитель', '', icon('hr', 18)],
+      ['fence', 'Блок кода', '', icon('codeblock', 18)],
+    ]],
+  ];
+  // Внутри панели фокус по Tab попадает только на одну кнопку, дальше ходят стрелками
+  // (как в любой панели инструментов): иначе до текста заметки шестнадцать нажатий Tab.
+  const mdToolsHtml = () => '<div class="md-groups">' + MD_TOOLS.map(([g, btns], gi) =>
+    `<div class="md-group" role="group" aria-label="${g}">${btns.map(([k, label, hint, face], bi) =>
+      `<button type="button" data-md="${k}" aria-label="${label}" title="${label}${hint ? ` (${hint})` : ''}"${hint.startsWith('Ctrl') ? ` aria-keyshortcuts="${hint.replace('Ctrl', 'Control')}"` : ''} tabindex="${gi + bi === 0 ? 0 : -1}">${face}</button>`).join('')}</div>`).join('') + '</div>';
+
   function noteSheet(id) {
     const doc = cur();
     let n = id ? doc.items[id] : null;
@@ -979,16 +1021,7 @@ import './ripple.js';
       <div class="seg note-mode" role="tablist">
         <button role="tab" class="${startRead ? '' : 'on'}" aria-selected="${!startRead}" data-mode="edit">Править</button><button role="tab" class="${startRead ? 'on' : ''}" aria-selected="${startRead}" data-mode="read">Читать</button>
       </div>
-      <div class="md-tools" id="ns-tools" role="toolbar" aria-label="Оформление текста" ${startRead ? 'hidden' : ''}>
-        <button type="button" data-md="bold" aria-label="Жирный" title="Жирный (Ctrl+B)"><b>B</b></button>
-        <button type="button" data-md="italic" aria-label="Курсив" title="Курсив (Ctrl+I)"><i>I</i></button>
-        <button type="button" data-md="h" aria-label="Заголовок" title="Заголовок">H</button>
-        <button type="button" data-md="list" aria-label="Список" title="Список">•</button>
-        <button type="button" data-md="check" aria-label="Чек-бокс" title="Чек-бокс">☐</button>
-        <button type="button" data-md="link" title="Ссылка" aria-label="Ссылка">${icon('link', 18)}</button>
-        <button type="button" data-md="code" aria-label="Код" title="Код">{ }</button>
-        <button type="button" data-md="wiki" aria-label="Ссылка на заметку" title="Ссылка на заметку [[...]]">[[ ]]</button>
-      </div>
+      <div class="md-tools" id="ns-tools" role="toolbar" aria-label="Оформление текста" ${startRead ? 'hidden' : ''}>${mdToolsHtml()}</div>
       <textarea id="ns-body" class="tall" rows="12" ${startRead ? 'hidden' : ''} placeholder="Текст заметки. Можно Markdown: # заголовок, - список, **жирный**, [ссылка](https://...)">${esc(n.body)}</textarea>
       <div class="md-view" id="ns-view" ${startRead ? '' : 'hidden'}></div>
       ${fresh ? '' : `<div class="backlinks" id="ns-back">${backlinksHtml(doc, n)}</div>`}
@@ -1038,33 +1071,52 @@ import './ripple.js';
         });
       }
       if (startRead) renderView();
-      // Панель оформления: оборачивает выделенный текст разметкой Markdown (сам текст остаётся текстом).
+      // Панель оформления: ставит разметку Markdown в выделенные строки (сам текст остаётся текстом).
+      // Что именно поменять, считает md-edit.js; здесь — только замена в поле.
       const ta = $('#ns-body', sh);
-      const applyMd = (kind) => {
-        const wrap = { bold: ['**', '**', 'текст'], italic: ['*', '*', 'текст'], link: ['[', '](https://)', 'текст'],
-          code: ['`', '`', 'код'], wiki: ['[[', ']]', 'название'] };
-        const line = { h: '## ', list: '- ', check: '- [ ] ' };
+      // Замена одной вставкой через execCommand: Ctrl+Z отменяет оформление целиком, как обычный ввод.
+      // Где execCommand не работает, меняем напрямую — без отмены, но с тем же итогом.
+      const applyEdit = (ed) => {
+        if (!ed) return false;
         ta.focus();
-        if (line[kind]) {
-          const ls = ta.value.lastIndexOf('\n', ta.selectionStart - 1) + 1;
-          ta.setRangeText(line[kind], ls, ls, 'end');
-        } else {
-          const [pre, post, ph] = wrap[kind];
-          const s = ta.selectionStart, e = ta.selectionEnd;
-          const inner = ta.value.slice(s, e) || ph;
-          ta.setRangeText(pre + inner + post, s, e, 'select');
-          if (!ta.value.slice(s, e)) { ta.selectionStart = s + pre.length; ta.selectionEnd = s + pre.length + ph.length; }
-        }
+        ta.setSelectionRange(ed.from, ed.to);
+        const ok = ed.text ? document.execCommand('insertText', false, ed.text)
+          : ed.from === ed.to || document.execCommand('delete');
+        if (!ok) ta.setRangeText(ed.text, ed.from, ed.to, 'end');
+        ta.setSelectionRange(ed.sel[0], ed.sel[1]);
         n.body = ta.value; save();
+        return true;
       };
-      $('#ns-tools', sh).addEventListener('click', (e) => {
+      const applyMd = (kind) => { ta.focus(); applyEdit(mdEdit(kind, ta.value, ta.selectionStart, ta.selectionEnd)); };
+      const tools = $('#ns-tools', sh);
+      tools.addEventListener('click', (e) => {
         const b = e.target.closest('[data-md]');
         if (b) applyMd(b.dataset.md);
       });
+      // Нажатие мышью не забирает фокус у текста: выделение не мигает, на телефоне не прячется клавиатура.
+      tools.addEventListener('mousedown', (e) => { if (e.target.closest('[data-md]')) e.preventDefault(); });
+      // Стрелки ходят по кнопкам панели; в порядке Tab стоит одна кнопка — та, на которой были последней.
+      tools.addEventListener('keydown', (e) => {
+        const btns = $$('[data-md]', tools);
+        const i = btns.indexOf(document.activeElement);
+        if (i < 0) return;
+        const to = { ArrowRight: i + 1, ArrowLeft: i - 1, Home: 0, End: btns.length - 1 }[e.key];
+        if (to === undefined) return;
+        e.preventDefault();
+        const b = btns[(to + btns.length) % btns.length];
+        btns.forEach((x) => { x.tabIndex = x === b ? 0 : -1; });
+        b.focus();
+      });
       ta.addEventListener('keydown', (e) => {
-        if (!(e.ctrlKey || e.metaKey)) return;
-        if (e.key === 'b' || e.key === 'B') { e.preventDefault(); applyMd('bold'); }
-        if (e.key === 'i' || e.key === 'I') { e.preventDefault(); applyMd('italic'); }
+        if (e.key === 'Tab' && !e.ctrlKey && !e.altKey && !e.metaKey) {
+          // Только на пунктах списка; на обычном тексте Tab переводит фокус дальше, как везде.
+          if (applyEdit(mdIndent(ta.value, ta.selectionStart, ta.selectionEnd, e.shiftKey))) e.preventDefault();
+          return;
+        }
+        if (!(e.ctrlKey || e.metaKey) || e.altKey || e.shiftKey) return;
+        // По коду клавиши, чтобы Ctrl+B и Ctrl+I работали и в русской раскладке.
+        if (e.code === 'KeyB') { e.preventDefault(); applyMd('bold'); }
+        if (e.code === 'KeyI') { e.preventDefault(); applyMd('italic'); }
       });
       const imgBtn = $('#ns-img', sh);
       if (imgBtn) imgBtn.addEventListener('click', () => $('#ns-file', sh).click());

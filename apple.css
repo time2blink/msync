@@ -36,6 +36,7 @@
   --a-green: #34c759;
   --tint: color-mix(in srgb, var(--accent) 6%, var(--bg));
   --tint-strong: color-mix(in srgb, var(--accent) 14%, var(--surface));
+  --mark: color-mix(in srgb, var(--accent) 24%, var(--surface));
   --accent-text: color-mix(in srgb, var(--accent) 80%, #000); /* 4.5:1 и выше и на белом, и на сером фоне */
   /* Заливка цветом спейса под белым текстом: затемнена, чтобы белый читался у всех цветов (5.5:1 и выше). */
   --a-solid: color-mix(in srgb, var(--accent) 80%, #000);
@@ -80,6 +81,7 @@
   --a-green: #30d158;
   --tint: color-mix(in srgb, var(--accent) 10%, var(--bg));
   --tint-strong: color-mix(in srgb, var(--accent) 26%, var(--surface));
+  --mark: color-mix(in srgb, var(--accent) 36%, var(--surface));
   --accent-text: color-mix(in srgb, var(--accent) 50%, #fff);
   --a-glass: rgba(36, 36, 40, 0.58);
   --a-glass-strong: rgba(44, 44, 48, 0.82);
@@ -336,6 +338,8 @@
 :root[data-theme^='apple'] .md-view blockquote { border-left-color: var(--accent); }
 :root[data-theme^='apple'] .md-view code { border-radius: 6px; font-family: ui-monospace, 'SF Mono', 'JetBrains Mono', monospace; }
 :root[data-theme^='apple'] .md-view pre { border-radius: var(--r-md); }
+/* Маркер как в Заметках: заметная подкраска цветом спейса, текст основного цвета (контраст от 7:1). */
+:root[data-theme^='apple'] .md-view mark { border-radius: 5px; }
 
 /* ---------- компьютер: плавающая стеклянная боковая панель, как в iPadOS 26 и macOS ---------- */
 @media (min-width: 761px) {

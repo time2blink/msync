@@ -191,16 +191,25 @@ const MD_INLINE = new RegExp([
   '!\\[([^\\]]*)\\]\\(img:([\\w-]+)\\)', // 2 подпись, 3 id картинки
   '\\[\\[([^\\]\\n]+)\\]\\]', // 4 вики-ссылка
   '\\[((?:!\\[[^\\]]*\\]\\(img:[\\w-]+\\)|[^\\]])+)\\]\\((https?:\\/\\/[^\\s)]+)\\)', // 5 текст, 6 адрес
-  '\\*\\*([^*]+)\\*\\*', // 7 жирный
+  // 7 жирный; одиночная * внутри разрешена, чтобы **текст *курсив* текст** работал.
+  // Не начинается с *: ***оба*** достаётся курсиву, а он берёт **оба** внутрь целиком.
+  '\\*\\*(?!\\*)((?:[^*]|\\*(?!\\*))+?)\\*\\*',
   '(?<!\\S)(https?:\\/\\/[^\\s<]+)', // 8 голый адрес
-].join('|'), 'g');
+  // 9 курсив. Жирный стоит в списке раньше и при совпадении в той же позиции побеждает.
+  // Звёздочка не касается снаружи буквы или цифры (a*b*c, 2*3*4 — не курсив), а текст
+  // не начинается и не кончается пробелом (5 * 3 * 2 — тоже не курсив). Внутри курсива
+  // `код` и **жирный** берутся целиком, поэтому ***оба*** и *a `b*c` d* читаются верно.
+  '(?<![\\p{L}\\p{N}_*\\\\])\\*(?!\\s)((?:`[^`\\n]*`|\\*\\*[^*\\n]+?\\*\\*|[^*\\n])+?)(?<!\\s)\\*(?![\\p{L}\\p{N}_])',
+  '~~(?!\\s)([^~\\n]+?)(?<!\\s)~~', // 10 зачёркнутый
+  '==(?!\\s)([^=\\n]+?)(?<!\\s)==', // 11 маркер; «a == b == c» не маркер: после == пробел
+].join('|'), 'gu'); // u — чтобы \p{L} узнавал кириллицу: \w знает только латиницу
 
 export function mdToHtml(src) {
   const esc = (s) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
   const link = (href, inner) => `<a href="${esc(href)}" target="_blank" rel="noopener">${inner}</a>`;
   // noLinks: внутри текста ссылки другие ссылки не создаём.
   const inline = (s, noLinks = false) => {
-    const re = new RegExp(MD_INLINE.source, 'g');
+    const re = new RegExp(MD_INLINE.source, MD_INLINE.flags);
     let html = '', last = 0, m;
     while ((m = re.exec(s))) {
       html += esc(s.slice(last, m.index));
@@ -208,6 +217,9 @@ export function mdToHtml(src) {
       if (m[1] !== undefined) html += `<code>${esc(m[1])}</code>`;
       else if (m[3] !== undefined) html += `<img class="md-img" data-img="${m[3]}" alt="${esc(m[2])}" src="" loading="lazy">`;
       else if (m[7] !== undefined) html += `<strong>${inline(m[7], noLinks)}</strong>`;
+      else if (m[9] !== undefined) html += `<em>${inline(m[9], noLinks)}</em>`;
+      else if (m[10] !== undefined) html += `<s>${inline(m[10], noLinks)}</s>`;
+      else if (m[11] !== undefined) html += `<mark>${inline(m[11], noLinks)}</mark>`;
       else if (noLinks) html += esc(m[0]);
       else if (m[4] !== undefined) html += `<a href="#" class="wikilink" data-wiki="${esc(m[4])}">${esc(m[4])}</a>`;
       else if (m[6] !== undefined) html += link(m[6], inline(m[5], true));
@@ -220,8 +232,9 @@ export function mdToHtml(src) {
   // Списки: верхний уровень (top) и один уровень вложенности (sub) — пункт с отступом от 2 пробелов.
   // Пункт верхнего уровня остаётся открытым, чтобы вложенный список оказался внутри него.
   let top = null, topLi = false, sub = null;
-  const flushPara = () => { if (para.length) { out.push('<p>' + para.map(inline).join('<br>') + '</p>'); para = []; } };
-  const flushQuote = () => { if (quote.length) { out.push('<blockquote>' + quote.map(inline).join('<br>') + '</blockquote>'); quote = []; } };
+  // map передал бы номер строки вторым аргументом, и со второй строки абзаца пропадали бы ссылки (noLinks).
+  const flushPara = () => { if (para.length) { out.push('<p>' + para.map((l) => inline(l)).join('<br>') + '</p>'); para = []; } };
+  const flushQuote = () => { if (quote.length) { out.push('<blockquote>' + quote.map((l) => inline(l)).join('<br>') + '</blockquote>'); quote = []; } };
   const closeSub = () => { if (sub) { out.push(`</${sub}>`); sub = null; } };
   const closeList = () => {
     closeSub();
@@ -287,6 +300,9 @@ export function mdToText(src) {
     .replace(/\[\[([^\]\n]+)\]\]/g, '$1')
     .replace(/\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)/g, '$1')
     .replace(/\*\*([^*]+)\*\*/g, '$1')
+    .replace(/(?<![\p{L}\p{N}_*])\*(?!\s)([^*\n]+?)(?<!\s)\*(?![\p{L}\p{N}_])/gu, '$1') // курсив, те же границы, что в mdToHtml
+    .replace(/~~(?!\s)([^~\n]+?)(?<!\s)~~/g, '$1')
+    .replace(/==(?!\s)([^=\n]+?)(?<!\s)==/g, '$1')
     .replace(/`([^`]+)`/g, '$1')
     .replace(/^```.*$/gm, '')
     .replace(/^(#{1,3})\s+/gm, '')

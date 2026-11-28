@@ -21,6 +21,8 @@
   --danger: #d70015;
   --tint: color-mix(in srgb, var(--accent) 5%, var(--bg));
   --tint-strong: color-mix(in srgb, var(--accent) 13%, var(--surface));
+  /* Маркер ==текст== в заметке: подкраска цветом спейса под обычным текстом (контраст от 10:1). */
+  --mark: color-mix(in srgb, var(--accent) 24%, var(--surface));
   --accent-text: color-mix(in srgb, var(--accent) 86%, #000);
   --chrome: rgba(242, 242, 247, 0.8);
   --shadow-card: 0 1px 2px rgba(0, 0, 0, 0.05), 0 0 0 0.5px rgba(0, 0, 0, 0.04);
@@ -46,6 +48,7 @@
     --danger: #ff453a;
     --tint: color-mix(in srgb, var(--accent) 9%, var(--bg));
     --tint-strong: color-mix(in srgb, var(--accent) 24%, var(--surface));
+    --mark: color-mix(in srgb, var(--accent) 34%, var(--surface));
     --accent-text: color-mix(in srgb, var(--accent) 50%, #fff);
     --chrome: rgba(0, 0, 0, 0.72);
     --shadow-card: 0 0 0 0.5px rgba(255, 255, 255, 0.06);
@@ -652,6 +655,7 @@ input[type='password'], :is(.sheet, .panel) input:not(.sheet-title):not([type='f
   --line: rgba(87, 82, 121, 0.16); --hover: rgba(87, 82, 121, 0.08); --danger: #b4637a;
   --tint: color-mix(in srgb, var(--accent) 6%, var(--bg));
   --tint-strong: color-mix(in srgb, var(--accent) 14%, var(--surface));
+  --mark: color-mix(in srgb, var(--accent) 20%, var(--surface));
   --accent-text: color-mix(in srgb, var(--accent) 80%, #000);
   --chrome: rgba(250, 244, 237, 0.84);
   --shadow-card: 0 1px 2px rgba(87, 82, 121, 0.08), 0 0 0 0.5px rgba(87, 82, 121, 0.06);
@@ -665,6 +669,7 @@ input[type='password'], :is(.sheet, .panel) input:not(.sheet-title):not([type='f
   --line: rgba(192, 202, 245, 0.12); --hover: rgba(192, 202, 245, 0.08); --danger: #f7768e;
   --tint: color-mix(in srgb, var(--accent) 9%, var(--bg));
   --tint-strong: color-mix(in srgb, var(--accent) 22%, var(--surface));
+  --mark: color-mix(in srgb, var(--accent) 32%, var(--surface));
   --accent-text: color-mix(in srgb, var(--accent) 45%, #fff);
   --chrome: rgba(26, 27, 38, 0.8);
   --shadow-card: 0 0 0 0.5px rgba(192, 202, 245, 0.06);
@@ -854,6 +859,14 @@ h1, h2, h3 { text-wrap: balance; }
 .md-view blockquote { margin: 0; padding: 0.15rem 0 0.15rem 0.9rem; border-left: 3px solid var(--line); color: var(--text-2); }
 .md-view hr { border: 0; border-top: 1px solid var(--line); margin: 1rem 0; }
 .md-view > :is(p, ul, ol, pre, blockquote) + :is(p, ul, ol, pre, blockquote) { margin-top: 0.6rem; }
+/* Курсив, зачёркнутый и маркер. Зачёркнутое приглушено, но --text-2 держит 4.5:1 и выше.
+   У маркера подкраска разрывается по строкам вместе с текстом (box-decoration-break). */
+.md-view em { font-style: italic; }
+.md-view s { color: var(--text-2); text-decoration-thickness: from-font; }
+.md-view mark {
+  background: var(--mark); color: var(--text); padding: 0.05em 0.2em; margin: 0 -0.05em; border-radius: 4px;
+  -webkit-box-decoration-break: clone; box-decoration-break: clone;
+}
 .note-mode { align-self: flex-start; }
 .note-mode button.on { background: var(--accent); color: #fff; }
 
@@ -874,8 +887,21 @@ h1, h2, h3 { text-wrap: balance; }
 .timebox { background: var(--surface); border-radius: 14px; padding: 0.8rem 1rem; margin-bottom: 1rem; }
 .timebox h3 { font-size: 0.95rem; margin-bottom: 0.4rem; }
 
-/* Панель оформления: одинаковые кнопки, без фона в покое, подсветка только при наведении и нажатии. */
-.md-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 0.2rem; padding: 0.3rem 0; }
+/* Панель оформления: одинаковые кнопки, без фона в покое, подсветка только при наведении и нажатии.
+   Кнопки собраны в группы (текст, заголовки, списки, вставка), между группами — короткая черта.
+   Черта стоит в левом отступе группы. У группы, которая начинает ряд, черта выходит за левый край
+   панели и обрезается, поэтому при переносе в узкой панели ряд не начинается с черты.
+   Поля панели по бокам (--md-pad) нужны, чтобы рамка фокуса крайней кнопки не обрезалась;
+   отрицательный внешний отступ возвращает кнопки на край текста. */
+.md-tools { --md-gap: 0.375rem; --md-pad: 5px; padding: 0.3rem var(--md-pad); margin-inline: calc(-1 * var(--md-pad)); overflow: hidden; }
+.md-groups { display: flex; flex-wrap: wrap; align-items: center; row-gap: 0.2rem; margin-inline-start: calc(-1 * (var(--md-gap) + 1px)); }
+.md-group { position: relative; display: flex; align-items: center; gap: 0.2rem; padding-inline: calc(var(--md-gap) + 1px) var(--md-gap); }
+.md-group::before { content: ''; position: absolute; left: 0; top: 50%; width: 1px; height: 1.25rem; margin-top: -0.625rem; background: var(--line); }
+.md-tools .md-i { font-family: Georgia, 'Times New Roman', serif; font-style: italic; font-size: 1.05rem; }
+.md-tools s { text-decoration-thickness: 1.5px; }
+.md-tools .md-hl { padding: 0.05rem 0.25rem; border-radius: 4px; background: var(--mark); color: var(--text); }
+.md-tools .md-h small { font-size: 0.68em; font-weight: 700; margin-left: 1px; }
+.md-tools .md-wiki { font-size: 0.8rem; letter-spacing: -0.02em; }
 .md-tools button {
   display: grid; place-items: center; min-width: 2.25rem; height: 2.25rem; padding: 0 0.45rem;
   border-radius: 9px; background: transparent; color: var(--text-2);
