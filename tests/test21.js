@@ -140,7 +140,8 @@ const check = (n, ok, x = '') => res.push((ok ? 'PASS  ' : 'FAIL  ') + n + '  ' 
       it: F.mdToHtml('*курсив* и **жирный** и ***оба***'),
       sm: F.mdToHtml('~~старое~~ ==важно== a == b'),
       xss: F.mdToHtml('*<img src=x onerror=alert(1)>* ~~<b>~~ ==<script>x</script>=='),
-      no: F.mdToHtml('a*b*c 2*3*4 5 * 3 * 2'),
+      no: F.mdToHtml('2*3*4 5 * 3 * 2'),
+      intra: F.mdToHtml('(64), *eibar-*cronica, обреж**ет их в в**ыдаче, Реком==ндации==, ~~prox~~imos'),
       list: F.mdToHtml('* пункт *курсив*'),
       bold: F.mdToHtml('**жирный *с курсивом* внутри**'),
       link2: F.mdToHtml('строка\nвторая https://a.b'),
@@ -152,7 +153,11 @@ const check = (n, ok, x = '') => res.push((ok ? 'PASS  ' : 'FAIL  ') + n + '  ' 
   check('зачёркнутый и маркер показываются', md.sm.includes('<s>старое</s>') && md.sm.includes('<mark>важно</mark>') && md.sm.includes('a == b'), md.sm);
   check('разметка внутри курсива экранируется', !md.xss.includes('<img') && !md.xss.includes('<script') && !md.xss.includes('<b>')
     && md.xss.includes('<em>&lt;img src=x onerror=alert(1)&gt;</em>'), md.xss);
-  check('звёздочки внутри слов и чисел — не курсив', !md.no.includes('<em>'), md.no);
+  check('звёздочки между цифрами и с пробелами — не курсив', !md.no.includes('<em>'), md.no);
+  // Панель оформления оборачивает выделенную часть слова: такое выделение должно показываться (как в CommonMark).
+  check('выделение внутри слова: курсив, жирный, маркер, зачёркнутый',
+    md.intra.includes('<em>eibar-</em>cronica') && md.intra.includes('обреж<strong>ет их в в</strong>ыдаче')
+      && md.intra.includes('Реком<mark>ндации</mark>') && md.intra.includes('<s>prox</s>imos'), md.intra);
   check('* в начале строки — пункт списка, курсив в нём работает', md.list.includes('<li>пункт <em>курсив</em>'), md.list);
   check('курсив внутри жирного', md.bold.includes('<strong>жирный <em>с курсивом</em> внутри</strong>'), md.bold);
   check('ссылка во второй строке абзаца работает', md.link2.includes('href="https://a.b"'), md.link2);
