@@ -1961,7 +1961,7 @@ import { mdEdit, mdIndent } from './md-edit.js';
         S.put(doc, task);
         focusAfter = `[data-add-sub="${esc(task.id)}"] input`;
       } else if (f.dataset.add || f.dataset.addDay) {
-        // Быстрый ввод: «позвонить завтра #работа» сразу получает срок, слово срока из названия убирается.
+        // Быстрый ввод: «позвонить завтра #работа» сразу получает срок, название остаётся как написано.
         const q = F().parseQuick(title, today());
         let listId = f.dataset.add;
         if (!listId) {

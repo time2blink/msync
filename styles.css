@@ -109,6 +109,8 @@ input:focus-visible, textarea:focus-visible, select:focus-visible { outline-offs
   padding: 0 0.6rem;
   font-weight: 650; font-size: 1.05rem; letter-spacing: -0.02em; color: var(--text);
 }
+/* Значок приложения перед названием: строчный, поэтому выравнивание названия в темах не ломается. */
+.brand-mark { display: inline-block; width: 1.3em; height: 1.3em; margin-right: 0.45em; vertical-align: -0.3em; border-radius: 0.32em; }
 
 .spaces, .views { display: flex; flex-direction: column; gap: 2px; }
 
@@ -580,9 +582,9 @@ input[type='password'], :is(.sheet, .panel) input:not(.sheet-title):not([type='f
   .view { min-height: 2rem; padding: 0.3rem 0.8rem; border-radius: 9px; }
   .view.on { box-shadow: 0 1px 3px rgba(0, 0, 0, 0.1); }
 
-  /* Значки стоят сразу справа от названия, в его строке: название примерно 3.3rem шириной, по центру. */
+  /* Значки стоят сразу справа от названия, в его строке: название со значком примерно 5rem шириной, по центру. */
   .side-foot {
-    position: absolute; top: 0.8rem; left: calc(50% + 2.3rem);
+    position: absolute; top: 0.8rem; left: calc(50% + 3.2rem);
     flex-direction: row; gap: 0.2rem; margin: 0;
   }
   .side-foot .foot-btn { min-height: 2.1rem; padding: 0.4rem; border-radius: 9px; }
