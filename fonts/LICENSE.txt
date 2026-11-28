@@ -1,4 +1,4 @@
-Шрифты тем «Киберпанк», «Киберпанк HUD», «Material You» и «Apple». Все гарнитуры распространяются по SIL Open Font License 1.1.
+Шрифты тем «Неон», «Хром», «Пастель», «Графит», «Стекло» и «Обсидиан». Все гарнитуры распространяются по SIL Open Font License 1.1.
 Golos Text — Copyright 2019 The Golos Text Project Authors (https://github.com/googlefonts/golos-text)
 Tektur — Copyright 2023 The Tektur Project Authors (https://www.github.com/hyvyys/Tektur)
 JetBrains Mono — Copyright 2020 The JetBrains Mono Project Authors (https://github.com/JetBrains/JetBrainsMono)

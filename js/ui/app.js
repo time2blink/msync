@@ -146,7 +146,7 @@ import './ripple.js';
     document.documentElement.style.setProperty('--accent', color);
     paintThemeColor();
     $('#title').textContent = isVault() ? 'Сейф' : (doc ? doc.name : '');
-    // Темы «Киберпанк»: при смене спейса название коротко «сбоит». В остальных темах у класса нет стилей.
+    // Темы «Неон» и «Хром» (neon*): при смене спейса название коротко «сбоит». В остальных темах у класса нет стилей.
     if (shownSpace !== MS.cfg.space) {
       const t = $('#title');
       if (shownSpace !== null) { t.classList.remove('glitch'); void t.offsetWidth; t.classList.add('glitch'); }
@@ -154,7 +154,7 @@ import './ripple.js';
     }
     const c = $('#content');
     c.className = 'content view-' + (query ? 'search' : view);
-    // Смена раздела или спейса: новый экран проявляется (стили есть только у тем «Material You»).
+    // Смена раздела или спейса: новый экран проявляется (стили есть только у тем «Пастель» и «Графит», material*).
     const vkey = (query ? 'search' : view) + '|' + MS.cfg.space;
     if (shownView !== null && shownView !== vkey) {
       c.classList.add('view-in');
@@ -183,7 +183,7 @@ import './ripple.js';
   let shownView = null;
   let shownTab = null;
 
-  // Плавающая кнопка тем «Material You» и «Apple»: главное действие экрана — новая заметка или новая задача.
+  // Плавающая кнопка тем material* («Пастель», «Графит») и apple* («Стекло», «Обсидиан»): главное действие экрана — новая заметка или новая задача.
   // В остальных темах кнопка скрыта стилями.
   function syncFab(c, animate) {
     const fab = $('#fab');
@@ -1097,23 +1097,23 @@ import './ripple.js';
   // Превью: фон, поверхность, текст, акцент. Сами цвета тем задаёт styles.css.
   const THEMES = [
     ['auto', 'Как в системе', ['#f2f2f7', '#ffffff', '#1d1d1f', '#3a6cf0']],
-    ['rose-dawn', 'Rosé Pine Dawn', ['#faf4ed', '#fffaf3', '#575279', '#286983']],
-    ['tokyo-night', 'Tokyo Night', ['#1a1b26', '#24283b', '#c0caf5', '#7aa2f7']],
-    ['neon', 'Киберпанк', ['#08070f', '#12101f', '#ece9ff', '#ff2d95']],
-    ['neon-light', 'Киберпанк светлая', ['#d9d8e5', '#f8f7fc', '#1b1930', '#c4105f']],
-    ['material', 'Material You', ['#efeef4', '#fbfbfe', '#1b1b20', '#4b5bdb']],
-    ['material-dark', 'Material You тёмная', ['#1e1f24', '#131418', '#e4e2e8', '#b9c3ff']],
-    ['apple', 'Apple', ['#f2f2f7', '#ffffff', '#000000', '#4b5bdb']],
-    ['apple-dark', 'Apple тёмная', ['#000000', '#1c1c1e', '#ffffff', '#4b5bdb']],
+    ['rose-dawn', 'Рассвет', ['#faf4ed', '#fffaf3', '#575279', '#286983']],
+    ['tokyo-night', 'Токио', ['#1a1b26', '#24283b', '#c0caf5', '#7aa2f7']],
+    ['neon', 'Неон', ['#08070f', '#12101f', '#ece9ff', '#ff2d95']],
+    ['neon-light', 'Хром', ['#d9d8e5', '#f8f7fc', '#1b1930', '#c4105f']],
+    ['material', 'Пастель', ['#efeef4', '#fbfbfe', '#1b1b20', '#4b5bdb']],
+    ['material-dark', 'Графит', ['#1e1f24', '#131418', '#e4e2e8', '#b9c3ff']],
+    ['apple', 'Стекло', ['#f2f2f7', '#ffffff', '#000000', '#4b5bdb']],
+    ['apple-dark', 'Обсидиан', ['#000000', '#1c1c1e', '#ffffff', '#4b5bdb']],
   ];
   const readTheme = () => { try { return localStorage.getItem('msync-theme') || 'auto'; } catch { return 'auto'; } };
-  // Темы «Киберпанк»: строка состояния телефона и рамка окна браузера — под цвет фона темы.
+  // Темы neon* («Неон», «Хром»): строка состояния телефона и рамка окна браузера — под цвет фона темы.
   // В остальных темах возвращаем цвета из index.html.
   function paintThemeColor() {
     const metas = document.querySelectorAll('meta[name="theme-color"]');
     const theme = document.documentElement.dataset.theme;
     clearTimeout(paintTimer);
-    // Темы «Material You» и «Apple»: берём готовый цвет фона страницы (у Material он выводится из цвета спейса
+    // Темы material* и apple*: берём готовый цвет фона страницы (у Material он выводится из цвета спейса
     // и плавно меняется вместе с ним, поэтому — сейчас и ещё раз после перехода).
     if (theme && (theme.startsWith('material') || theme.startsWith('apple'))) {
       const apply = () => {

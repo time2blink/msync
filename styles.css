@@ -530,7 +530,7 @@ input[type='password'], .sheet input:not(.sheet-title):not([type='file']), .shee
 }
 .swatch.on { box-shadow: 0 0 0 2px var(--surface), 0 0 0 4px var(--c); transform: scale(0.9); }
 
-/* Плавающая кнопка «+»: есть только в темах, где она задумана (Material You, Apple), их файлы её показывают. */
+/* Плавающая кнопка «+»: есть только в темах, где она задумана («Пастель», «Графит», «Стекло», «Обсидиан»), их файлы её показывают. */
 .fab { display: none; }
 
 /* ---------- уведомление ---------- */

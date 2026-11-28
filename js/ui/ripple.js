@@ -1,4 +1,4 @@
-// Темы «Material You»: волна от точки касания (ripple), как у кнопок Android.
+// Темы «Пастель» и «Графит» (material*): волна от точки касания (ripple), как у кнопок Android.
 // В остальных темах ничего не делает. Волна — span.m-ripple внутри кнопки, стили в material.css.
 const HOSTS = [
   '.btn', '.icon-btn', '.ghost', '.space', '.views .view', '.foot-btn', '.space-edit', '.chip-btn', '.tagchip',
