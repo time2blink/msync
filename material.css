@@ -677,6 +677,10 @@
 :root[data-theme^='material'] .md-view pre { background: var(--m-surface-highest); border-radius: var(--r-md); padding: 0.875rem 1rem; font: 0.875rem/1.6 var(--m-mono); letter-spacing: 0; }
 :root[data-theme^='material'] .md-view pre code { background: none; padding: 0; font-size: inherit; }
 :root[data-theme^='material'] .md-view a { color: var(--m-primary); text-underline-offset: 0.2em; text-decoration-thickness: from-font; }
+/* Маркер — третичная тональная пара Material: свой оттенок (сдвиг на 60°), чтобы не путать со ссылкой,
+   и текст «on-container», рассчитанный на контраст с этой подложкой в светлой и тёмной теме. */
+:root[data-theme^='material'] .md-view mark { background: var(--m-tertiary-container); color: var(--m-on-tertiary-container); border-radius: 4px; }
+:root[data-theme^='material'] .md-view s { color: var(--m-on-surface-variant); }
 :root[data-theme^='material'] :is(.timebox .hist-row, .fab, .handoff-at, .note footer) { font-variant-numeric: tabular-nums; }
 :root[data-theme^='material'] .md-view blockquote {
   border-left: 0; padding: 0.75rem 1rem 0.75rem 1.25rem; border-radius: 4px var(--r-md) var(--r-md) 4px;
@@ -687,7 +691,9 @@
 :root[data-theme^='material'] .wikilink { background: var(--m-secondary-container); color: var(--m-on-secondary-container); border-radius: 6px; padding: 0 0.3rem; }
 :root[data-theme^='material'] .toc { background: var(--m-surface-container); border-radius: var(--r-md); padding: 0.75rem 1rem; gap: 0.125rem; }
 :root[data-theme^='material'] .toc-item { color: var(--m-on-surface-variant); border-radius: 4px; background-color: transparent; padding: 0.25rem 0; }
-:root[data-theme^='material'] .md-tools { gap: 0.125rem; }
+:root[data-theme^='material'] .md-group { gap: 0.125rem; }
+:root[data-theme^='material'] .md-group::before { height: 1.5rem; margin-top: -0.75rem; background: var(--m-outline-variant); }
+:root[data-theme^='material'] .md-tools .md-hl { background: var(--m-tertiary-container); color: var(--m-on-tertiary-container); }
 :root[data-theme^='material'] .md-tools button { min-width: 2.5rem; height: 2.5rem; border-radius: 1.25rem; color: var(--m-on-surface-variant); background-color: transparent; }
 :root[data-theme^='material'] .md-tools button:not(:disabled):active { transform: none; }
 

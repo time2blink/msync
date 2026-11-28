@@ -28,11 +28,11 @@ const check = (n, ok, x = '') => res.push((ok ? 'PASS  ' : 'FAIL  ') + n + '  ' 
   check('жирный оборачивает выделенное', (await body()).startsWith('**слово**'), await body());
   // Заголовок ставится в начало строки.
   await page.evaluate(() => { const t = document.querySelector('#ns-body'); t.focus(); t.setSelectionRange(0, 0); });
-  await tool('h');
+  await tool('h2');
   check('заголовок в начале строки', (await body()).startsWith('## '), await body());
   // Список на новой строке.
   await page.evaluate(() => { const t = document.querySelector('#ns-body'); t.value = t.value + '\nдело'; t.setSelectionRange(t.value.length, t.value.length); });
-  await tool('list');
+  await tool('ul');
   check('список добавляет «- » в строку', (await body()).includes('\n- дело'), JSON.stringify(await body()));
   // Ссылка на заметку и пустое выделение.
   await page.evaluate(() => { const t = document.querySelector('#ns-body'); t.value = ''; t.focus(); t.setSelectionRange(0, 0); });

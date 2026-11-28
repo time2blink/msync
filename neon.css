@@ -57,6 +57,7 @@
   --danger: #ff4d6d;
   --tint: color-mix(in srgb, var(--accent) 10%, var(--surface));
   --tint-strong: color-mix(in srgb, var(--accent) 22%, var(--surface));
+  --mark: color-mix(in srgb, var(--accent) 32%, var(--surface));
   --accent-text: var(--neon);
   --chrome: rgba(8, 7, 15, 0.82);
   --shadow-card: none;
@@ -209,6 +210,8 @@
 
 /* ---------- кнопки ---------- */
 :root[data-theme^='neon'] :is(.btn, .seg, .seg button, .status-seg, .status-seg button, .tagchip, .icon-btn, .ghost, .md-tools button, .theme-card) { border-radius: 0; }
+:root[data-theme^='neon'] .md-group::before { background: var(--rim); }
+:root[data-theme^='neon'] .md-tools .md-hl { border-radius: 0; }
 :root[data-theme^='neon'] .btn { --cut: 8px; --bc: var(--edge); --fill: var(--control); font-family: var(--hud); font-weight: 600; letter-spacing: 0.02em; }
 :root[data-theme^='neon'] .btn.primary { --bc: var(--neon); --fill: var(--solid); color: var(--on-solid); }
 :root[data-theme^='neon'] .btn.danger { --bc: color-mix(in srgb, var(--danger) 60%, transparent); color: var(--danger); }
@@ -271,6 +274,9 @@
 :root[data-theme^='neon'] .md-view > :is(p, ul, ol, pre, blockquote, hr) + :is(p, ul, ol, pre, blockquote, hr) { margin-top: 0.85rem; }
 :root[data-theme^='neon'] .md-view p { text-wrap: pretty; }
 :root[data-theme^='neon'] .md-view strong { color: var(--strong); font-weight: 650; }
+/* Маркер — подсвеченная строка на экране: подкраска цветом спейса и неоновая черта снизу, без скруглений. */
+:root[data-theme^='neon'] .md-view mark { color: var(--strong); border-radius: 0; box-shadow: inset 0 -1px 0 var(--neon); }
+:root[data-theme^='neon'] .md-view s { color: var(--text-3); text-decoration-color: color-mix(in srgb, var(--hot) 70%, transparent); }
 
 /* Заголовки: «//» моноширинным, снизу тонкая линия с неоновым отрезком в начале. */
 :root[data-theme^='neon'] .md-view :is(h3, h4, h5) {
@@ -536,6 +542,7 @@
   --danger: #c0102c;
   --tint: color-mix(in srgb, var(--accent) 8%, #f8f7fc);
   --tint-strong: color-mix(in srgb, var(--accent) 18%, #f8f7fc);
+  --mark: color-mix(in srgb, var(--accent) 24%, #f8f7fc);
   --chrome: rgba(236, 235, 243, 0.85);
   --shadow-float: 0 0 0 1px var(--edge), 0 12px 32px rgba(27, 25, 48, 0.18);
   --shadow-sheet: 0 0 0 1px var(--edge), 0 30px 80px rgba(27, 25, 48, 0.28);
