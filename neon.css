@@ -246,11 +246,11 @@
   box-shadow: inset 0 0 0 1px var(--neon), 0 0 22px var(--glow);
 }
 :root[data-theme^='neon'] .toast button { color: var(--neon); border-radius: 0; background: var(--hover); }
-:root[data-theme^='neon'] :is(input[type='password'], :is(.sheet, .panel) input:not(.sheet-title):not([type='file']), :is(.sheet, .panel) select, :is(.sheet, .panel) textarea, .gate input, .off-import textarea) {
+:root[data-theme^='neon'] :is(input[type='password'], :is(.sheet, .panel) input:not(.sheet-title):not([type='file']), :is(.sheet, .panel) select, :is(.sheet, .panel) textarea:not(.sheet-title), .gate input, .off-import textarea) {
   border-radius: 0; background: var(--field);
   box-shadow: inset 0 0 0 1px var(--field-rim); /* край поля виден: 3:1 к фону окна */
 }
-:root[data-theme^='neon'] :is(:is(.sheet, .panel) input:not(.sheet-title):not([type='file']), :is(.sheet, .panel) select, :is(.sheet, .panel) textarea, .gate input, .off-import textarea, input[type='password']):focus { box-shadow: inset 0 0 0 1px var(--neon); background: var(--field-focus); }
+:root[data-theme^='neon'] :is(:is(.sheet, .panel) input:not(.sheet-title):not([type='file']), :is(.sheet, .panel) select, :is(.sheet, .panel) textarea:not(.sheet-title), .gate input, .off-import textarea, input[type='password']):focus { box-shadow: inset 0 0 0 1px var(--neon); background: var(--field-focus); }
 /* Поле внутри строки «+ Добавить шаг» — часть строки, а не отдельное поле в рамке. */
 :root[data-theme^='neon'] :is(.sheet, .panel) .add input:not(.sheet-title):not([type='file']) { background: none; box-shadow: none; }
 :root[data-theme^='neon'] .add.inline { clip-path: none; border-radius: 0; box-shadow: inset 0 0 0 1px var(--field-rim); background: var(--field-row); }

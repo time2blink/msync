@@ -467,13 +467,13 @@ input:focus-visible, textarea:focus-visible, select:focus-visible { outline-offs
 .vault-fix .gate-err:empty { display: none; }
 @keyframes shake { 20% { transform: translateX(-7px); } 45% { transform: translateX(6px); } 70% { transform: translateX(-3px); } }
 
-input[type='password'], :is(.sheet, .panel) input:not(.sheet-title):not([type='file']), :is(.sheet, .panel) select, :is(.sheet, .panel) textarea, .gate input {
+input[type='password'], :is(.sheet, .panel) input:not(.sheet-title):not([type='file']), :is(.sheet, .panel) select, :is(.sheet, .panel) textarea:not(.sheet-title), .gate input {
   width: 100%; min-height: 2.5rem; padding: 0.45rem 0.8rem; border-radius: 10px;
   border: 0; background: var(--hover); outline: none;
   transition: box-shadow 180ms, background-color 180ms;
 }
 .gate input { background: var(--surface); box-shadow: inset 0 0 0 1px var(--line); text-align: center; }
-:is(.sheet, .panel) input:focus, :is(.sheet, .panel) select:focus, :is(.sheet, .panel) textarea:focus, .gate input:focus {
+:is(.sheet, .panel) input:focus, :is(.sheet, .panel) select:focus, :is(.sheet, .panel) textarea:not(.sheet-title):focus, .gate input:focus {
   box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 35%, transparent); background: var(--surface);
 }
 
@@ -508,11 +508,12 @@ input[type='password'], :is(.sheet, .panel) input:not(.sheet-title):not([type='f
 :is(.sheet, .panel) .add input:not(.sheet-title):not([type='file']) { background: none; box-shadow: none; min-height: 2.25rem; padding: 0 0.35rem; }
 :is(.sheet, .panel) label:not(.btn) { display: flex; flex-direction: column; gap: 0.3rem; font-size: 0.8rem; color: var(--text-2); }
 :is(.sheet, .panel) label input, :is(.sheet, .panel) label select { font-size: 1rem; color: var(--text); }
-:is(.sheet, .panel) textarea { resize: vertical; line-height: 1.5; }
+:is(.sheet, .panel) textarea:not(.sheet-title) { resize: vertical; line-height: 1.5; }
 :is(.sheet, .panel) textarea.tall { min-height: 14rem; }
 .sheet-title {
-  width: calc(100% - 2rem); border: 0; background: none; outline: none; padding: 0;
-  font-size: 1.35rem; font-weight: 700; letter-spacing: -0.022em;
+  display: block; width: calc(100% - 2rem); border: 0; background: none; outline: none; padding: 0;
+  font-size: 1.35rem; font-weight: 700; letter-spacing: -0.022em; line-height: 1.25;
+  resize: none; overflow: hidden; field-sizing: content; min-height: 1lh; text-wrap: pretty;
 }
 .fields { display: grid; grid-template-columns: 1fr 1fr; gap: 0.75rem; }
 .sheet-foot { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; margin-top: 0.4rem; }
@@ -936,7 +937,7 @@ h1, h2, h3 { text-wrap: balance; }
   .side-foot .foot-label, .sync-btn .foot-label { display: inline; }
   .toolbar {
     flex-direction: row; justify-content: space-between; align-items: center; gap: 1.5rem; text-align: left;
-    padding: 1.25rem max(2rem, calc((100% - var(--col)) / 2 + 2rem)) 1rem;
+    padding: 1.25rem max(2.25rem, calc((100% - var(--col)) / 2 + 2.25rem)) 1rem; /* край = край колонки списка */
   }
   .toolbar h1 { flex: 1; text-align: left; font-size: clamp(1.7rem, 2.4vw, 2.2rem); }
   .search { width: min(17rem, 34%); min-width: 12.5rem; }
@@ -968,6 +969,7 @@ h1, h2, h3 { text-wrap: balance; }
 .ctx {
   position: fixed; z-index: 40; min-width: 13.5rem; max-width: 19rem; padding: 0.3rem;
   display: flex; flex-direction: column; gap: 1px;
+  border: 1px solid transparent; /* в режиме высокой контрастности тени пропадают, а рамка остаётся */
   border-radius: 12px; background: var(--surface);
   box-shadow: var(--shadow-float), 0 0 0 0.5px var(--line);
   transform-origin: top left; animation: ctx-in 120ms ease-out;
@@ -992,7 +994,7 @@ h1, h2, h3 { text-wrap: balance; }
 .pal { position: fixed; inset: 0; z-index: 45; display: flex; justify-content: center; align-items: flex-start; padding: 14vh 1rem 1rem; background: rgba(0, 0, 0, 0.12); }
 .palette {
   width: min(36rem, 100%); max-height: min(32rem, 76vh); display: flex; flex-direction: column;
-  background: var(--surface); border-radius: 16px; overflow: hidden;
+  background: var(--surface); border: 1px solid transparent; border-radius: 16px; overflow: hidden;
   box-shadow: var(--shadow-sheet), 0 0 0 0.5px var(--line);
   animation: pal-in 160ms cubic-bezier(0.23, 1, 0.32, 1);
 }
@@ -1015,8 +1017,8 @@ h1, h2, h3 { text-wrap: balance; }
 }
 .pal-item.on kbd { color: #fff; border-color: rgba(255, 255, 255, 0.45); }
 .pal-empty { padding: 1.25rem 0.75rem; color: var(--text-2); text-align: center; }
-.pal-foot { flex: none; display: flex; align-items: center; gap: 0.35rem; padding: 0.55rem 1rem; border-top: 1px solid var(--line); font-size: 0.8125rem; color: var(--text-3); }
-.pal-foot kbd:not(:first-child) { margin-left: 0.15rem; }
+.pal-foot { flex: none; display: flex; flex-wrap: wrap; align-items: center; gap: 0.3rem 1rem; padding: 0.55rem 1rem; border-top: 1px solid var(--line); font-size: 0.8125rem; color: var(--text-3); }
+.pal-foot span { display: inline-flex; align-items: center; gap: 0.3rem; }
 @keyframes pal-in { from { opacity: 0; transform: scale(0.98) translateY(-6px); } }
 @media (prefers-reduced-motion: reduce) { .palette { animation: none; } }
 /* Подсказка в строке поиска: показывается только там, где есть клавиатура и точный курсор. */
@@ -1024,3 +1026,10 @@ h1, h2, h3 { text-wrap: balance; }
 @media (hover: hover) and (pointer: fine) { .search-kbd { display: inline-block; } }
 /* Поле палитры — единственное в окне, курсор в нём и есть признак фокуса; рамка поверх поля не нужна. */
 #pal-q:focus-visible { outline: none; }
+
+/* ---------- ритм окна записи и панели ----------
+   Группы (поля, шаги, заметка, история, кнопки) разделены 1.25rem, строки внутри группы полей — 0.625rem:
+   промежуток между группами вдвое больше, чем внутри, и блоки читаются как группы, а не как ровный столбик. */
+:is(.panel, .sheet:has(.sheet-title)) { gap: 1.25rem; }
+:is(.panel, .sheet) .fields { gap: 0.625rem 0.75rem; }
+/* Название под крестиком: чуть больше воздуха перед первой группой не нужно — его даёт общий промежуток. */

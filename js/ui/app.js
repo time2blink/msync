@@ -851,6 +851,15 @@ import './ripple.js';
     if (target && typeof target.focus === 'function') target.focus();
   }
 
+  // Название — одна строка по смыслу, но переносится по ширине панели. Enter не вставляет перевод строки,
+  // а завершает правку названия; вставленный текст с переводами строк склеивается в одну строку.
+  const oneLine = (v) => v.replace(/\s*\n+\s*/g, ' ');
+  function titleEnter(e) {
+    if (e.key !== 'Enter') return;
+    e.preventDefault();
+    e.target.blur();
+  }
+
   function taskSheet(id) {
     const doc = cur();
     const t = doc.items[id];
@@ -864,7 +873,7 @@ import './ripple.js';
         <button class="icon-btn" data-sub-del="${n}" aria-label="Удалить шаг">${icon('x', 14)}</button>
       </li>`).join('');
     openSheet(`
-      <input class="sheet-title" id="ts-title" value="${esc(t.title)}" aria-label="Название задачи">
+      <textarea class="sheet-title" id="ts-title" rows="1" aria-label="Название задачи">${esc(t.title)}</textarea>
       <div class="fields">
         <label>Срок<input type="date" id="ts-due" value="${esc(t.due || '')}"></label>
         <label>Список<select id="ts-list">${lists.map((l) => `<option value="${esc(l.id)}" ${l.id === t.listId ? 'selected' : ''}>${esc(l.name)}</option>`).join('')}</select></label>
@@ -881,7 +890,8 @@ import './ripple.js';
         <button class="btn primary" data-close>Готово</button>
       </div>`,
     (sh) => {
-      $('#ts-title', sh).addEventListener('input', (e) => { t.title = e.target.value.trim() || t.title; save(); });
+      $('#ts-title', sh).addEventListener('input', (e) => { t.title = oneLine(e.target.value).trim() || t.title; save(); });
+      $('#ts-title', sh).addEventListener('keydown', titleEnter);
       $('#ts-due', sh).addEventListener('change', (e) => { t.due = e.target.value; save(); });
       $('#ts-list', sh).addEventListener('change', (e) => { t.listId = e.target.value; save(); });
       $('#ts-note', sh).addEventListener('input', (e) => { t.note = e.target.value; save(); });
@@ -965,7 +975,7 @@ import './ripple.js';
     const moveOpts = [...others.map((d) => `<option value="${esc(d.id)}">${esc(d.name)}</option>`),
       MS.cfg.space !== MS.VAULT ? `<option value="${MS.VAULT}">Сейф</option>` : ''].join('');
     openSheet(`
-      <input class="sheet-title" id="ns-title" value="${esc(n.title)}" placeholder="Название" ${fresh ? 'autofocus' : ''} aria-label="Название заметки">
+      <textarea class="sheet-title" id="ns-title" rows="1" placeholder="Название" ${fresh ? 'autofocus' : ''} aria-label="Название заметки">${esc(n.title)}</textarea>
       <div class="seg note-mode" role="tablist">
         <button role="tab" class="${startRead ? '' : 'on'}" aria-selected="${!startRead}" data-mode="edit">Править</button><button role="tab" class="${startRead ? 'on' : ''}" aria-selected="${startRead}" data-mode="read">Читать</button>
       </div>
@@ -996,7 +1006,8 @@ import './ripple.js';
         <button class="btn primary" data-close>Готово</button>
       </div>`,
     (sh) => {
-      $('#ns-title', sh).addEventListener('input', (e) => { n.title = e.target.value; save(); });
+      $('#ns-title', sh).addEventListener('input', (e) => { n.title = oneLine(e.target.value); save(); });
+      $('#ns-title', sh).addEventListener('keydown', titleEnter);
       $('#ns-body', sh).addEventListener('input', (e) => { n.body = e.target.value; save(); });
       $('#ns-copy', sh).addEventListener('click', () => copyText(n.body));
       const shareBtn = $('#ns-share', sh);

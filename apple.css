@@ -279,7 +279,7 @@
 :root[data-theme^='apple'] :is(.sheet, .panel) h3 { font-size: 0.8125rem; font-weight: 600; color: var(--text-2); letter-spacing: 0; }
 :root[data-theme^='apple'] .sheet-x { border-radius: 50%; background: var(--a-fill); width: 1.875rem; height: 1.875rem; color: var(--text-2); }
 :root[data-theme^='apple'] .sheet-x .ico { width: 14px; height: 14px; stroke-width: 2.5; }
-:root[data-theme^='apple'] :is(input[type='password'], :is(.sheet, .panel) input:not(.sheet-title):not([type='file']), :is(.sheet, .panel) select, :is(.sheet, .panel) textarea, .gate input, .off-import textarea) {
+:root[data-theme^='apple'] :is(input[type='password'], :is(.sheet, .panel) input:not(.sheet-title):not([type='file']), :is(.sheet, .panel) select, :is(.sheet, .panel) textarea:not(.sheet-title), .gate input, .off-import textarea) {
   min-height: 2.75rem; border-radius: 12px; background: var(--a-fill); font-size: 1.0625rem; letter-spacing: -0.012em;
 }
 :root[data-theme^='apple'] .gate input { background: var(--surface); box-shadow: none; }
@@ -368,7 +368,7 @@
     padding: 1.5rem max(2rem, calc((100% - var(--col)) / 2 + 2rem)) 0.75rem;
   }
   :root[data-theme^='apple'] .toolbar h1 { flex: 1; text-align: left; font-size: 2.125rem; }
-  :root[data-theme^='apple'] .search { width: min(17rem, 36%); min-width: 12.5rem; }
+  :root[data-theme^='apple'] .search { width: min(17rem, 36%); min-width: 15rem; }
   :root[data-theme^='apple'] .content { padding: 0.75rem 2rem 6rem; }
 }
 @media (min-width: 761px) and (max-height: 820px) {

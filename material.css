@@ -575,17 +575,17 @@
 :root[data-theme^='material'] .vault-fix .hint { color: var(--m-on-error-container); }
 
 /* ---------- поля ввода: заполненные (filled text field) ---------- */
-:root[data-theme^='material'] :is(input[type='password'], :is(.sheet, .panel) input:not(.sheet-title):not([type='file']), :is(.sheet, .panel) select, :is(.sheet, .panel) textarea, .gate input, .share-code input) {
+:root[data-theme^='material'] :is(input[type='password'], :is(.sheet, .panel) input:not(.sheet-title):not([type='file']), :is(.sheet, .panel) select, :is(.sheet, .panel) textarea:not(.sheet-title), .gate input, .share-code input) {
   min-height: 3.5rem; padding: 0.5rem 1rem; border-radius: 4px 4px 0 0;
   background: var(--m-surface-highest); box-shadow: inset 0 -1px 0 var(--m-on-surface-variant);
   font-size: 1rem; letter-spacing: 0.01em; color: var(--m-on-surface);
   transition: box-shadow 150ms var(--m-std), background-color 150ms var(--m-std);
 }
-:root[data-theme^='material'] :is(input[type='password'], :is(.sheet, .panel) input:not(.sheet-title):not([type='file']), :is(.sheet, .panel) select, :is(.sheet, .panel) textarea, .gate input, .share-code input):focus {
+:root[data-theme^='material'] :is(input[type='password'], :is(.sheet, .panel) input:not(.sheet-title):not([type='file']), :is(.sheet, .panel) select, :is(.sheet, .panel) textarea:not(.sheet-title), .gate input, .share-code input):focus {
   background: var(--m-surface-highest); box-shadow: inset 0 -2px 0 var(--m-primary);
 }
 @media (hover: hover) {
-  :root[data-theme^='material'] :is(:is(.sheet, .panel) input:not(.sheet-title):not([type='file']), :is(.sheet, .panel) select, :is(.sheet, .panel) textarea, .gate input):hover:not(:focus) {
+  :root[data-theme^='material'] :is(:is(.sheet, .panel) input:not(.sheet-title):not([type='file']), :is(.sheet, .panel) select, :is(.sheet, .panel) textarea:not(.sheet-title), .gate input):hover:not(:focus) {
     background: color-mix(in srgb, var(--m-on-surface) 6%, var(--m-surface-highest)); box-shadow: inset 0 -1px 0 var(--m-on-surface);
   }
 }
@@ -603,7 +603,7 @@
 /* ---------- окно: диалог на компьютере, нижний лист на телефоне ---------- */
 :root[data-theme^='material'] .scrim { background: var(--m-scrim); transition: opacity 300ms linear; }
 :root[data-theme^='material'] .sheet {
-  padding: 1.5rem; gap: 1rem; border-radius: var(--m-xl);
+  padding: 1.5rem; gap: 1.25rem; border-radius: var(--m-xl);
   background: var(--m-surface-high); box-shadow: var(--m-e3); filter: none;
   transform: translate(-50%, -50%) scale(0.94); transform-origin: 50% 40%;
   transition: opacity 150ms linear, transform 180ms var(--m-emph), visibility 0s 180ms;
@@ -941,7 +941,7 @@
   }
   :root[data-theme^='material'] .panel:not([hidden]) {
     grid-area: panel; position: relative; top: auto; height: auto; min-height: 0;
-    margin: 0.75rem 0.75rem 0.75rem 0; padding: 1.5rem; gap: 1rem; border: 0; border-radius: var(--m-xl);
+    margin: 0.75rem 0.75rem 0.75rem 0; padding: 1.5rem; gap: 1.25rem; border: 0; border-radius: var(--m-xl);
     background: var(--m-surface); animation: m-panel-in 350ms var(--m-emph-in);
   }
   :root[data-theme^='material'] .panel .sheet-x { right: 0.75rem; top: 0.75rem; width: 3rem; height: 3rem; }
