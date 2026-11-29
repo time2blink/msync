@@ -368,7 +368,6 @@
    (длинный список, прокрутка, открытая панель), app.js ставит класс covered и она плавно уходит. */
 :root[data-theme='ocean'] {
   --o-sitter: image-set(url(themes/ocean/tasks-sitter.avif) type('image/avif'), url(themes/ocean/tasks-sitter.webp) type('image/webp'));
-  --o-stander: image-set(url(themes/ocean/notes-stander.avif) type('image/avif'), url(themes/ocean/notes-stander.webp) type('image/webp'));
   --o-leaner: image-set(url(themes/ocean/cal-leaner.avif) type('image/avif'), url(themes/ocean/cal-leaner.webp) type('image/webp'));
   --o-gunner: image-set(url(themes/ocean/done-gunner.avif) type('image/avif'), url(themes/ocean/done-gunner.webp) type('image/webp'));
   --o-today: image-set(url(themes/ocean/today-stander.avif) type('image/avif'), url(themes/ocean/today-stander.webp) type('image/webp'));
@@ -403,11 +402,11 @@
   :root[data-theme='ocean'] .app:has(.view.on[data-view='journal']) {
     --o-corner: var(--o-gunner); --o-corner-ratio: 496 / 900; --o-corner-right: 0px; --o-corner-h: clamp(260px, 62vh, 540px);
   }
-  /* «Сегодня»: две девушки по бокам колонки задач — слева в просвете у боковой панели, справа у стенки окна. */
+  /* «Сегодня»: девушка слева от колонки задач, в просвете у боковой панели. */
   :root[data-theme='ocean'] .app:has(.view.on[data-view='today']) {
     --o-corner: var(--o-today); --o-corner-ratio: 372 / 900;
     --o-corner-left: 16.5rem; --o-corner-right: auto; --o-corner-pos: left bottom;
-    /* Обе девушки одного роста: высота считается от ширины просвета для левой (она шире), правая уже. */
+    /* Высота считается от ширины просвета, чтобы фигура в него помещалась. */
     --o-gap: clamp(0px, calc((min(var(--win-w), 100vw - 2 * var(--gap-out)) - 16rem - var(--col)) / 2 + 1rem), 15rem);
     --o-corner-w: auto; --o-corner-h: calc(var(--o-gap) * 900 / 372);
   }
@@ -438,12 +437,6 @@
   :root[data-theme='ocean'] body.panel-open .app:has(.view.on:is([data-view='board'], [data-view='notes'])) .corner-art { --o-corner-right: calc(clamp(22rem, 30vw, 28rem) + 1.5rem); }
   :root[data-theme='ocean'] body.panel-open .app:has(.view.on:is([data-view='calendar'], [data-view='journal'])) .corner-art { display: none; }
   :root[data-theme='ocean'] .corner-art.covered { opacity: 0; transform: translateY(24px); }
-  /* Вторая картинка — только в «Сегодня»: справа, зеркально левой. */
-  :root[data-theme='ocean'] .corner-art-2 { display: none !important; }
-  :root[data-theme='ocean'] body:not(.panel-open) .app:has(.view.on[data-view='today']):not(:has(.gate-posters)) .corner-art-2 {
-    display: block !important; left: auto; right: 1.25rem; --o-corner: var(--o-stander); --o-corner-ratio: 245 / 720; --o-corner-pos: right bottom;
-  }
-  /* При открытой панели записи справа места нет: правило показа выше требует body:not(.panel-open). */
 }
 
 /* ---------- система просит меньше прозрачности: стекло становится плотным ---------- */
