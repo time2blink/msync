@@ -852,7 +852,12 @@ import { mdEdit, mdIndent } from './md-edit.js';
   }
   function cornerArtOne(el) {
     if (getComputedStyle(el).display === 'none') return;
-    const r = el.getBoundingClientRect();
+    // Место фигуры без её сдвига: спрятанная (covered) уезжает на 24px вниз, и если мерить её со сдвигом,
+    // то при небольшом перекрытии она «не перекрыта» и снова показывается. Тогда результат зависел бы от того,
+    // была ли она спрятана в прошлом разделе. offsetTop и offsetLeft сдвиг (transform) не учитывают.
+    const box = el.offsetParent.getBoundingClientRect();
+    const left = box.left + el.offsetParent.clientLeft + el.offsetLeft, top = box.top + el.offsetParent.clientTop + el.offsetTop;
+    const r = { left, top, right: left + el.offsetWidth, bottom: top + el.offsetHeight };
     // Ряд кнопок «Добавить список» не в счёт: кнопки слева, фигура справа и пропускает клики сквозь себя.
     // Сетка заметок шире самих карточек: считаем по карточкам, а не по всей сетке.
     const hit = [...$('#content').children].filter((c) => !c.matches('.row-actions'))
