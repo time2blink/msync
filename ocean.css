@@ -345,7 +345,7 @@
 }
 @media (min-width: 1100px) {
   :root[data-theme='ocean'] .app { position: relative; }
-  :root[data-theme='ocean'] .app:has(.view.on[data-view='tags'])::before {
+  :root[data-theme='ocean'] .app:has(.view.on[data-view='tags']):not(:has(.gate-posters))::before {
     content: ''; position: absolute; z-index: 3; pointer-events: none;
     /* Правый нижний угол; отступ справа — чтобы скругление окна не срезало голову, сверху запас под волосы. */
     left: 16.75rem; right: 2.5rem; bottom: 0; height: calc(var(--o-lounge-h) + 12px);
@@ -356,7 +356,7 @@
   }
   /* Открыта панель записи — фигура остаётся над колонкой списка, а не уезжает под панель. */
   :root[data-theme='ocean'] body.panel-open .app:has(.view.on[data-view='tags'])::before { right: calc(clamp(22rem, 30vw, 28rem) + 2rem); }
-  :root[data-theme='ocean'] .app:has(.view.on[data-view='tags']) .content { padding-bottom: calc(var(--o-lounge-h) + 1.5rem); }
+  :root[data-theme='ocean'] .app:has(.view.on[data-view='tags']):not(:has(.gate-posters)) .content { padding-bottom: calc(var(--o-lounge-h) + 1.5rem); }
   @media (prefers-reduced-motion: no-preference) {
     :root[data-theme='ocean'] .app:has(.view.on[data-view='tags'])::before { animation: o-lounge-in 700ms cubic-bezier(0.22, 1, 0.36, 1) both; }
   }
@@ -431,15 +431,19 @@
       inset 0 0 0 1px rgba(255, 255, 255, 0.75), inset 0 0 0 5px rgba(255, 236, 245, 0.35),
       inset 0 18px 34px -14px rgba(90, 10, 60, 0.55), inset 0 0 40px rgba(90, 10, 60, 0.25);
   }
-  :root[data-theme='ocean'] body.panel-open .corner-art { --o-corner-right: calc(clamp(22rem, 30vw, 28rem) + 2.5rem); }
+  /* Открыта панель записи. «Задачи»: девушка переезжает к краю панели. «Доска» и «Заметки»: карточка кончается
+     у панели с тем же отступом, что у боковой панели. «Календарь» и «Сделано»: фигура прислонена к стенке окна
+     или обрезана по ней, стенку закрыла панель — прячем, иначе посреди экрана виден срез. */
+  :root[data-theme='ocean'] body.panel-open .app:has(.view.on[data-view='tasks']) .corner-art { --o-corner-right: calc(clamp(22rem, 30vw, 28rem) + 2.5rem); }
+  :root[data-theme='ocean'] body.panel-open .app:has(.view.on:is([data-view='board'], [data-view='notes'])) .corner-art { --o-corner-right: calc(clamp(22rem, 30vw, 28rem) + 1.5rem); }
+  :root[data-theme='ocean'] body.panel-open .app:has(.view.on:is([data-view='calendar'], [data-view='journal'])) .corner-art { display: none; }
   :root[data-theme='ocean'] .corner-art.covered { opacity: 0; transform: translateY(24px); }
   /* Вторая картинка — только в «Сегодня»: справа, зеркально левой. */
   :root[data-theme='ocean'] .corner-art-2 { display: none !important; }
-  :root[data-theme='ocean'] .app:has(.view.on[data-view='today']):not(:has(.gate-posters)) .corner-art-2 {
+  :root[data-theme='ocean'] body:not(.panel-open) .app:has(.view.on[data-view='today']):not(:has(.gate-posters)) .corner-art-2 {
     display: block !important; left: auto; right: 1.25rem; --o-corner: var(--o-stander); --o-corner-ratio: 245 / 720; --o-corner-pos: right bottom;
   }
-  /* Открыта панель записи — справа места нет. */
-  :root[data-theme='ocean'] body.panel-open .corner-art-2 { display: none !important; }
+  /* При открытой панели записи справа места нет: правило показа выше требует body:not(.panel-open). */
 }
 
 /* ---------- система просит меньше прозрачности: стекло становится плотным ---------- */
