@@ -359,6 +359,7 @@
   --o-gunner: image-set(url(themes/ocean/done-gunner.avif) type('image/avif'), url(themes/ocean/done-gunner.webp) type('image/webp'));
   --o-today: image-set(url(themes/ocean/today-stander.avif) type('image/avif'), url(themes/ocean/today-stander.webp) type('image/webp'));
   --o-street: image-set(url(themes/ocean/board-street.avif) type('image/avif'), url(themes/ocean/board-street.webp) type('image/webp'));
+  --o-party: image-set(url(themes/ocean/notes-party.avif) type('image/avif'), url(themes/ocean/notes-party.webp) type('image/webp'));
 }
 @media (min-width: 1100px) {
   :root[data-theme='ocean'] .app:has(.view.on:is([data-view='tasks'], [data-view='notes'], [data-view='calendar'], [data-view='journal'], [data-view='today'], [data-view='board'])):not(:has(.gate-posters)) .corner-art {
@@ -373,7 +374,11 @@
   /* «Задачи»: сидит с пакетом молока. */
   :root[data-theme='ocean'] .app:has(.view.on[data-view='tasks']) { --o-corner: var(--o-sitter); --o-corner-ratio: 610 / 640; --o-corner-h: clamp(180px, 36vh, 310px); }
   /* «Заметки»: стоит в полный рост — выше и уже. */
-  :root[data-theme='ocean'] .app:has(.view.on[data-view='notes']) { --o-corner: var(--o-stander); --o-corner-ratio: 245 / 720; --o-corner-h: clamp(260px, 58vh, 500px); }
+  /* «Заметки»: ночная вечеринка на пляже стеклянной карточкой-окном по низу, как улица в «Доске». */
+  :root[data-theme='ocean'] .app:has(.view.on[data-view='notes']) {
+    --o-corner: var(--o-party); --o-corner-ratio: auto; --o-corner-fit: cover; --o-corner-pos: center top;
+    --o-corner-left: calc(16rem + 0.75rem); --o-corner-right: 0.75rem; --o-corner-bottom: 0.75rem; --o-corner-w: auto; --o-corner-h: clamp(170px, 34vh, 300px);
+  }
   /* «Календарь»: прислонилась спиной к правой стенке окна, в просвете между календарём и стенкой.
      Ширина — ровно этот просвет (окно минус боковая панель минус колонка календаря); не влезает — прячется. */
   :root[data-theme='ocean'] .app:has(.view.on[data-view='calendar']) {
@@ -386,7 +391,7 @@
   }
   /* «Сегодня»: стоит слева, в просвете между боковой панелью и колонкой задач. */
   :root[data-theme='ocean'] .app:has(.view.on[data-view='today']) {
-    --o-corner: var(--o-today); --o-corner-ratio: 372 / 900; --o-corner-h: auto;
+    --o-corner: var(--o-stander); --o-corner-ratio: 245 / 720; --o-corner-h: auto;
     --o-corner-left: 16.5rem; --o-corner-right: auto; --o-corner-pos: left bottom;
     --o-corner-w: clamp(0px, calc((min(var(--win-w), 100vw - 2 * var(--gap-out)) - 16rem - var(--col)) / 2 + 1rem), 15rem);
   }
@@ -397,12 +402,12 @@
   }
   /* Карточка-окно: отступы и скругление как у панелей, стеклянная кромка и внутренняя тень — будто смотришь
      сквозь проём в стекле. Цвет сдвинут к закатной гамме темы (розово-коралловый слой, ниже контраст). */
-  :root[data-theme='ocean'] .app:has(.view.on[data-view='board']) .corner-art {
+  :root[data-theme='ocean'] .app:has(.view.on:is([data-view='board'], [data-view='notes'])) .corner-art {
     border-radius: 22px; overflow: hidden;
     box-shadow: 0 14px 34px rgba(120, 20, 80, 0.22);
   }
   /* Поверх картинки: закатный слой (мягкий свет) и стеклянная кромка с внутренней тенью. */
-  :root[data-theme='ocean'] .app:has(.view.on[data-view='board']) .corner-art::after {
+  :root[data-theme='ocean'] .app:has(.view.on:is([data-view='board'], [data-view='notes'])) .corner-art::after {
     content: ''; position: absolute; inset: 0; border-radius: inherit;
     background: linear-gradient(180deg, rgba(255, 110, 170, 0.55) 0%, rgba(255, 160, 120, 0.45) 100%);
     mix-blend-mode: soft-light;
