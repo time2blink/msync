@@ -358,13 +358,15 @@
   --o-leaner: image-set(url(themes/ocean/cal-leaner.avif) type('image/avif'), url(themes/ocean/cal-leaner.webp) type('image/webp'));
   --o-gunner: image-set(url(themes/ocean/done-gunner.avif) type('image/avif'), url(themes/ocean/done-gunner.webp) type('image/webp'));
   --o-today: image-set(url(themes/ocean/today-stander.avif) type('image/avif'), url(themes/ocean/today-stander.webp) type('image/webp'));
+  --o-street: image-set(url(themes/ocean/board-street.avif) type('image/avif'), url(themes/ocean/board-street.webp) type('image/webp'));
 }
 @media (min-width: 1100px) {
-  :root[data-theme='ocean'] .app:has(.view.on:is([data-view='tasks'], [data-view='notes'], [data-view='calendar'], [data-view='journal'], [data-view='today'])):not(:has(.gate-posters)) .corner-art {
+  :root[data-theme='ocean'] .app:has(.view.on:is([data-view='tasks'], [data-view='notes'], [data-view='calendar'], [data-view='journal'], [data-view='today'], [data-view='board'])):not(:has(.gate-posters)) .corner-art {
     display: block; position: absolute; z-index: 1; pointer-events: none;
     left: var(--o-corner-left, auto); right: var(--o-corner-right, 1.75rem); bottom: 0; width: var(--o-corner-w, auto); height: var(--o-corner-h, auto); max-height: 92%;
     aspect-ratio: var(--o-corner-ratio);
-    background: var(--o-corner) var(--o-corner-pos, right bottom) / contain no-repeat;
+    background: var(--o-corner) var(--o-corner-pos, right bottom) / var(--o-corner-fit, contain) no-repeat;
+    -webkit-mask-image: var(--o-corner-mask, none); mask-image: var(--o-corner-mask, none);
     filter: drop-shadow(0 10px 16px rgba(110, 15, 75, 0.3));
     transition: opacity 260ms ease, transform 260ms cubic-bezier(0.2, 0.8, 0.2, 1);
   }
@@ -388,6 +390,13 @@
     --o-corner-left: 16.5rem; --o-corner-right: auto; --o-corner-pos: left bottom;
     --o-corner-w: clamp(0px, calc((min(var(--win-w), 100vw - 2 * var(--gap-out)) - 16rem - var(--col)) / 2 + 1rem), 15rem);
   }
+  /* «Доска»: ночная улица полосой по низу окна, верх растворяется в стекле, нижние углы — по скруглению окна. */
+  :root[data-theme='ocean'] .app:has(.view.on[data-view='board']) {
+    --o-corner: var(--o-street); --o-corner-ratio: auto; --o-corner-fit: cover; --o-corner-pos: center 60%;
+    --o-corner-left: 16.75rem; --o-corner-right: 0px; --o-corner-w: auto; --o-corner-h: clamp(170px, 34vh, 300px);
+    --o-corner-mask: linear-gradient(180deg, transparent 0%, rgba(0, 0, 0, 0.55) 26%, #000 52%);
+  }
+  :root[data-theme='ocean'] .app:has(.view.on[data-view='board']) .corner-art { border-radius: 0 0 var(--win-r) 0; filter: none; }
   :root[data-theme='ocean'] body.panel-open .corner-art { --o-corner-right: calc(clamp(22rem, 30vw, 28rem) + 2.5rem); }
   :root[data-theme='ocean'] .corner-art.covered { opacity: 0; transform: translateY(24px); }
 }
