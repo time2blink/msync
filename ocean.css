@@ -236,14 +236,15 @@
   :root[data-theme='ocean'] .view { position: relative; isolation: isolate; overflow: hidden; }
   :root[data-theme='ocean'] .view[data-view='tasks'] { --o-plate: var(--o-plate-tasks); }
   :root[data-theme='ocean'] .view[data-view='today'] { --o-plate: var(--o-plate-today); }
-  :root[data-theme='ocean'] .view[data-view='board'] { --o-plate: var(--o-plate-board); }
+  /* Пепельница крупнее и прижата к правому нижнему углу, края могут обрезаться. */
+  :root[data-theme='ocean'] .view[data-view='board'] { --o-plate: var(--o-plate-board); --o-plate-size: auto 150%; --o-plate-pos: right -10px bottom -7px; }
   :root[data-theme='ocean'] .view[data-view='notes'] { --o-plate: var(--o-plate-notes); }
   :root[data-theme='ocean'] .view[data-view='tags'] { --o-plate: var(--o-plate-tags); }
   :root[data-theme='ocean'] .view[data-view='calendar'] { --o-plate: var(--o-plate-calendar); }
   :root[data-theme='ocean'] .view[data-view='journal'] { --o-plate: var(--o-plate-journal); }
   :root[data-theme='ocean'] .view.on::after {
     content: ''; position: absolute; inset: 0 0 0 auto; width: 58%; z-index: -1; pointer-events: none;
-    background: var(--o-plate) right center / cover no-repeat;
+    background: var(--o-plate) var(--o-plate-pos, right center) / var(--o-plate-size, cover) no-repeat;
     -webkit-mask-image: linear-gradient(90deg, transparent 0%, rgba(0, 0, 0, 0.6) 25%, #000 55%);
     mask-image: linear-gradient(90deg, transparent 0%, rgba(0, 0, 0, 0.6) 25%, #000 55%);
   }
