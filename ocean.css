@@ -429,6 +429,41 @@
   :root[data-theme='ocean'] .corner-art.covered { opacity: 0; transform: translateY(24px); }
 }
 
+/* ---------- окно «Новый спейс»: картинка во всё окно ----------
+   Девушка у неоновой вывески справа, слева размытые огни — на них стоят название, поле, цвета и кнопка.
+   Тёмная картинка: текст и поле светлые, слева лёгкое затемнение для читаемости. Окно в пропорции картинки 3:1,
+   если содержимое выше — растёт, картинка обрезается по краям. На телефоне обычное окно. */
+:root[data-theme='ocean'] {
+  --o-space-art: image-set(url(themes/ocean/space-sheet.avif) type('image/avif'), url(themes/ocean/space-sheet.webp) type('image/webp'));
+}
+@media (min-width: 760px) {
+  :root[data-theme='ocean'] .sheet:has(#sp-form) {
+    width: min(54rem, calc(100vw - 2rem)); aspect-ratio: 3 / 1; max-height: none;
+    padding: 1.6rem 2rem; justify-content: center; gap: 0.75rem;
+    background:
+      linear-gradient(90deg, rgba(34, 8, 52, 0.55) 0%, rgba(34, 8, 52, 0.3) 45%, rgba(34, 8, 52, 0) 62%),
+      var(--o-space-art) right center / cover no-repeat, #2a0f45;
+    -webkit-backdrop-filter: none; backdrop-filter: none;
+    box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.28), 0 30px 80px rgba(60, 0, 50, 0.45), 0 0 44px rgba(255, 61, 139, 0.35);
+  }
+  :root[data-theme='ocean'] .sheet:has(#sp-form) > :is(h2, form) { width: min(27rem, 52%); }
+  :root[data-theme='ocean'] .sheet:has(#sp-form) h2 {
+    font-family: 'Lobster O', 'Rubik V', cursive; font-weight: 400; font-size: 2.1rem; line-height: 1.1; color: #fff;
+    text-shadow: 0 2px 0 #a3125c, 0 0 18px rgba(255, 61, 139, 0.7);
+  }
+  :root[data-theme='ocean'] .sheet:has(#sp-form) input[name='name'] {
+    background: rgba(24, 6, 40, 0.5); color: #fff; border-color: rgba(255, 255, 255, 0.38);
+    -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px);
+  }
+  :root[data-theme='ocean'] .sheet:has(#sp-form) input[name='name']::placeholder { color: rgba(255, 255, 255, 0.72); }
+  :root[data-theme='ocean'] .sheet:has(#sp-form) input[name='name']:focus-visible { outline: none; border-color: #ff9ec4; box-shadow: 0 0 0 3px rgba(255, 61, 139, 0.5); }
+  :root[data-theme='ocean'] .sheet:has(#sp-form) .swatch.on { box-shadow: 0 0 0 2px #fff, 0 0 0 4px var(--c); }
+  :root[data-theme='ocean'] .sheet:has(#sp-form) .btn.danger { background: rgba(255, 255, 255, 0.14); color: #fff; border-color: rgba(255, 255, 255, 0.4); }
+  /* Крестик над неоновой вывеской: светлый на тёмном круге. */
+  :root[data-theme='ocean'] .sheet:has(#sp-form) .sheet-x { color: #fff; background: rgba(24, 6, 40, 0.45); border-radius: 50%; }
+  :root[data-theme='ocean'] .sheet:has(#sp-form) .sheet-x:hover { background: rgba(24, 6, 40, 0.7); }
+}
+
 /* ---------- система просит меньше прозрачности: стекло становится плотным ---------- */
 @media (prefers-reduced-transparency: reduce) {
   :root[data-theme='ocean'] { --o-glass: #fde8f1; --o-glass-side: #8a2468; --o-glass-card: #fff7fa; --o-blur: none; }
