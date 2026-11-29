@@ -665,9 +665,11 @@ import { mdEdit, mdIndent } from './md-edit.js';
   }
 
   // ---------- сейф ----------
+  // Постер в углу экрана сейфа: показывают только темы, которые его оформили (сейчас «Оушен-драйв»).
+  const gatePoster = '<div class="gate-poster" aria-hidden="true"></div>';
   function vaultGate() {
     if (!MS.vaultApi.exists()) {
-      return `
+      return gatePoster + `
         <form class="gate" data-gate="create">
           <span class="gate-ico">${icon('lock', 28)}</span>
           <h2>Создайте сейф</h2>
@@ -678,7 +680,7 @@ import { mdEdit, mdIndent } from './md-edit.js';
           <button class="btn primary big">Создать сейф</button>
         </form>`;
     }
-    return `
+    return gatePoster + `
       <form class="gate" data-gate="unlock">
         <span class="gate-ico">${icon('lock', 28)}</span>
         <h2>Сейф заблокирован</h2>
