@@ -389,9 +389,9 @@
   :root[data-theme='ocean'] .app:has(.view.on[data-view='journal']) {
     --o-corner: var(--o-gunner); --o-corner-ratio: 496 / 900; --o-corner-right: 0px; --o-corner-h: clamp(260px, 62vh, 540px);
   }
-  /* «Сегодня»: стоит слева, в просвете между боковой панелью и колонкой задач. */
+  /* «Сегодня»: две девушки по бокам колонки задач — слева в просвете у боковой панели, справа у стенки окна. */
   :root[data-theme='ocean'] .app:has(.view.on[data-view='today']) {
-    --o-corner: var(--o-stander); --o-corner-ratio: 245 / 720; --o-corner-h: auto;
+    --o-corner: var(--o-today); --o-corner-ratio: 372 / 900; --o-corner-h: auto;
     --o-corner-left: 16.5rem; --o-corner-right: auto; --o-corner-pos: left bottom;
     --o-corner-w: clamp(0px, calc((min(var(--win-w), 100vw - 2 * var(--gap-out)) - 16rem - var(--col)) / 2 + 1rem), 15rem);
   }
@@ -417,6 +417,13 @@
   }
   :root[data-theme='ocean'] body.panel-open .corner-art { --o-corner-right: calc(clamp(22rem, 30vw, 28rem) + 2.5rem); }
   :root[data-theme='ocean'] .corner-art.covered { opacity: 0; transform: translateY(24px); }
+  /* Вторая картинка — только в «Сегодня»: справа, зеркально левой. */
+  :root[data-theme='ocean'] .corner-art-2 { display: none !important; }
+  :root[data-theme='ocean'] .app:has(.view.on[data-view='today']):not(:has(.gate-posters)) .corner-art-2 {
+    display: block !important; left: auto; right: 1.25rem; --o-corner: var(--o-stander); --o-corner-ratio: 245 / 720; --o-corner-pos: right bottom;
+  }
+  /* Открыта панель записи — справа места нет. */
+  :root[data-theme='ocean'] body.panel-open .corner-art-2 { display: none !important; }
 }
 
 /* ---------- система просит меньше прозрачности: стекло становится плотным ---------- */

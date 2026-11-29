@@ -848,8 +848,10 @@ import { mdEdit, mdIndent } from './md-edit.js';
   // Картинка в углу раздела (если тема её показывает) прячется, как только на неё наезжает
   // содержимое списка: при длинном списке, прокрутке, открытой панели или узком окне.
   function cornerArt() {
-    const el = $('#corner-art');
-    if (!el || getComputedStyle(el).display === 'none') return;
+    $$('.corner-art').forEach(cornerArtOne);
+  }
+  function cornerArtOne(el) {
+    if (getComputedStyle(el).display === 'none') return;
     const r = el.getBoundingClientRect();
     // Ряд кнопок «Добавить список» не в счёт: кнопки слева, фигура справа и пропускает клики сквозь себя.
     // Сетка заметок шире самих карточек: считаем по карточкам, а не по всей сетке.
