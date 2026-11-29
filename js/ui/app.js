@@ -946,7 +946,8 @@ import { mdEdit, mdIndent } from './md-edit.js';
         <button class="btn danger" id="ts-del">${icon('trash', 16)} Удалить задачу</button>
         <span class="grow"></span>
         <button class="btn primary" data-close>Готово</button>
-      </div>`,
+      </div>
+      <div class="panel-art" aria-hidden="true"></div>`,
     (sh) => {
       $('#ts-title', sh).addEventListener('input', (e) => { t.title = oneLine(e.target.value).trim() || t.title; save(); });
       $('#ts-title', sh).addEventListener('keydown', titleEnter);

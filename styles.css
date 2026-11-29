@@ -488,6 +488,8 @@ input:focus-visible, textarea:focus-visible, select:focus-visible { outline-offs
 .gate-posters { display: none; }
 /* Картинка в углу раздела — только в темах, которые её оформили. */
 .corner-art { display: none; }
+/* Картинка внизу панели задачи — только в темах, которые её оформили. */
+.panel-art { display: none; }
 .gate-ico {
   align-self: center; display: grid; place-items: center; width: 4.2rem; height: 4.2rem; border-radius: 1.3rem;
   background: var(--accent); color: #fff; margin-bottom: 0.4rem;
