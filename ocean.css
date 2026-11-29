@@ -457,8 +457,21 @@
   }
   :root[data-theme='ocean'] .sheet:has(#sp-form) input[name='name']::placeholder { color: rgba(255, 255, 255, 0.72); }
   :root[data-theme='ocean'] .sheet:has(#sp-form) input[name='name']:focus-visible { outline: none; border-color: #ff9ec4; box-shadow: 0 0 0 3px rgba(255, 61, 139, 0.5); }
-  :root[data-theme='ocean'] .sheet:has(#sp-form) .swatch.on { box-shadow: 0 0 0 2px #fff, 0 0 0 4px var(--c); }
+  /* Цвета — неоновые кольца в цвет кружка: тёмный зазор, светящаяся обводка, ореол. Выбранный — белое кольцо и ореол ярче. */
+  :root[data-theme='ocean'] .sheet:has(#sp-form) .swatches { gap: 1rem; padding: 0.4rem 0.3rem; }
+  :root[data-theme='ocean'] .sheet:has(#sp-form) .swatch {
+    box-shadow: 0 0 0 3px rgba(24, 6, 40, 0.55), 0 0 0 5px color-mix(in srgb, var(--c) 55%, #fff), 0 0 12px 5px var(--c), 0 0 26px 6px color-mix(in srgb, var(--c) 60%, transparent);
+  }
+  :root[data-theme='ocean'] .sheet:has(#sp-form) .swatch.on {
+    box-shadow: 0 0 0 3px rgba(24, 6, 40, 0.55), 0 0 0 5px #fff, 0 0 16px 8px var(--c), 0 0 34px 10px color-mix(in srgb, var(--c) 60%, transparent);
+  }
+  /* Кнопка создания — слева, под полем, а не у правого края колонки. */
+  :root[data-theme='ocean'] .sheet:has(#sp-form) .sheet-foot .grow { display: none; }
   :root[data-theme='ocean'] .sheet:has(#sp-form) .btn.danger { background: rgba(255, 255, 255, 0.14); color: #fff; border-color: rgba(255, 255, 255, 0.4); }
+  /* За окном спейса весь экран уходит в ночную темноту, окно светится на ней. */
+  :root[data-theme='ocean'] body:has(#sheet #sp-form) .scrim {
+    background: rgba(18, 4, 30, 0.72); -webkit-backdrop-filter: blur(3px); backdrop-filter: blur(3px);
+  }
   /* Крестик над неоновой вывеской: светлый на тёмном круге. */
   :root[data-theme='ocean'] .sheet:has(#sp-form) .sheet-x { color: #fff; background: rgba(24, 6, 40, 0.45); border-radius: 50%; }
   :root[data-theme='ocean'] .sheet:has(#sp-form) .sheet-x:hover { background: rgba(24, 6, 40, 0.7); }
