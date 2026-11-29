@@ -262,32 +262,49 @@
   :root[data-theme='ocean'] :is(.note, .card):hover { transform: translateY(-2px); transition-duration: 180ms; }
 }
 
-/* ---------- экран сейфа: постер в нижнем левом углу ----------
-   Открытка в белой рамке с розовым свечением, чуть наклонена; под курсором выпрямляется и приподнимается.
-   Только на ноутбуке: на узком экране постер закрыл бы форму пароля. */
-:root[data-theme='ocean'] { --o-vault-poster: image-set(url(themes/ocean/vault-poster.avif) type('image/avif'), url(themes/ocean/vault-poster.webp) type('image/webp')); }
+/* ---------- экран сейфа: открытки по углам ----------
+   Слева веером две открытки, справа одна, наклонена в другую сторону. Белая рамка, розовое свечение;
+   под курсором открытка выпрямляется и выходит вперёд, при открытии сейфа выезжают по очереди.
+   У девушек на прозрачном фоне подложка — закатный градиент. Только на ноутбуке: на узком экране
+   открытки закрыли бы форму пароля. */
+:root[data-theme='ocean'] {
+  --o-poster-1: image-set(url(themes/ocean/vault-poster.avif) type('image/avif'), url(themes/ocean/vault-poster.webp) type('image/webp'));
+  --o-poster-2: image-set(url(themes/ocean/vault-poster-2.avif) type('image/avif'), url(themes/ocean/vault-poster-2.webp) type('image/webp'));
+  --o-poster-3: image-set(url(themes/ocean/vault-poster-3.avif) type('image/avif'), url(themes/ocean/vault-poster-3.webp) type('image/webp'));
+  --o-poster-sky: linear-gradient(180deg, #2a0f45 0%, #6d1a63 55%, #e0447a 85%, #ff9a6b 100%);
+}
 @media (min-width: 1100px) {
-  :root[data-theme='ocean'] .main:has(.gate-poster) { position: relative; }
-  :root[data-theme='ocean'] .gate-poster {
-    display: block; position: absolute; z-index: 2; left: 3.25rem; bottom: 2rem;
-    width: clamp(150px, 14vw, 230px); aspect-ratio: 2 / 3;
-    background: var(--o-vault-poster) center / cover no-repeat;
+  :root[data-theme='ocean'] .main:has(.gate-posters) { position: relative; }
+  :root[data-theme='ocean'] .gate-posters { display: block; position: absolute; inset: 0; pointer-events: none; }
+  :root[data-theme='ocean'] .gp {
+    /* Ширина подобрана так, чтобы веер слева помещался между краем окна и формой пароля на 1366 и шире. */
+    position: absolute; bottom: 2rem; width: clamp(130px, 11vw, 190px); aspect-ratio: 2 / 3; pointer-events: auto;
     border: 5px solid #fff; border-radius: 18px;
     box-shadow: 0 18px 40px rgba(90, 10, 60, 0.35), 0 0 0 1px rgba(255, 61, 139, 0.35), 0 0 30px rgba(255, 61, 139, 0.45);
-    transform: rotate(-6deg); transform-origin: 30% 100%;
+    transform-origin: 50% 100%;
     transition: transform 220ms cubic-bezier(0.2, 0.8, 0.2, 1), box-shadow 220ms;
   }
+  :root[data-theme='ocean'] .gp-1 { left: 3.25rem; z-index: 3; --rot: -6deg; background: var(--o-poster-1) center / cover no-repeat; }
+  :root[data-theme='ocean'] .gp-2 { left: calc(3.25rem + clamp(50px, 4.5vw, 80px)); bottom: 2.8rem; z-index: 2; --rot: 7deg; background: var(--o-poster-2) left -1.7rem bottom / auto 100% no-repeat, var(--o-poster-sky); } /* сдвинута влево: обрезанная нога уходит за переднюю открытку */
+  :root[data-theme='ocean'] .gp-3 { right: 3.25rem; z-index: 3; --rot: 6deg; background: var(--o-poster-3) center bottom / cover no-repeat, var(--o-poster-sky); }
+  :root[data-theme='ocean'] .gp { transform: rotate(var(--rot)); }
   @media (hover: hover) and (pointer: fine) {
-    :root[data-theme='ocean'] .gate-poster:hover {
-      transform: rotate(-2deg) translateY(-6px) scale(1.03);
+    :root[data-theme='ocean'] .gp:hover {
+      z-index: 4; transform: rotate(calc(var(--rot) / 3)) translateY(-8px) scale(1.04);
       box-shadow: 0 24px 50px rgba(90, 10, 60, 0.4), 0 0 0 1px rgba(255, 61, 139, 0.5), 0 0 40px rgba(255, 61, 139, 0.6);
     }
   }
   @media (prefers-reduced-motion: no-preference) {
-    :root[data-theme='ocean'] .gate-poster { animation: o-poster-in 650ms cubic-bezier(0.22, 1, 0.36, 1) both; }
+    :root[data-theme='ocean'] .gp { animation: o-poster-in 650ms cubic-bezier(0.22, 1, 0.36, 1) both; }
+    :root[data-theme='ocean'] .gp-2 { animation-delay: 90ms; }
+    :root[data-theme='ocean'] .gp-3 { animation-delay: 180ms; }
   }
 }
-@keyframes o-poster-in { from { opacity: 0; transform: translateY(40px) rotate(-14deg); } }
+/* Узкий ноутбук: для веера слева не хватает места, вторая открытка закрыла бы форму пароля. */
+@media (min-width: 1100px) and (max-width: 1279px) {
+  :root[data-theme='ocean'] .gp-2 { display: none; }
+}
+@keyframes o-poster-in { from { opacity: 0; transform: translateY(40px) rotate(calc(var(--rot) * 2.2)); } }
 
 /* ---------- система просит меньше прозрачности: стекло становится плотным ---------- */
 @media (prefers-reduced-transparency: reduce) {
