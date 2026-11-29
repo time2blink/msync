@@ -226,6 +226,19 @@
     mask-composite: intersect;
     opacity: 0.2;
   }
+  /* «Сегодня» и «Теги»: свои силуэты вместо пальм, чтобы в разделах было разное (маски WebP). */
+  :root[data-theme='ocean'] .app:has(.view.on:is([data-view='today'], [data-view='tags']))::after {
+    left: 16rem; right: 0; width: auto; height: 46%;
+    background: linear-gradient(180deg, #ff6aa8, #b8327a);
+    -webkit-mask: linear-gradient(180deg, transparent 0%, #000 40%), var(--o-sil) center bottom / contain no-repeat;
+    -webkit-mask-composite: source-in;
+    mask: linear-gradient(180deg, transparent 0%, #000 40%), var(--o-sil) center bottom / contain no-repeat;
+    mask-composite: intersect;
+    opacity: 0.18;
+  }
+  /* «Сегодня»: диджей по центру, между двумя девушками. «Теги»: толпа на пляже. */
+  :root[data-theme='ocean'] .app:has(.view.on[data-view='today']) { --o-sil: url(themes/ocean/sil-dj.webp); }
+  :root[data-theme='ocean'] .app:has(.view.on[data-view='tags']) { --o-sil: url(themes/ocean/sil-party.webp); }
   /* Панель записи — отдельная стеклянная карточка, по высоте окна за вычетом отступов. */
   :root[data-theme='ocean'] .panel:not([hidden]) { height: auto; align-self: stretch; }
 }
