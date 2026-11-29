@@ -852,7 +852,9 @@ import { mdEdit, mdIndent } from './md-edit.js';
     if (!el || getComputedStyle(el).display === 'none') return;
     const r = el.getBoundingClientRect();
     // Ряд кнопок «Добавить список» не в счёт: кнопки слева, фигура справа и пропускает клики сквозь себя.
-    const hit = [...$('#content').children].filter((c) => !c.matches('.row-actions')).some((c) => {
+    // Сетка заметок шире самих карточек: считаем по карточкам, а не по всей сетке.
+    const hit = [...$('#content').children].filter((c) => !c.matches('.row-actions'))
+      .flatMap((c) => (c.matches('.notes') ? [...c.children] : [c])).some((c) => {
       const b = c.getBoundingClientRect();
       return b.width && b.height && b.right > r.left && b.left < r.right && b.bottom > r.top && b.top < r.bottom;
     });
