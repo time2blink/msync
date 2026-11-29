@@ -216,6 +216,16 @@
     -webkit-mask: url(themes/ocean/palms.webp) left bottom / contain no-repeat; mask: url(themes/ocean/palms.webp) left bottom / contain no-repeat;
     opacity: 0.16;
   }
+  /* «Сделано»: вместо пальм — карта города (маска WebP 98 КБ), сверху растворяется в стекле. */
+  :root[data-theme='ocean'] .app:has(.view.on[data-view='journal'])::after {
+    left: 16rem; right: 0; width: auto; height: 58%;
+    background: linear-gradient(180deg, #ff6aa8, #b8327a);
+    -webkit-mask: linear-gradient(180deg, transparent 0%, #000 45%), url(themes/ocean/done-map.webp) center bottom / cover no-repeat;
+    -webkit-mask-composite: source-in;
+    mask: linear-gradient(180deg, transparent 0%, #000 45%), url(themes/ocean/done-map.webp) center bottom / cover no-repeat;
+    mask-composite: intersect;
+    opacity: 0.2;
+  }
   /* Панель записи — отдельная стеклянная карточка, по высоте окна за вычетом отступов. */
   :root[data-theme='ocean'] .panel:not([hidden]) { height: auto; align-self: stretch; }
 }
@@ -347,13 +357,14 @@
   --o-stander: image-set(url(themes/ocean/notes-stander.avif) type('image/avif'), url(themes/ocean/notes-stander.webp) type('image/webp'));
   --o-leaner: image-set(url(themes/ocean/cal-leaner.avif) type('image/avif'), url(themes/ocean/cal-leaner.webp) type('image/webp'));
   --o-gunner: image-set(url(themes/ocean/done-gunner.avif) type('image/avif'), url(themes/ocean/done-gunner.webp) type('image/webp'));
+  --o-today: image-set(url(themes/ocean/today-stander.avif) type('image/avif'), url(themes/ocean/today-stander.webp) type('image/webp'));
 }
 @media (min-width: 1100px) {
-  :root[data-theme='ocean'] .app:has(.view.on:is([data-view='tasks'], [data-view='notes'], [data-view='calendar'], [data-view='journal'])):not(:has(.gate-posters)) .corner-art {
+  :root[data-theme='ocean'] .app:has(.view.on:is([data-view='tasks'], [data-view='notes'], [data-view='calendar'], [data-view='journal'], [data-view='today'])):not(:has(.gate-posters)) .corner-art {
     display: block; position: absolute; z-index: 1; pointer-events: none;
-    right: var(--o-corner-right, 1.75rem); bottom: 0; width: var(--o-corner-w, auto); height: var(--o-corner-h, auto); max-height: 92%;
+    left: var(--o-corner-left, auto); right: var(--o-corner-right, 1.75rem); bottom: 0; width: var(--o-corner-w, auto); height: var(--o-corner-h, auto); max-height: 92%;
     aspect-ratio: var(--o-corner-ratio);
-    background: var(--o-corner) right bottom / contain no-repeat;
+    background: var(--o-corner) var(--o-corner-pos, right bottom) / contain no-repeat;
     filter: drop-shadow(0 10px 16px rgba(110, 15, 75, 0.3));
     transition: opacity 260ms ease, transform 260ms cubic-bezier(0.2, 0.8, 0.2, 1);
   }
@@ -370,6 +381,12 @@
   /* «Сделано»: картинка обрезана справа — ставим срезом вплотную к стенке окна, будто она уходит за край. */
   :root[data-theme='ocean'] .app:has(.view.on[data-view='journal']) {
     --o-corner: var(--o-gunner); --o-corner-ratio: 496 / 900; --o-corner-right: 0px; --o-corner-h: clamp(260px, 62vh, 540px);
+  }
+  /* «Сегодня»: стоит слева, в просвете между боковой панелью и колонкой задач. */
+  :root[data-theme='ocean'] .app:has(.view.on[data-view='today']) {
+    --o-corner: var(--o-today); --o-corner-ratio: 372 / 900; --o-corner-h: auto;
+    --o-corner-left: 16.5rem; --o-corner-right: auto; --o-corner-pos: left bottom;
+    --o-corner-w: clamp(0px, calc((min(var(--win-w), 100vw - 2 * var(--gap-out)) - 16rem - var(--col)) / 2 + 1rem), 15rem);
   }
   :root[data-theme='ocean'] body.panel-open .corner-art { --o-corner-right: calc(clamp(22rem, 30vw, 28rem) + 2.5rem); }
   :root[data-theme='ocean'] .corner-art.covered { opacity: 0; transform: translateY(24px); }
