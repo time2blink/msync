@@ -471,9 +471,13 @@ import { mdEdit, mdIndent } from './md-edit.js';
     return `<div class="tagbar">${chips}</div>${body}`;
   }
 
+  // Номер обложки заметки (0–11) для тем с картинками: считается из id, поэтому у заметки всегда одна и та же
+  // обложка, как бы ни менялся порядок списка. Темы без обложек этот атрибут не используют.
+  const coverOf = (id) => { let h = 0; for (const ch of String(id)) h = (h * 31 + ch.charCodeAt(0)) >>> 0; return h % 12; };
+
   function noteCard(n) {
     return `
-      <article class="note" data-id="${esc(n.id)}">
+      <article class="note" data-id="${esc(n.id)}" data-cover="${coverOf(n.id)}">
         <button class="note-open" data-act="open-note">
           <h3>${esc(n.title || 'Без названия')}</h3>
           <p class="${isVault() ? 'veiled' : ''}">${esc(F().mdToText(n.body).slice(0, 240))}</p>
@@ -490,7 +494,7 @@ import { mdEdit, mdIndent } from './md-edit.js';
     return `
       <div class="row-actions"><button class="btn primary" data-act="new-note">${icon('plus', 16)} Новая заметка</button></div>
       ${notes.length ? `<div class="notes">${notes.map((n) => `
-        <article class="note" data-id="${esc(n.id)}">
+        <article class="note" data-id="${esc(n.id)}" data-cover="${coverOf(n.id)}">
           <button class="note-open" data-act="open-note">
             <h3>${esc(n.title || 'Без названия')}</h3>
             <p class="${isVault() ? 'veiled' : ''}">${esc(F().mdToText(n.body).slice(0, 240))}</p>
@@ -643,7 +647,7 @@ import { mdEdit, mdIndent } from './md-edit.js';
       ${tasks.length ? `<section class="list"><header class="list-head"><h3>Задачи</h3><span class="count">${tasks.length}</span></header>
         <ul class="tasks">${tasks.map((t) => taskRow(t, { plain: true, list: lists[t.listId] })).join('')}</ul></section>` : ''}
       ${notes.length ? `<div class="notes">${notes.map((n) => `
-        <article class="note" data-id="${esc(n.id)}"><button class="note-open" data-act="open-note">
+        <article class="note" data-id="${esc(n.id)}" data-cover="${coverOf(n.id)}"><button class="note-open" data-act="open-note">
           <h3>${esc(n.title || 'Без названия')}</h3><p>${esc(F().mdToText(n.body).slice(0, 240))}</p></button>
           <footer><span>${ago(n.updatedAt)}</span></footer></article>`).join('')}</div>` : ''}`;
   }
@@ -1238,6 +1242,7 @@ import { mdEdit, mdIndent } from './md-edit.js';
     ['apple-dark', 'Обсидиан', ['#000000', '#1c1c1e', '#ffffff', '#4b5bdb']],
     ['vice', 'Майами', ['#150c26', '#21143a', '#fbf2ff', '#ff3d8b']],
     ['vice-light', 'Закат', ['#fff4ec', '#fffbf8', '#2b1442', '#ff7a63']],
+    ['ocean', 'Оушен-драйв', ['#f7a1c4', '#fff0f6', '#3a1238', '#16c7c0']],
   ];
   const readTheme = () => { try { return localStorage.getItem('msync-theme') || 'auto'; } catch { return 'auto'; } };
   // Темы neon* («Неон», «Хром»): строка состояния телефона и рамка окна браузера — под цвет фона темы.
@@ -1257,8 +1262,8 @@ import { mdEdit, mdIndent } from './md-edit.js';
       paintTimer = setTimeout(apply, 480);
       return;
     }
-    if (theme && (theme.startsWith('neon') || theme.startsWith('vice'))) {
-      const c = { neon: '#08070f', 'neon-light': '#d9d8e5', vice: '#150c26', 'vice-light': '#fff4ec' }[theme] || '#08070f';
+    if (theme && (theme.startsWith('neon') || theme.startsWith('vice') || theme === 'ocean')) {
+      const c = { neon: '#08070f', 'neon-light': '#d9d8e5', vice: '#150c26', 'vice-light': '#fff4ec', ocean: '#c2407e' }[theme] || '#08070f';
       metas.forEach((m) => { if (!m.dataset.def) m.dataset.def = m.content; m.content = c; });
       return;
     }
