@@ -1236,6 +1236,8 @@ import { mdEdit, mdIndent } from './md-edit.js';
     ['material-dark', 'Графит', ['#1e1f24', '#131418', '#e4e2e8', '#b9c3ff']],
     ['apple', 'Стекло', ['#f2f2f7', '#ffffff', '#000000', '#4b5bdb']],
     ['apple-dark', 'Обсидиан', ['#000000', '#1c1c1e', '#ffffff', '#4b5bdb']],
+    ['vice', 'Майами', ['#150c26', '#21143a', '#fbf2ff', '#ff3d8b']],
+    ['vice-light', 'Закат', ['#fff4ec', '#fffbf8', '#2b1442', '#ff7a63']],
   ];
   const readTheme = () => { try { return localStorage.getItem('msync-theme') || 'auto'; } catch { return 'auto'; } };
   // Темы neon* («Неон», «Хром»): строка состояния телефона и рамка окна браузера — под цвет фона темы.
@@ -1255,8 +1257,8 @@ import { mdEdit, mdIndent } from './md-edit.js';
       paintTimer = setTimeout(apply, 480);
       return;
     }
-    if (theme && theme.startsWith('neon')) {
-      const c = theme.endsWith('-light') ? '#d9d8e5' : '#08070f';
+    if (theme && (theme.startsWith('neon') || theme.startsWith('vice'))) {
+      const c = { neon: '#08070f', 'neon-light': '#d9d8e5', vice: '#150c26', 'vice-light': '#fff4ec' }[theme] || '#08070f';
       metas.forEach((m) => { if (!m.dataset.def) m.dataset.def = m.content; m.content = c; });
       return;
     }
