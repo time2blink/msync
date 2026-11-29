@@ -841,8 +841,22 @@ import { mdEdit, mdIndent } from './md-edit.js';
   // Строка открытой записи подсвечена, чтобы было видно, что показано справа.
   function markOpenRow() {
     $$('#content .is-open').forEach((el) => el.classList.remove('is-open'));
-    if (!panelId) return;
-    $$(`#content [data-id="${CSS.escape(panelId)}"]`).forEach((el) => el.classList.add('is-open'));
+    if (panelId) $$(`#content [data-id="${CSS.escape(panelId)}"]`).forEach((el) => el.classList.add('is-open'));
+    requestAnimationFrame(cornerArt);
+  }
+
+  // Картинка в углу раздела (если тема её показывает) прячется, как только на неё наезжает
+  // содержимое списка: при длинном списке, прокрутке, открытой панели или узком окне.
+  function cornerArt() {
+    const el = $('#corner-art');
+    if (!el || getComputedStyle(el).display === 'none') return;
+    const r = el.getBoundingClientRect();
+    // Ряд кнопок «Добавить список» не в счёт: кнопки слева, фигура справа и пропускает клики сквозь себя.
+    const hit = [...$('#content').children].filter((c) => !c.matches('.row-actions')).some((c) => {
+      const b = c.getBoundingClientRect();
+      return b.width && b.height && b.right > r.left && b.left < r.right && b.bottom > r.top && b.top < r.bottom;
+    });
+    el.classList.toggle('covered', hit);
   }
 
   let sheetClose = null;
@@ -1634,6 +1648,8 @@ import { mdEdit, mdIndent } from './md-edit.js';
     document.addEventListener('pointerdown', (e) => { if (ctxOpen() && !m.contains(e.target)) closeCtx(false); }, true);
     window.addEventListener('blur', () => closeCtx(false));
     window.addEventListener('resize', () => closeCtx(false));
+    window.addEventListener('resize', cornerArt, { passive: true });
+    $('.main').addEventListener('scroll', cornerArt, { passive: true });
     document.addEventListener('scroll', () => closeCtx(false), true);
   }
 
