@@ -486,6 +486,39 @@
   :root[data-theme='ocean'] .sheet:has(#sp-form) .sheet-x:hover { background: rgba(24, 6, 40, 0.7); }
 }
 
+/* ---------- страница общей ссылки: шапка с картинкой ----------
+   Верх карточки — картинка во всю ширину: девушка справа, на размытых огнях слева название и срок ссылки
+   белым. Текст заметки ниже, на светлой карточке. Картинок две, какую показать, решает share-view.js
+   (data-art), у одной ссылки всегда одна. На телефоне картинка — полоса над названием. */
+:root[data-theme='ocean'] {
+  --o-share-1: image-set(url(themes/ocean/share-blouse.avif) type('image/avif'), url(themes/ocean/share-blouse.webp) type('image/webp'));
+  --o-share-2: image-set(url(themes/ocean/share-lollipop.avif) type('image/avif'), url(themes/ocean/share-lollipop.webp) type('image/webp'));
+}
+:root[data-theme='ocean'] .share { --share-pad: clamp(1.25rem, 3vw, 2.25rem); overflow: hidden; }
+:root[data-theme='ocean'] .share-head { --o-share-art: var(--o-share-1); margin: calc(-1 * var(--share-pad)) calc(-1 * var(--share-pad)) 1.5rem; }
+:root[data-theme='ocean'] .share-head[data-art='2'] { --o-share-art: var(--o-share-2); }
+@media (min-width: 640px) {
+  :root[data-theme='ocean'] .share-head {
+    aspect-ratio: 3 / 1; padding: var(--share-pad); display: flex; flex-direction: column; justify-content: center;
+    background:
+      linear-gradient(90deg, rgba(34, 8, 52, 0.55) 0%, rgba(34, 8, 52, 0.28) 45%, rgba(34, 8, 52, 0) 62%),
+      var(--o-share-art) right center / cover no-repeat, #2a0f45;
+  }
+  :root[data-theme='ocean'] .share-head > * { max-width: 50%; }
+  :root[data-theme='ocean'] .share-head .share-title {
+    font-family: 'Lobster O', 'Rubik V', cursive; font-weight: 400; letter-spacing: 0; font-size: clamp(1.9rem, 4vw, 2.6rem);
+    color: #fff; text-shadow: 0 2px 0 #a3125c, 0 0 18px rgba(255, 61, 139, 0.7); overflow-wrap: anywhere;
+  }
+  :root[data-theme='ocean'] .share-head .share-meta { color: rgba(255, 255, 255, 0.88); margin-bottom: 0; }
+}
+@media (max-width: 639px) {
+  :root[data-theme='ocean'] .share-head::before {
+    content: ''; display: block; aspect-ratio: 3 / 1; margin-bottom: 1.1rem;
+    background: var(--o-share-art) right center / cover no-repeat, #2a0f45;
+  }
+  :root[data-theme='ocean'] .share-head > * { padding-inline: var(--share-pad); }
+}
+
 /* ---------- система просит меньше прозрачности: стекло становится плотным ---------- */
 @media (prefers-reduced-transparency: reduce) {
   :root[data-theme='ocean'] { --o-glass: #fde8f1; --o-glass-side: #8a2468; --o-glass-card: #fff7fa; --o-blur: none; }

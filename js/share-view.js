@@ -34,9 +34,13 @@ function render(note) {
   if (/^#[0-9a-f]{6}$/i.test(note.accent || '')) document.documentElement.style.setProperty('--accent', note.accent);
   const title = note.title || 'Без названия';
   document.title = title;
+  // Шапка — отдельный блок: тема «Оушен-драйв» ставит в неё картинку (одну из двух, у одной ссылки всегда одну и ту же).
+  const art = 1 + (Math.abs(Math.floor(Number(note.exp) || 0)) % 2);
   show(`
-    <h1 class="share-title">${esc(title)}</h1>
-    <p class="share-meta">${link.once ? 'Заметка удалена с сервера: по этой ссылке её больше не открыть. Скопируйте нужное сейчас.' : `Только чтение. Ссылка действует до ${esc(when(note.exp))}.`}</p>
+    <header class="share-head" data-art="${art}">
+      <h1 class="share-title">${esc(title)}</h1>
+      <p class="share-meta">${link.once ? 'Заметка удалена с сервера: по этой ссылке её больше не открыть. Скопируйте нужное сейчас.' : `Только чтение. Ссылка действует до ${esc(when(note.exp))}.`}</p>
+    </header>
     <div class="md-view share-body">${mdToHtml(note.body)}</div>
     <div class="share-foot"><button class="btn" id="copy">Скопировать текст</button></div>`);
   // Ссылки на другие заметки и картинки отправителя здесь не открываются: показываем их как текст.
