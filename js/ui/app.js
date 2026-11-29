@@ -471,9 +471,20 @@ import { mdEdit, mdIndent } from './md-edit.js';
     return `<div class="tagbar">${chips}</div>${body}`;
   }
 
-  // Номер обложки заметки (0–11) для тем с картинками: считается из id, поэтому у заметки всегда одна и та же
+  // Номер обложки заметки (0–17) для тем с картинками: считается из id, поэтому у заметки всегда одна и та же
   // обложка, как бы ни менялся порядок списка. Темы без обложек этот атрибут не используют.
-  const coverOf = (id) => { let h = 0; for (const ch of String(id)) h = (h * 31 + ch.charCodeAt(0)) >>> 0; return h % 12; };
+  const coverOf = (id) => { let h = 0; for (const ch of String(id)) h = (h * 31 + ch.charCodeAt(0)) >>> 0; return h % 18; };
+  // Обложки для сетки заметок: соседние карточки (рядом, одна под другой и по диагонали в две колонки) не повторяются.
+  // Совпавший номер сдвигается на следующий, поэтому у заметки обложка меняется, только если меняются соседи.
+  function coversFor(list) {
+    const out = new Map(), last = [];
+    for (const n of list) {
+      let c = coverOf(n.id);
+      for (let k = 0; k < 18 && last.includes(c); k++) c = (c + 1) % 18;
+      out.set(n.id, c); last.push(c); if (last.length > 3) last.shift();
+    }
+    return out;
+  }
 
   function noteCard(n) {
     return `
@@ -491,10 +502,11 @@ import { mdEdit, mdIndent } from './md-edit.js';
   // ---------- заметки ----------
   function notesView(doc) {
     const notes = F().sortNotes(S.items(doc, 'note'));
+    const covers = coversFor(notes);
     return `
       <div class="row-actions"><button class="btn primary" data-act="new-note">${icon('plus', 16)} Новая заметка</button></div>
       ${notes.length ? `<div class="notes">${notes.map((n) => `
-        <article class="note" data-id="${esc(n.id)}" data-cover="${coverOf(n.id)}">
+        <article class="note" data-id="${esc(n.id)}" data-cover="${covers.get(n.id)}">
           <button class="note-open" data-act="open-note">
             <h3>${esc(n.title || 'Без названия')}</h3>
             <p class="${isVault() ? 'veiled' : ''}">${esc(F().mdToText(n.body).slice(0, 240))}</p>

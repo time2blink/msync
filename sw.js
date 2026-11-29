@@ -1,5 +1,5 @@
 // Оболочка приложения: сначала сеть (чтобы обновления приходили сразу), без сети — из кэша.
-const CACHE = 'msync-shell-v19';
+const CACHE = 'msync-shell-v20';
 const SHELL = ['./', 'index.html', 'styles.css', 'neon.css', 'material.css', 'apple.css', 'vice.css', 'ocean.css', 'icon.svg', 'manifest.webmanifest', 'js/boot.js', 'js/core/crypto.js', 'js/core/days.js', 'js/core/features.js', 'js/core/history.js', 'js/core/images.js', 'js/core/share.js', 'js/core/spring.js', 'js/core/state.js', 'js/core/store.js', 'js/core/sync.js', 'js/core/time.js', 'js/ui/app.js', 'js/ui/ripple.js', 'js/ui/md-edit.js'];
 
 self.addEventListener('install', (e) => {

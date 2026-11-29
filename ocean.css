@@ -21,8 +21,8 @@
   /* ---------- картинки ---------- */
   /* Фон: AVIF (118 КБ), для браузеров без AVIF — WebP (198 КБ). Исходник 2 МБ лежит в design/ocean/raw. */
   --o-bg: image-set(url(themes/ocean/bg-desktop.avif) type('image/avif'), url(themes/ocean/bg-desktop.webp) type('image/webp'));
-  /* Телефон: пока та же картинка, сдвинутая к солнцу; придёт вертикальная — встанет сюда. */
-  --o-bg-mobile: var(--o-bg); --o-bg-mobile-pos: 22% center;
+  /* Телефон: вертикальная картинка (AVIF 109 КБ, WebP 172 КБ). */
+  --o-bg-mobile: image-set(url(themes/ocean/bg-mobile.avif) type('image/avif'), url(themes/ocean/bg-mobile.webp) type('image/webp')); --o-bg-mobile-pos: center;
   /* Силуэт города — маска (WebP с прозрачностью, 45 КБ); цвет даёт градиент под ней. */
   --o-skyline: url(themes/ocean/skyline.webp);
   --o-swoosh: url(themes/ocean/swoosh.svg);
@@ -114,20 +114,27 @@
   :root[data-theme='ocean'] .toolbar h1 { background: none; color: var(--text); -webkit-text-stroke: 0; filter: none; }
 }
 
-/* ---------- заметки: карточки с обложкой ---------- */
+/* ---------- заметки: карточки с обложкой ----------
+   18 обложек (AVIF, запасной WebP), полоса 2.4:1. Номер обложки даёт app.js из id заметки (coverOf). */
 :root[data-theme='ocean'] {
-  --o-cover-0: url(themes/ocean/cover-00-palms.svg);
-  --o-cover-1: url(themes/ocean/cover-01-skyline.svg);
-  --o-cover-2: url(themes/ocean/cover-02-lifeguard.svg);
-  --o-cover-3: url(themes/ocean/cover-03-pier.svg);
-  --o-cover-4: url(themes/ocean/cover-04-deco.svg);
-  --o-cover-5: url(themes/ocean/cover-05-car.svg);
-  --o-cover-6: url(themes/ocean/cover-06-flamingo.svg);
-  --o-cover-7: url(themes/ocean/cover-07-marina.svg);
-  --o-cover-8: url(themes/ocean/cover-08-highway.svg);
-  --o-cover-9: url(themes/ocean/cover-09-bridge.svg);
-  --o-cover-10: url(themes/ocean/cover-10-mangrove.svg);
-  --o-cover-11: url(themes/ocean/cover-11-surf.svg);
+  --o-cover-0: image-set(url(themes/ocean/cover-00.avif) type('image/avif'), url(themes/ocean/cover-00.webp) type('image/webp'));
+  --o-cover-1: image-set(url(themes/ocean/cover-01.avif) type('image/avif'), url(themes/ocean/cover-01.webp) type('image/webp'));
+  --o-cover-2: image-set(url(themes/ocean/cover-02.avif) type('image/avif'), url(themes/ocean/cover-02.webp) type('image/webp'));
+  --o-cover-3: image-set(url(themes/ocean/cover-03.avif) type('image/avif'), url(themes/ocean/cover-03.webp) type('image/webp'));
+  --o-cover-4: image-set(url(themes/ocean/cover-04.avif) type('image/avif'), url(themes/ocean/cover-04.webp) type('image/webp'));
+  --o-cover-5: image-set(url(themes/ocean/cover-05.avif) type('image/avif'), url(themes/ocean/cover-05.webp) type('image/webp'));
+  --o-cover-6: image-set(url(themes/ocean/cover-06.avif) type('image/avif'), url(themes/ocean/cover-06.webp) type('image/webp'));
+  --o-cover-7: image-set(url(themes/ocean/cover-07.avif) type('image/avif'), url(themes/ocean/cover-07.webp) type('image/webp'));
+  --o-cover-8: image-set(url(themes/ocean/cover-08.avif) type('image/avif'), url(themes/ocean/cover-08.webp) type('image/webp'));
+  --o-cover-9: image-set(url(themes/ocean/cover-09.avif) type('image/avif'), url(themes/ocean/cover-09.webp) type('image/webp'));
+  --o-cover-10: image-set(url(themes/ocean/cover-10.avif) type('image/avif'), url(themes/ocean/cover-10.webp) type('image/webp'));
+  --o-cover-11: image-set(url(themes/ocean/cover-11.avif) type('image/avif'), url(themes/ocean/cover-11.webp) type('image/webp'));
+  --o-cover-12: image-set(url(themes/ocean/cover-12.avif) type('image/avif'), url(themes/ocean/cover-12.webp) type('image/webp'));
+  --o-cover-13: image-set(url(themes/ocean/cover-13.avif) type('image/avif'), url(themes/ocean/cover-13.webp) type('image/webp'));
+  --o-cover-14: image-set(url(themes/ocean/cover-14.avif) type('image/avif'), url(themes/ocean/cover-14.webp) type('image/webp'));
+  --o-cover-15: image-set(url(themes/ocean/cover-15.avif) type('image/avif'), url(themes/ocean/cover-15.webp) type('image/webp'));
+  --o-cover-16: image-set(url(themes/ocean/cover-16.avif) type('image/avif'), url(themes/ocean/cover-16.webp) type('image/webp'));
+  --o-cover-17: image-set(url(themes/ocean/cover-17.avif) type('image/avif'), url(themes/ocean/cover-17.webp) type('image/webp'));
 }
 :root[data-theme='ocean'] .note { --o-cover: var(--o-cover-0); border-radius: 22px; background: var(--o-glass-card); box-shadow: var(--shadow-card), inset 0 0 0 1px var(--o-glass-edge); }
 :root[data-theme='ocean'] .note[data-cover='1'] { --o-cover: var(--o-cover-1); }
@@ -141,6 +148,12 @@
 :root[data-theme='ocean'] .note[data-cover='9'] { --o-cover: var(--o-cover-9); }
 :root[data-theme='ocean'] .note[data-cover='10'] { --o-cover: var(--o-cover-10); }
 :root[data-theme='ocean'] .note[data-cover='11'] { --o-cover: var(--o-cover-11); }
+:root[data-theme='ocean'] .note[data-cover='12'] { --o-cover: var(--o-cover-12); }
+:root[data-theme='ocean'] .note[data-cover='13'] { --o-cover: var(--o-cover-13); }
+:root[data-theme='ocean'] .note[data-cover='14'] { --o-cover: var(--o-cover-14); }
+:root[data-theme='ocean'] .note[data-cover='15'] { --o-cover: var(--o-cover-15); }
+:root[data-theme='ocean'] .note[data-cover='16'] { --o-cover: var(--o-cover-16); }
+:root[data-theme='ocean'] .note[data-cover='17'] { --o-cover: var(--o-cover-17); }
 :root[data-theme='ocean'] .note::before {
   content: ''; display: block; flex: none; aspect-ratio: 2.6 / 1; background: var(--o-cover) center / cover no-repeat;
 }
@@ -196,19 +209,26 @@
   }
   :root[data-theme='ocean'] .toolbar h1 { flex: 0 1 auto; width: fit-content; margin-right: auto; font-size: clamp(2.6rem, 3.8vw, 3.4rem); }
 
+  /* Бледные пальмы в стекле внизу, за списком (маска WebP 76 КБ; цвет — градиент под ней). */
+  :root[data-theme='ocean'] .app::after {
+    content: ''; position: absolute; z-index: -1; pointer-events: none; left: 16.75rem; bottom: 0; width: 22rem; height: 62%;
+    background: linear-gradient(180deg, #ff6aa8, #c2407e);
+    -webkit-mask: url(themes/ocean/palms.webp) left bottom / contain no-repeat; mask: url(themes/ocean/palms.webp) left bottom / contain no-repeat;
+    opacity: 0.16;
+  }
   /* Панель записи — отдельная стеклянная карточка, по высоте окна за вычетом отступов. */
   :root[data-theme='ocean'] .panel:not([hidden]) { height: auto; align-self: stretch; }
 }
 
 /* ---------- выбранный раздел: плашка со своей картинкой для каждого раздела ---------- */
 :root[data-theme='ocean'] {
-  --o-plate-tasks: url(themes/ocean/plate-tasks.svg);
-  --o-plate-today: url(themes/ocean/plate-today.svg);
-  --o-plate-board: url(themes/ocean/plate-board.svg);
-  --o-plate-notes: url(themes/ocean/plate-notes.svg);
-  --o-plate-tags: url(themes/ocean/plate-tags.svg);
-  --o-plate-calendar: url(themes/ocean/plate-calendar.svg);
-  --o-plate-journal: url(themes/ocean/plate-done.svg);
+  --o-plate-tasks: image-set(url(themes/ocean/plate-tasks.avif) type('image/avif'), url(themes/ocean/plate-tasks.webp) type('image/webp'));
+  --o-plate-today: image-set(url(themes/ocean/plate-today.avif) type('image/avif'), url(themes/ocean/plate-today.webp) type('image/webp'));
+  --o-plate-board: image-set(url(themes/ocean/plate-board.avif) type('image/avif'), url(themes/ocean/plate-board.webp) type('image/webp'));
+  --o-plate-notes: image-set(url(themes/ocean/plate-notes.avif) type('image/avif'), url(themes/ocean/plate-notes.webp) type('image/webp'));
+  --o-plate-tags: image-set(url(themes/ocean/plate-tags.avif) type('image/avif'), url(themes/ocean/plate-tags.webp) type('image/webp'));
+  --o-plate-calendar: image-set(url(themes/ocean/plate-calendar.avif) type('image/avif'), url(themes/ocean/plate-calendar.webp) type('image/webp'));
+  --o-plate-journal: image-set(url(themes/ocean/plate-done.avif) type('image/avif'), url(themes/ocean/plate-done.webp) type('image/webp'));
 }
 :root[data-theme='ocean'] .view.on { background: linear-gradient(95deg, #e0136f 0%, #ff4f97 100%); color: #fff; box-shadow: 0 6px 18px rgba(224, 19, 111, 0.35), inset 0 0 0 1px rgba(255, 255, 255, 0.35); }
 :root[data-theme='ocean'] .view.on .ico { color: #fff; }
