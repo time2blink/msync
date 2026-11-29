@@ -391,9 +391,11 @@
   }
   /* «Сегодня»: две девушки по бокам колонки задач — слева в просвете у боковой панели, справа у стенки окна. */
   :root[data-theme='ocean'] .app:has(.view.on[data-view='today']) {
-    --o-corner: var(--o-today); --o-corner-ratio: 372 / 900; --o-corner-h: auto;
+    --o-corner: var(--o-today); --o-corner-ratio: 372 / 900;
     --o-corner-left: 16.5rem; --o-corner-right: auto; --o-corner-pos: left bottom;
-    --o-corner-w: clamp(0px, calc((min(var(--win-w), 100vw - 2 * var(--gap-out)) - 16rem - var(--col)) / 2 + 1rem), 15rem);
+    /* Обе девушки одного роста: высота считается от ширины просвета для левой (она шире), правая уже. */
+    --o-gap: clamp(0px, calc((min(var(--win-w), 100vw - 2 * var(--gap-out)) - 16rem - var(--col)) / 2 + 1rem), 15rem);
+    --o-corner-w: auto; --o-corner-h: calc(var(--o-gap) * 900 / 372);
   }
   /* «Доска»: ночная улица полосой по низу окна, без растворения; правый нижний угол — по скруглению окна. */
   :root[data-theme='ocean'] .app:has(.view.on[data-view='board']) {
