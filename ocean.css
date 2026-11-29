@@ -228,11 +228,9 @@
   }
   /* «Календарь» и «Заметки»: без пальм. */
   :root[data-theme='ocean'] .app:has(.view.on:is([data-view='calendar'], [data-view='notes']))::after { content: none; }
-  /* «Сегодня»: обычные пальмы, но у правой стенки — слева стоит девушка. */
-  :root[data-theme='ocean'] .app:has(.view.on[data-view='today'])::after {
-    left: auto; right: 1.5rem;
-    -webkit-mask-position: right bottom; mask-position: right bottom;
-  }
+  /* «Сегодня»: слева стоит девушка, поэтому пальмы у правой стенки. На картинке ствол срезан по левому краю —
+     отражаем её зеркально и прижимаем срезом к стенке окна, срез уходит за край. */
+  :root[data-theme='ocean'] .app:has(.view.on[data-view='today'])::after { left: auto; right: 0; transform: scaleX(-1); }
   /* Панель записи — отдельная стеклянная карточка, по высоте окна за вычетом отступов. */
   :root[data-theme='ocean'] .panel:not([hidden]) { height: auto; align-self: stretch; }
 }
