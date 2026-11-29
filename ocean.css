@@ -182,8 +182,9 @@
   :root[data-theme='ocean'] .view .ico { color: rgba(255, 255, 255, 0.86); }
 
   /* Шапка: силуэт города за названием, справа, едва заметно. */
-  /* Подложка цвета стекла, растворяется книзу: прокрученный список уходит под шапку, а полосы не видно. */
-  :root[data-theme='ocean'] .toolbar { background: linear-gradient(180deg, rgba(253, 232, 241, 0.94) 62%, rgba(253, 232, 241, 0)); -webkit-backdrop-filter: none; backdrop-filter: none; }
+  /* Шапка без подложки и уезжает вместе со списком: подложка светлее стекла давала видимую полосу
+     на фоне фото, а без неё прокрученный список наезжал бы на название. Поиск остаётся по Ctrl+K. */
+  :root[data-theme='ocean'] .toolbar { position: relative; top: auto; background: none; -webkit-backdrop-filter: none; backdrop-filter: none; }
   :root[data-theme='ocean'] .toolbar::after { content: none; }
   :root[data-theme='ocean'] .toolbar::before {
     /* Город стоит между названием и поиском: правый край — левее поля поиска (его ширина около 14rem). */
