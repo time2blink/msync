@@ -23,7 +23,8 @@
   --o-bg: image-set(url(themes/ocean/bg-desktop.avif) type('image/avif'), url(themes/ocean/bg-desktop.webp) type('image/webp'));
   /* Телефон: пока та же картинка, сдвинутая к солнцу; придёт вертикальная — встанет сюда. */
   --o-bg-mobile: var(--o-bg); --o-bg-mobile-pos: 22% center;
-  --o-skyline: url(themes/ocean/skyline.svg);
+  /* Силуэт города — маска (WebP с прозрачностью, 45 КБ); цвет даёт градиент под ней. */
+  --o-skyline: url(themes/ocean/skyline.webp);
   --o-swoosh: url(themes/ocean/swoosh.svg);
 
   /* ---------- цвета ---------- */
@@ -189,7 +190,7 @@
     content: ''; position: absolute; z-index: -1; pointer-events: none; bottom: 0; width: 34%; height: 80%;
     right: calc(max(2.25rem, (100% - var(--col)) / 2 + 2.25rem) + 14.5rem);
     background: linear-gradient(180deg, #d0478c, #ff9ec4);
-    -webkit-mask: var(--o-skyline) right bottom / auto 100% no-repeat; mask: var(--o-skyline) right bottom / auto 100% no-repeat;
+    -webkit-mask: var(--o-skyline) right bottom / contain no-repeat; mask: var(--o-skyline) right bottom / contain no-repeat;
     opacity: 0.24;
   }
   :root[data-theme='ocean'] .toolbar h1 { flex: 0 1 auto; width: fit-content; margin-right: auto; font-size: clamp(2.6rem, 3.8vw, 3.4rem); }
