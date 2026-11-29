@@ -374,7 +374,7 @@
   /* «Задачи»: сидит с пакетом молока. */
   :root[data-theme='ocean'] .app:has(.view.on[data-view='tasks']) { --o-corner: var(--o-sitter); --o-corner-ratio: 610 / 640; --o-corner-h: clamp(180px, 36vh, 310px); }
   /* «Заметки»: стоит в полный рост — выше и уже. */
-  /* «Заметки»: ночная вечеринка на пляже стеклянной карточкой-окном по низу, как улица в «Доске». */
+  /* «Заметки»: девушка у неоновой стены стеклянной карточкой-окном по низу, как улица в «Доске». */
   :root[data-theme='ocean'] .app:has(.view.on[data-view='notes']) {
     --o-corner: var(--o-party); --o-corner-ratio: auto; --o-corner-fit: cover; --o-corner-pos: center top;
     --o-corner-left: calc(16rem + 0.75rem); --o-corner-right: 0.75rem; --o-corner-bottom: 0.75rem; --o-corner-w: auto; --o-corner-h: clamp(170px, 34vh, 300px);
