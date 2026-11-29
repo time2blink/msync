@@ -390,11 +390,10 @@
     --o-corner-left: 16.5rem; --o-corner-right: auto; --o-corner-pos: left bottom;
     --o-corner-w: clamp(0px, calc((min(var(--win-w), 100vw - 2 * var(--gap-out)) - 16rem - var(--col)) / 2 + 1rem), 15rem);
   }
-  /* «Доска»: ночная улица полосой по низу окна, верх растворяется в стекле, нижние углы — по скруглению окна. */
+  /* «Доска»: ночная улица полосой по низу окна, без растворения; правый нижний угол — по скруглению окна. */
   :root[data-theme='ocean'] .app:has(.view.on[data-view='board']) {
     --o-corner: var(--o-street); --o-corner-ratio: auto; --o-corner-fit: cover; --o-corner-pos: center 60%;
     --o-corner-left: 16.75rem; --o-corner-right: 0px; --o-corner-w: auto; --o-corner-h: clamp(170px, 34vh, 300px);
-    --o-corner-mask: linear-gradient(180deg, transparent 0%, rgba(0, 0, 0, 0.55) 26%, #000 52%);
   }
   :root[data-theme='ocean'] .app:has(.view.on[data-view='board']) .corner-art { border-radius: 0 0 var(--win-r) 0; filter: none; }
   :root[data-theme='ocean'] body.panel-open .corner-art { --o-corner-right: calc(clamp(22rem, 30vw, 28rem) + 2.5rem); }
