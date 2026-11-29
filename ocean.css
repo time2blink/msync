@@ -194,19 +194,10 @@
   :root[data-theme='ocean'] .brand { font-weight: 800; font-size: 1.15rem; letter-spacing: -0.02em; }
   :root[data-theme='ocean'] .view .ico { color: rgba(255, 255, 255, 0.86); }
 
-  /* Шапка: силуэт города за названием, справа, едва заметно. */
   /* Шапка без подложки и уезжает вместе со списком: подложка светлее стекла давала видимую полосу
      на фоне фото, а без неё прокрученный список наезжал бы на название. Поиск остаётся по Ctrl+K. */
   :root[data-theme='ocean'] .toolbar { position: relative; top: auto; background: none; -webkit-backdrop-filter: none; backdrop-filter: none; }
   :root[data-theme='ocean'] .toolbar::after { content: none; }
-  :root[data-theme='ocean'] .toolbar::before {
-    /* Город стоит между названием и поиском: правый край — левее поля поиска (его ширина около 14rem). */
-    content: ''; position: absolute; z-index: -1; pointer-events: none; bottom: 0; width: 34%; height: 80%;
-    right: calc(max(2.25rem, (100% - var(--col)) / 2 + 2.25rem) + 14.5rem);
-    background: linear-gradient(180deg, #d0478c, #ff9ec4);
-    -webkit-mask: var(--o-skyline) right bottom / contain no-repeat; mask: var(--o-skyline) right bottom / contain no-repeat;
-    opacity: 0.24;
-  }
   :root[data-theme='ocean'] .toolbar h1 { flex: 0 1 auto; width: fit-content; margin-right: auto; font-size: clamp(2.6rem, 3.8vw, 3.4rem); }
 
   /* Бледные пальмы в стекле внизу, за списком (маска WebP 76 КБ; цвет — градиент под ней). Ствол на картинке срезан
@@ -216,6 +207,13 @@
     background: linear-gradient(180deg, #ff6aa8, #c2407e);
     -webkit-mask: url(themes/ocean/palms.webp) left bottom / contain no-repeat; mask: url(themes/ocean/palms.webp) left bottom / contain no-repeat;
     opacity: 0.16;
+  }
+  /* «Теги»: вместо пальм — силуэт города во всю ширину колонки (маска WebP), справа на нём лежит девушка. */
+  :root[data-theme='ocean'] .app:has(.view.on[data-view='tags'])::after {
+    left: 16rem; right: 0; width: auto; height: 46%;
+    background: linear-gradient(180deg, #ff6aa8, #b8327a);
+    -webkit-mask: var(--o-skyline) center bottom / contain no-repeat; mask: var(--o-skyline) center bottom / contain no-repeat;
+    opacity: 0.2;
   }
   /* «Сделано»: вместо пальм — карта города (маска WebP 98 КБ), сверху растворяется в стекле. */
   :root[data-theme='ocean'] .app:has(.view.on[data-view='journal'])::after {
