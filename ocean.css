@@ -209,9 +209,10 @@
   }
   :root[data-theme='ocean'] .toolbar h1 { flex: 0 1 auto; width: fit-content; margin-right: auto; font-size: clamp(2.6rem, 3.8vw, 3.4rem); }
 
-  /* Бледные пальмы в стекле внизу, за списком (маска WebP 76 КБ; цвет — градиент под ней). */
+  /* Бледные пальмы в стекле внизу, за списком (маска WebP 76 КБ; цвет — градиент под ней). Ствол на картинке срезан
+     по левому краю: заводим его под боковую панель, чтобы срез не был виден в щели между ней и пальмами. */
   :root[data-theme='ocean'] .app::after {
-    content: ''; position: absolute; z-index: -1; pointer-events: none; left: 16.75rem; bottom: 0; width: 22rem; height: 62%;
+    content: ''; position: absolute; z-index: -1; pointer-events: none; left: 15.5rem; bottom: 0; width: 22rem; height: 62%;
     background: linear-gradient(180deg, #ff6aa8, #c2407e);
     -webkit-mask: url(themes/ocean/palms.webp) left bottom / contain no-repeat; mask: url(themes/ocean/palms.webp) left bottom / contain no-repeat;
     opacity: 0.16;
