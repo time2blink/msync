@@ -9,7 +9,7 @@ const hadHash = location.hash.length > 1;
 const link = MS.share.parseLink(location.hash);
 history.replaceState(null, '', location.pathname);
 
-const THEMES = ['rose-dawn', 'tokyo-night', 'neon', 'neon-light', 'material', 'material-dark', 'apple', 'apple-dark', 'vice', 'vice-light', 'ocean'];
+const THEMES = ['rose-dawn', 'tokyo-night', 'neon', 'neon-light', 'material', 'material-dark', 'apple', 'apple-dark', 'ocean'];
 const root = document.getElementById('share');
 const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const when = (t) => new Date(t).toLocaleString('ru-RU', { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' });
