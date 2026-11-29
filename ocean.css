@@ -226,6 +226,8 @@
     mask-composite: intersect;
     opacity: 0.2;
   }
+  /* «Календарь» и «Заметки»: без пальм. */
+  :root[data-theme='ocean'] .app:has(.view.on:is([data-view='calendar'], [data-view='notes']))::after { content: none; }
   /* «Сегодня»: обычные пальмы, но у правой стенки — слева стоит девушка. */
   :root[data-theme='ocean'] .app:has(.view.on[data-view='today'])::after {
     left: auto; right: 1.5rem;
