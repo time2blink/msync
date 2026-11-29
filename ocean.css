@@ -19,8 +19,10 @@
 
 :root[data-theme='ocean'] {
   /* ---------- картинки ---------- */
-  --o-bg: url(themes/ocean/bg-desktop.svg);
-  --o-bg-mobile: url(themes/ocean/bg-mobile.svg);
+  /* Фон: AVIF (118 КБ), для браузеров без AVIF — WebP (198 КБ). Исходник 2 МБ лежит в design/ocean/raw. */
+  --o-bg: image-set(url(themes/ocean/bg-desktop.avif) type('image/avif'), url(themes/ocean/bg-desktop.webp) type('image/webp'));
+  /* Телефон: пока та же картинка, сдвинутая к солнцу; придёт вертикальная — встанет сюда. */
+  --o-bg-mobile: var(--o-bg); --o-bg-mobile-pos: 22% center;
   --o-skyline: url(themes/ocean/skyline.svg);
   --o-swoosh: url(themes/ocean/swoosh.svg);
 
@@ -89,7 +91,7 @@
 /* ---------- фон ---------- */
 /* Телефон и планшет: картинка под светлой дымкой, чтобы текст на карточках читался. */
 :root[data-theme='ocean'] body {
-  background: linear-gradient(rgba(255, 238, 246, 0.88), rgba(255, 238, 246, 0.88)), var(--o-bg-mobile) center / cover no-repeat fixed;
+  background: linear-gradient(rgba(255, 238, 246, 0.88), rgba(255, 238, 246, 0.88)), var(--o-bg-mobile) var(--o-bg-mobile-pos, center) / cover no-repeat fixed;
 }
 
 /* ---------- название спейса: ретро-надпись с росчерком ---------- */
