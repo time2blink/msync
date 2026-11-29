@@ -226,13 +226,14 @@
     mask-composite: intersect;
     opacity: 0.2;
   }
-  /* «Сегодня» и «Теги»: свои силуэты вместо пальм, чтобы в разделах было разное (маски WebP). */
+  /* «Сегодня» и «Теги»: свои силуэты вместо пальм, чтобы в разделах было разное (маски WebP).
+     Верх растворяется долго и мягко, без заметной границы. */
   :root[data-theme='ocean'] .app:has(.view.on:is([data-view='today'], [data-view='tags']))::after {
     left: 16rem; right: 0; width: auto; height: 46%;
     background: linear-gradient(180deg, #ff6aa8, #b8327a);
-    -webkit-mask: linear-gradient(180deg, transparent 0%, #000 40%), var(--o-sil) center bottom / contain no-repeat;
+    -webkit-mask: linear-gradient(180deg, transparent 0%, rgba(0, 0, 0, 0.12) 25%, rgba(0, 0, 0, 0.45) 50%, rgba(0, 0, 0, 0.85) 72%, #000 88%), var(--o-sil) center bottom / contain no-repeat;
     -webkit-mask-composite: source-in;
-    mask: linear-gradient(180deg, transparent 0%, #000 40%), var(--o-sil) center bottom / contain no-repeat;
+    mask: linear-gradient(180deg, transparent 0%, rgba(0, 0, 0, 0.12) 25%, rgba(0, 0, 0, 0.45) 50%, rgba(0, 0, 0, 0.85) 72%, #000 88%), var(--o-sil) center bottom / contain no-repeat;
     mask-composite: intersect;
     opacity: 0.18;
   }
