@@ -1336,7 +1336,7 @@ import { mdEdit, mdIndent } from './md-edit.js';
         try {
           const theme = readTheme();
           const r = await MS.share.createShare({ title: note.title, body: note.body },
-            { ttl: form.elements.ttl.value, withCode: form.elements.code.checked, once: form.elements.once.checked && !form.elements.once.disabled, theme: theme === 'auto' ? '' : theme, accent });
+            { vault, ttl: form.elements.ttl.value, withCode: form.elements.code.checked, once: form.elements.once.checked && !form.elements.once.disabled, theme: theme === 'auto' ? '' : theme, accent });
           form.hidden = true;
           $('#share-out', sh).innerHTML = `
             <label>Ссылка<input id="share-url" readonly value="${esc(r.url)}"></label>
@@ -2111,6 +2111,7 @@ import { mdEdit, mdIndent } from './md-edit.js';
 
     MS.onChange = () => MS.sync.schedule();
     MS.onSync = (changed) => {
+      if (changed) F().scrubPurgedBackups(); // синхронизация могла принести записи, ушедшие в сейф
       renderSide();
       if (MS.sync.state.status === 'ok') MS.share.cleanupExpired().catch(() => { /* нет права на gists или нет связи: попробуем позже */ });
       const typing = /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement.tagName);
@@ -2140,6 +2141,7 @@ import { mdEdit, mdIndent } from './md-edit.js';
   // ---------- запуск ----------
   S.init();
   F().backupIfDue(today());
+  F().scrubPurgedBackups();
   bind();
   render();
   MS.sync.now();

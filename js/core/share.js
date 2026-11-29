@@ -174,7 +174,8 @@ export async function createShare(note, opts) {
   const envelope = { msyncShare: 1, alg: 'AES-256-GCM', code: !!code, iter: ITER, salt: b64u(salt), iv: b64u(iv), ct: b64u(ct), exp };
   const id = key ? await stores.server.put(envelope, exp, opts.once, key) : await stores.gist.put(envelope, exp);
   const local = readLocal();
-  local[id] = { title: payload.title || 'Без названия', created: now, exp, code: !!code, once: !!opts.once };
+  // Список ссылок лежит в браузере открытым текстом: название записи из сейфа туда не пишем.
+  local[id] = { title: opts.vault ? 'Запись из сейфа' : (payload.title || 'Без названия'), created: now, exp, code: !!code, once: !!opts.once };
   writeLocal(local);
   const flags = (code ? 'c' : '') + (opts.once ? 'o' : '');
   const url = new URL('share.html', location.href);

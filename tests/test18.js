@@ -115,6 +115,20 @@ async function fakeGithub(page) {
   check('возврат уйдёт на GitHub (спейс помечен)', rb.dirty);
   check('текущее состояние сохранено копией «до возврата»', rb.snaps.some((s) => s.includes('до возврата')), rb.snaps.join(' | '));
 
+  // 4б. Запись перенесли в сейф на другом компьютере: синхронизация принесла надгробие с меткой purged.
+  // Открытый текст этой записи должен исчезнуть и из дневных копий этого компьютера.
+  const sp = await p.evaluate(() => {
+    localStorage.removeItem('ms:backups');
+    const doc = MS.store.doc('work-1');
+    MS.store.put(doc, { id: 'sp1', type: 'note', title: 'Пароль от банка', body: 'SECRET-IN-BACKUP' });
+    MS.features.backupIfDue('2026-01-02');
+    const before = localStorage.getItem('ms:backups').includes('SECRET-IN-BACKUP');
+    MS.store.remove(doc, 'sp1', true); // так выглядит запись после слияния с компьютером, где её перенесли
+    MS.onSync(true);
+    return { before, after: localStorage.getItem('ms:backups').includes('SECRET-IN-BACKUP') };
+  });
+  check('копии чистятся от записи, ушедшей в сейф на другом компьютере', sp.before && !sp.after, JSON.stringify(sp));
+
   // 5. Переполнение памяти: сначала жертвуем копиями, если не помогло — говорим пользователю.
   const q = await p.evaluate(() => {
     const real = Storage.prototype.setItem;

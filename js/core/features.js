@@ -449,6 +449,31 @@ export function scrubBackups(spaceId, itemId) {
   if (changed) writeBackups(list);
 }
 
+// Запись перенесли в сейф на другом компьютере: синхронизация приносит сюда её «надгробие» с меткой purged,
+// а дневные копии этого компьютера ещё хранят открытый текст. Возврат копии его не вернёт (см. restoreBackup),
+// но и лежать в хранилище браузера он не должен: убираем такие записи из всех копий.
+export function scrubPurgedBackups() {
+  const purged = [];
+  for (const [sid, doc] of Object.entries((MS.data && MS.data.spaces) || {})) {
+    for (const [iid, it] of Object.entries((doc && doc.items) || {})) if (it && it.purged) purged.push([sid, iid]);
+  }
+  if (!purged.length) return false;
+  const list = readBackups();
+  let changed = false;
+  for (const b of list) {
+    let data;
+    try { data = JSON.parse(b.data); } catch { continue; }
+    let hit = false;
+    for (const [sid, iid] of purged) {
+      const items = data && data.spaces && data.spaces[sid] && data.spaces[sid].items;
+      if (items && items[iid] && !items[iid].purged) { delete items[iid]; hit = true; }
+    }
+    if (hit) { b.data = JSON.stringify(data); changed = true; }
+  }
+  if (changed) writeBackups(list);
+  return changed;
+}
+
 export function backupList() {
   return readBackups().map((b) => ({ date: b.date, size: (b.data || '').length })).reverse();
 }
@@ -532,6 +557,6 @@ export const features = {
   wikiLinksOf, findByTitle, backlinksOf, headingsOf, sortNotes, pinnedEverywhere,
   STATUSES, statusOf, setStatus, REPEATS, completeTask, parseQuick, moveItem,
   noteToMd, spaceToMd, mdToHtml, mdToText, todayAcrossSpaces,
-  templates, saveTemplate, applyTemplate, backupIfDue, backupList, restoreBackup, importCopy,
+  templates, saveTemplate, applyTemplate, backupIfDue, backupList, restoreBackup, importCopy, scrubPurgedBackups,
 };
 MS.features = features;
