@@ -385,10 +385,10 @@
     transition: opacity 260ms ease, transform 260ms cubic-bezier(0.2, 0.8, 0.2, 1);
   }
   /* «Задачи»: сидит с пакетом молока. */
-  /* «Задачи»: девушка опирается руками на нижний край окна. Бока картинки срезаны — растворяем их маской. */
+  /* «Задачи»: девушка опирается руками на нижний край окна. Правый срезанный край растворяется маской. */
   :root[data-theme='ocean'] .app:has(.view.on[data-view='tasks']) {
     --o-corner: var(--o-task-art); --o-corner-ratio: 733 / 1100; --o-corner-h: clamp(220px, 44vh, 380px);
-    --o-corner-mask: linear-gradient(90deg, transparent 0, #000 16%, #000 84%, transparent 100%);
+    --o-corner-mask: linear-gradient(90deg, #000 0, #000 84%, transparent 100%); /* слева без растворения */
   }
   /* «Заметки»: стоит в полный рост — выше и уже. */
   /* «Заметки»: ночная вечеринка с диджеем стеклянной карточкой-окном по низу, как улица в «Доске». */
@@ -526,26 +526,25 @@
 
 /* ---------- панель задачи: девушка внизу, на свободном месте ----------
    Последний блок панели забирает всё место под кнопками (flex: 1 1 0) и сам в высоту не растёт, поэтому
-   прокрутки не добавляет и ничего не перекрывает. Он — контейнер по размеру: картинка показывается, только
-   если под формой осталось от 220px. Девушка с молоком сидит на нижнем крае панели. */
+   прокрутки не добавляет и ничего не перекрывает. Картинка показывается, только если под формой осталось
+   от 220px. Девушка с молоком сидит на нижнем крае панели. */
 :root[data-theme='ocean'] {
   --o-task-art: image-set(url(themes/ocean/task-panel.avif) type('image/avif'), url(themes/ocean/task-panel.webp) type('image/webp')); /* в углу «Задач» */
 }
 @media (min-width: 1100px) {
   :root[data-theme='ocean'] .panel .panel-art {
-    display: block; position: relative; flex: 1 1 0; min-height: 0; container-type: size;
+    display: block; position: relative; flex: 1 1 0; min-height: 0;
     margin: -0.5rem 0 -1.3rem; /* до нижнего края панели: снизу у неё отступ 1.3rem */
   }
-  :root[data-theme='ocean'] .panel .panel-art::before { content: none; }
-  @container (min-height: 220px) {
-    :root[data-theme='ocean'] .panel .panel-art::before {
-      /* Блок ровно по картинке, по центру, снизу. */
-      content: ''; position: absolute; bottom: 0; left: 50%; transform: translateX(-50%);
-      height: 70%; max-width: 100%; aspect-ratio: 610 / 640; /* на 30% меньше свободного места */
-      background: var(--o-sitter) center bottom / contain no-repeat;
-      filter: drop-shadow(0 8px 14px rgba(110, 15, 75, 0.28));
-      animation: o-art-up 600ms cubic-bezier(0.22, 1, 0.36, 1) both;
-    }
+  /* Класс fits ставит app.js (ResizeObserver), когда блок не ниже 220px. Раньше это делал @container,
+     но для ::before старые сборки Chromium ищут контейнер выше блока и картинку не показывали. */
+  :root[data-theme='ocean'] .panel .panel-art.fits::before {
+    /* Блок ровно по картинке, по центру, снизу. */
+    content: ''; position: absolute; bottom: 0; left: 50%; transform: translateX(-50%);
+    height: 70%; max-width: 100%; aspect-ratio: 610 / 640; /* на 30% меньше свободного места */
+    background: var(--o-sitter) center bottom / contain no-repeat;
+    filter: drop-shadow(0 8px 14px rgba(110, 15, 75, 0.28));
+    animation: o-art-up 600ms cubic-bezier(0.22, 1, 0.36, 1) both;
   }
 }
 @media (prefers-reduced-motion: reduce) {

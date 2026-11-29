@@ -810,6 +810,7 @@ import { mdEdit, mdIndent } from './md-edit.js';
     panelClose = onClose || null;
     panelId = id || null;
     if (onMount) onMount(p);
+    panelArtWatch(p);
     markOpenRow();
     const f = $('[autofocus]', p);
     if (f) setTimeout(() => f.focus(), 30);
@@ -838,6 +839,18 @@ import { mdEdit, mdIndent } from './md-edit.js';
     clearTimeout(liveTimer);
     liveTimer = setTimeout(() => { if (!document.body.classList.contains('sheet-open')) renderMain(); }, 300);
   }
+  // Картинка внизу панели (если тема её рисует) видна, только когда под формой не меньше 220px свободного места.
+  // Блок .panel-art забирает всё место под кнопками; его высоту меряем при каждом изменении.
+  const panelArtRO = 'ResizeObserver' in window
+    ? new ResizeObserver((es) => es.forEach((e) => e.target.classList.toggle('fits', e.contentRect.height >= 220)))
+    : null;
+  function panelArtWatch(p) {
+    if (!panelArtRO) return;
+    panelArtRO.disconnect();
+    const art = $('.panel-art', p);
+    if (art) panelArtRO.observe(art);
+  }
+
   // Строка открытой записи подсвечена, чтобы было видно, что показано справа.
   function markOpenRow() {
     $$('#content .is-open').forEach((el) => el.classList.remove('is-open'));
