@@ -226,6 +226,17 @@
     -webkit-mask: var(--o-skyline) center bottom / contain no-repeat; mask: var(--o-skyline) center bottom / contain no-repeat;
     opacity: 0.2;
   }
+  /* «Доска»: вместо пальм — силуэты вечеринки на пляже во всю ширину колонки (маска WebP 76 КБ), как карта
+     в «Сделано»: сверху растворяется в стекле. */
+  :root[data-theme='ocean'] .app:has(.view.on[data-view='board'])::after {
+    left: 16rem; right: 0; width: auto; height: 56%;
+    background: linear-gradient(180deg, #ff6aa8, #b8327a);
+    -webkit-mask: linear-gradient(180deg, transparent 0%, #000 45%), url(themes/ocean/board-sil.webp) center bottom / 100% auto no-repeat;
+    -webkit-mask-composite: source-in;
+    mask: linear-gradient(180deg, transparent 0%, #000 45%), url(themes/ocean/board-sil.webp) center bottom / 100% auto no-repeat;
+    mask-composite: intersect;
+    opacity: 0.2;
+  }
   /* «Сделано»: вместо пальм — карта города (маска WebP 98 КБ), сверху растворяется в стекле. */
   :root[data-theme='ocean'] .app:has(.view.on[data-view='journal'])::after {
     left: 16rem; right: 0; width: auto; height: 58%;
