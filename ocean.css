@@ -313,10 +313,10 @@
 @media (min-width: 1100px) {
   :root[data-theme='ocean'] .main:has(.gate-posters) { position: relative; }
   :root[data-theme='ocean'] .gate-posters { display: block; position: absolute; inset: 0; pointer-events: none; }
-  /* Слева от формы во весь рост стоит девушка в ципао с винтовкой, на нижнем крае окна. Высота — 72% окна (не выше 560px, вровень с остальными стоящими),
+  /* Слева от формы во весь рост стоит девушка в ципао с винтовкой, на нижнем крае окна. Высота — 86% окна (не выше 672px, на 20% крупнее остальных стоящих — так попросили),
      ширина — не больше просвета между краем и формой (форма 24rem по центру), картинка вписывается и стоит снизу. */
   :root[data-theme='ocean'] .gate-posters::before {
-    content: ''; position: absolute; left: 1.5rem; bottom: 0; height: min(72%, 560px); aspect-ratio: 392 / 900;
+    content: ''; position: absolute; left: 1.5rem; bottom: 0; height: min(86%, 672px); aspect-ratio: 392 / 900;
     max-width: calc((100% - 24rem) / 2 - 3rem);
     background: var(--o-vault-asian) left bottom / contain no-repeat;
     filter: drop-shadow(0 10px 16px rgba(110, 15, 75, 0.3));
