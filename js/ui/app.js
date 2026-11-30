@@ -471,16 +471,17 @@ import { mdEdit, mdIndent } from './md-edit.js';
     return `<div class="tagbar">${chips}</div>${body}`;
   }
 
-  // Номер обложки заметки (0–17) для тем с картинками: считается из id, поэтому у заметки всегда одна и та же
+  // Номер обложки заметки (0–35) для тем с картинками: считается из id, поэтому у заметки всегда одна и та же
   // обложка, как бы ни менялся порядок списка. Темы без обложек этот атрибут не используют.
-  const coverOf = (id) => { let h = 0; for (const ch of String(id)) h = (h * 31 + ch.charCodeAt(0)) >>> 0; return h % 18; };
+  const COVERS = 36;
+  const coverOf = (id) => { let h = 0; for (const ch of String(id)) h = (h * 31 + ch.charCodeAt(0)) >>> 0; return h % COVERS; };
   // Обложки для сетки заметок: соседние карточки (рядом, одна под другой и по диагонали в две колонки) не повторяются.
   // Совпавший номер сдвигается на следующий, поэтому у заметки обложка меняется, только если меняются соседи.
   function coversFor(list) {
     const out = new Map(), last = [];
     for (const n of list) {
       let c = coverOf(n.id);
-      for (let k = 0; k < 18 && last.includes(c); k++) c = (c + 1) % 18;
+      for (let k = 0; k < COVERS && last.includes(c); k++) c = (c + 1) % COVERS;
       out.set(n.id, c); last.push(c); if (last.length > 3) last.shift();
     }
     return out;

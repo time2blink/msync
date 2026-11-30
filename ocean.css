@@ -126,7 +126,7 @@
 }
 
 /* ---------- заметки: карточки с обложкой ----------
-   18 обложек (AVIF, запасной WebP), полоса 2.4:1. Номер обложки даёт app.js из id заметки (coverOf). */
+   36 обложек (AVIF, запасной WebP): 0–17 — пейзажи (2.4:1), 18–35 — сцены с девушками (2.6:1, лица в кадре). Номер обложки даёт app.js из id заметки (coverOf). */
 :root[data-theme='ocean'] {
   --o-cover-0: image-set(url(themes/ocean/cover-00.avif) type('image/avif'), url(themes/ocean/cover-00.webp) type('image/webp'));
   --o-cover-1: image-set(url(themes/ocean/cover-01.avif) type('image/avif'), url(themes/ocean/cover-01.webp) type('image/webp'));
@@ -146,6 +146,24 @@
   --o-cover-15: image-set(url(themes/ocean/cover-15.avif) type('image/avif'), url(themes/ocean/cover-15.webp) type('image/webp'));
   --o-cover-16: image-set(url(themes/ocean/cover-16.avif) type('image/avif'), url(themes/ocean/cover-16.webp) type('image/webp'));
   --o-cover-17: image-set(url(themes/ocean/cover-17.avif) type('image/avif'), url(themes/ocean/cover-17.webp) type('image/webp'));
+  --o-cover-18: image-set(url(themes/ocean/cover-18.avif) type('image/avif'), url(themes/ocean/cover-18.webp) type('image/webp'));
+  --o-cover-19: image-set(url(themes/ocean/cover-19.avif) type('image/avif'), url(themes/ocean/cover-19.webp) type('image/webp'));
+  --o-cover-20: image-set(url(themes/ocean/cover-20.avif) type('image/avif'), url(themes/ocean/cover-20.webp) type('image/webp'));
+  --o-cover-21: image-set(url(themes/ocean/cover-21.avif) type('image/avif'), url(themes/ocean/cover-21.webp) type('image/webp'));
+  --o-cover-22: image-set(url(themes/ocean/cover-22.avif) type('image/avif'), url(themes/ocean/cover-22.webp) type('image/webp'));
+  --o-cover-23: image-set(url(themes/ocean/cover-23.avif) type('image/avif'), url(themes/ocean/cover-23.webp) type('image/webp'));
+  --o-cover-24: image-set(url(themes/ocean/cover-24.avif) type('image/avif'), url(themes/ocean/cover-24.webp) type('image/webp'));
+  --o-cover-25: image-set(url(themes/ocean/cover-25.avif) type('image/avif'), url(themes/ocean/cover-25.webp) type('image/webp'));
+  --o-cover-26: image-set(url(themes/ocean/cover-26.avif) type('image/avif'), url(themes/ocean/cover-26.webp) type('image/webp'));
+  --o-cover-27: image-set(url(themes/ocean/cover-27.avif) type('image/avif'), url(themes/ocean/cover-27.webp) type('image/webp'));
+  --o-cover-28: image-set(url(themes/ocean/cover-28.avif) type('image/avif'), url(themes/ocean/cover-28.webp) type('image/webp'));
+  --o-cover-29: image-set(url(themes/ocean/cover-29.avif) type('image/avif'), url(themes/ocean/cover-29.webp) type('image/webp'));
+  --o-cover-30: image-set(url(themes/ocean/cover-30.avif) type('image/avif'), url(themes/ocean/cover-30.webp) type('image/webp'));
+  --o-cover-31: image-set(url(themes/ocean/cover-31.avif) type('image/avif'), url(themes/ocean/cover-31.webp) type('image/webp'));
+  --o-cover-32: image-set(url(themes/ocean/cover-32.avif) type('image/avif'), url(themes/ocean/cover-32.webp) type('image/webp'));
+  --o-cover-33: image-set(url(themes/ocean/cover-33.avif) type('image/avif'), url(themes/ocean/cover-33.webp) type('image/webp'));
+  --o-cover-34: image-set(url(themes/ocean/cover-34.avif) type('image/avif'), url(themes/ocean/cover-34.webp) type('image/webp'));
+  --o-cover-35: image-set(url(themes/ocean/cover-35.avif) type('image/avif'), url(themes/ocean/cover-35.webp) type('image/webp'));
 }
 :root[data-theme='ocean'] .note { --o-cover: var(--o-cover-0); border-radius: 22px; background: var(--o-glass-card); box-shadow: var(--shadow-card), inset 0 0 0 1px var(--o-glass-edge); }
 :root[data-theme='ocean'] .note[data-cover='1'] { --o-cover: var(--o-cover-1); }
@@ -165,6 +183,24 @@
 :root[data-theme='ocean'] .note[data-cover='15'] { --o-cover: var(--o-cover-15); }
 :root[data-theme='ocean'] .note[data-cover='16'] { --o-cover: var(--o-cover-16); }
 :root[data-theme='ocean'] .note[data-cover='17'] { --o-cover: var(--o-cover-17); }
+:root[data-theme='ocean'] .note[data-cover='18'] { --o-cover: var(--o-cover-18); }
+:root[data-theme='ocean'] .note[data-cover='19'] { --o-cover: var(--o-cover-19); }
+:root[data-theme='ocean'] .note[data-cover='20'] { --o-cover: var(--o-cover-20); }
+:root[data-theme='ocean'] .note[data-cover='21'] { --o-cover: var(--o-cover-21); }
+:root[data-theme='ocean'] .note[data-cover='22'] { --o-cover: var(--o-cover-22); }
+:root[data-theme='ocean'] .note[data-cover='23'] { --o-cover: var(--o-cover-23); }
+:root[data-theme='ocean'] .note[data-cover='24'] { --o-cover: var(--o-cover-24); }
+:root[data-theme='ocean'] .note[data-cover='25'] { --o-cover: var(--o-cover-25); }
+:root[data-theme='ocean'] .note[data-cover='26'] { --o-cover: var(--o-cover-26); }
+:root[data-theme='ocean'] .note[data-cover='27'] { --o-cover: var(--o-cover-27); }
+:root[data-theme='ocean'] .note[data-cover='28'] { --o-cover: var(--o-cover-28); }
+:root[data-theme='ocean'] .note[data-cover='29'] { --o-cover: var(--o-cover-29); }
+:root[data-theme='ocean'] .note[data-cover='30'] { --o-cover: var(--o-cover-30); }
+:root[data-theme='ocean'] .note[data-cover='31'] { --o-cover: var(--o-cover-31); }
+:root[data-theme='ocean'] .note[data-cover='32'] { --o-cover: var(--o-cover-32); }
+:root[data-theme='ocean'] .note[data-cover='33'] { --o-cover: var(--o-cover-33); }
+:root[data-theme='ocean'] .note[data-cover='34'] { --o-cover: var(--o-cover-34); }
+:root[data-theme='ocean'] .note[data-cover='35'] { --o-cover: var(--o-cover-35); }
 :root[data-theme='ocean'] .note::before {
   content: ''; display: block; flex: none; aspect-ratio: 2.6 / 1; background: var(--o-cover) center / cover no-repeat;
 }
