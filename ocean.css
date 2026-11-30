@@ -308,10 +308,19 @@
   --o-poster-1: image-set(url(themes/ocean/vault-poster.avif) type('image/avif'), url(themes/ocean/vault-poster.webp) type('image/webp'));
   --o-poster-2: image-set(url(themes/ocean/vault-poster-2.avif) type('image/avif'), url(themes/ocean/vault-poster-2.webp) type('image/webp'));
   --o-poster-sky: linear-gradient(180deg, #2a0f45 0%, #6d1a63 55%, #e0447a 85%, #ff9a6b 100%);
+  --o-vault-asian: image-set(url(themes/ocean/vault-asian.avif) type('image/avif'), url(themes/ocean/vault-asian.webp) type('image/webp'));
 }
 @media (min-width: 1100px) {
   :root[data-theme='ocean'] .main:has(.gate-posters) { position: relative; }
   :root[data-theme='ocean'] .gate-posters { display: block; position: absolute; inset: 0; pointer-events: none; }
+  /* Слева от формы во весь рост стоит девушка в ципао с винтовкой, на нижнем крае окна. Высота — 82% окна,
+     ширина — не больше просвета между краем и формой (форма 24rem по центру), картинка вписывается и стоит снизу. */
+  :root[data-theme='ocean'] .gate-posters::before {
+    content: ''; position: absolute; left: 1.5rem; bottom: 0; height: 82%; aspect-ratio: 392 / 900;
+    max-width: calc((100% - 24rem) / 2 - 3rem);
+    background: var(--o-vault-asian) left bottom / contain no-repeat;
+    filter: drop-shadow(0 10px 16px rgba(110, 15, 75, 0.3));
+  }
   :root[data-theme='ocean'] .gp {
     /* Ширина подобрана так, чтобы веер помещался между формой пароля и стенкой окна на 1366 и шире. */
     --w: clamp(110px, 9vw, 165px);
@@ -332,6 +341,7 @@
   }
   @media (prefers-reduced-motion: no-preference) {
     :root[data-theme='ocean'] .gp { animation: o-poster-in 650ms cubic-bezier(0.22, 1, 0.36, 1) both; }
+    :root[data-theme='ocean'] .gate-posters::before { animation: o-lounge-in 700ms cubic-bezier(0.22, 1, 0.36, 1) both; }
     :root[data-theme='ocean'] .gp-2 { animation-delay: 110ms; }
   }
 }
