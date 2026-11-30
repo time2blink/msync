@@ -353,30 +353,14 @@
 @keyframes o-poster-in { from { opacity: 0; transform: translateY(40px) rotate(calc(var(--rot) * 2.2)); } }
 
 /* ---------- раздел «Задачи»: девушка лежит на нижнем крае окна ----------
-   Вырезанная фигура без рамки лежит по центру колонки списка прямо на нижней кромке стекла; под ней
-   мягкая контактная тень цвета темы, поэтому она «лежит» на интерфейсе, а не висит картинкой.
-   Поверх содержимого, но клики проходят сквозь неё; у списка внизу отступ под её высоту. */
+   Вырезанная фигура без рамки лежит в правом нижнем углу на нижней кромке стекла. Рисуется как картинка
+   в углу раздела (.corner-art, ниже): как только на неё наезжает список задач, она плавно уходит. */
 :root[data-theme='ocean'] {
   --o-lounge: image-set(url(themes/ocean/tags-lounge.avif) type('image/avif'), url(themes/ocean/tags-lounge.webp) type('image/webp'));
   --o-lounge-h: clamp(175px, 32.5vh, 300px); /* на 25% больше прежнего */
 }
 @media (min-width: 1100px) {
   :root[data-theme='ocean'] .app { position: relative; }
-  :root[data-theme='ocean'] .app:has(.view.on[data-view='tasks']):not(:has(.gate-posters))::before {
-    content: ''; position: absolute; z-index: 3; pointer-events: none;
-    /* Правый нижний угол; отступ справа — чтобы скругление окна не срезало голову, сверху запас под волосы. */
-    left: 16.75rem; right: 2.5rem; bottom: 0; height: calc(var(--o-lounge-h) + 12px);
-    background:
-      var(--o-lounge) right bottom 4px / auto var(--o-lounge-h) no-repeat,
-      radial-gradient(50% 50% at 50% 50%, rgba(110, 15, 75, 0.38), rgba(110, 15, 75, 0) 70%) right 4% bottom / min(60%, 560px) 26px no-repeat;
-    filter: drop-shadow(0 8px 14px rgba(110, 15, 75, 0.28));
-  }
-  /* Открыта панель записи — фигура остаётся над колонкой списка, а не уезжает под панель. */
-  :root[data-theme='ocean'] body.panel-open .app:has(.view.on[data-view='tasks'])::before { right: calc(clamp(22rem, 30vw, 28rem) + 2rem); }
-  :root[data-theme='ocean'] .app:has(.view.on[data-view='tasks']):not(:has(.gate-posters)) .content { padding-bottom: calc(var(--o-lounge-h) + 1.5rem); }
-  @media (prefers-reduced-motion: no-preference) {
-    :root[data-theme='ocean'] .app:has(.view.on[data-view='tasks'])::before { animation: o-lounge-in 700ms cubic-bezier(0.22, 1, 0.36, 1) both; }
-  }
 }
 @keyframes o-lounge-in { from { opacity: 0; transform: translateY(24px); } }
 @keyframes o-art-up { from { opacity: 0; transform: translate(-50%, 24px); } }
@@ -392,7 +376,7 @@
   --o-wash: image-set(url(themes/ocean/board-wash.avif) type('image/avif'), url(themes/ocean/board-wash.webp) type('image/webp'));
 }
 @media (min-width: 1100px) {
-  :root[data-theme='ocean'] .app:has(.view.on:is([data-view='tags'], [data-view='calendar'], [data-view='journal'], [data-view='today'], [data-view='board'])):not(:has(.gate-posters)) .corner-art {
+  :root[data-theme='ocean'] .app:has(.view.on:is([data-view='tasks'], [data-view='tags'], [data-view='calendar'], [data-view='journal'], [data-view='today'], [data-view='board'])):not(:has(.gate-posters)) .corner-art {
     display: block; position: absolute; z-index: 1; pointer-events: none;
     left: var(--o-corner-left, auto); right: var(--o-corner-right, 1.75rem); bottom: var(--o-corner-bottom, 0px); width: var(--o-corner-w, auto); height: var(--o-corner-h, auto); max-height: 92%;
     aspect-ratio: var(--o-corner-ratio);
@@ -400,6 +384,10 @@
     -webkit-mask-image: var(--o-corner-mask, none); mask-image: var(--o-corner-mask, none);
     filter: drop-shadow(0 10px 16px rgba(110, 15, 75, 0.3));
     transition: opacity 260ms ease, transform 260ms cubic-bezier(0.2, 0.8, 0.2, 1);
+  }
+  /* «Задачи»: лежащая девушка (см. блок раздела «Задачи» выше), справа отступ — чтобы скругление окна не срезало голову. */
+  :root[data-theme='ocean'] .app:has(.view.on[data-view='tasks']) {
+    --o-corner: var(--o-lounge); --o-corner-ratio: 1221 / 420; --o-corner-h: var(--o-lounge-h); --o-corner-right: 2.5rem; --o-corner-bottom: 4px;
   }
   /* «Теги»: девушка на стуле, ножки стула и каблуки стоят на нижнем крае окна. Вырезана целиком — без маски.
      (Ещё раньше в «Задачах» была девушка, опирающаяся руками на край, --o-task-art; файлы оставлены.) */
@@ -428,12 +416,12 @@
      к боковой панели (её правый край — 16rem), будто машина выезжает из-за неё. */
   :root[data-theme='ocean'] .app:has(.view.on[data-view='board']) {
     --o-corner: var(--o-wash); --o-corner-ratio: 907 / 600; --o-corner-pos: left bottom;
-    --o-corner-left: 16rem; --o-corner-right: auto; --o-corner-h: clamp(260px, 52vh, 494px); /* на 30% больше прежнего */
+    --o-corner-left: 16rem; --o-corner-right: auto; --o-corner-h: clamp(299px, 59.8vh, 568px); /* на 30%, потом ещё на 15% больше прежнего */
   }
-  /* Открыта панель записи. «Теги»: девушка переезжает к краю панели. «Доска»: картинка остаётся у боковой
+  /* Открыта панель записи. «Задачи» и «Теги»: девушка переезжает к краю панели. «Доска»: картинка остаётся у боковой
      панели. «Календарь» и «Сделано»: фигура прислонена к стенке окна или обрезана по ней, стенку закрыла
      панель — прячем, иначе посреди экрана виден срез. */
-  :root[data-theme='ocean'] body.panel-open .app:has(.view.on[data-view='tags']) .corner-art { --o-corner-right: calc(clamp(22rem, 30vw, 28rem) + 2.5rem); }
+  :root[data-theme='ocean'] body.panel-open .app:has(.view.on:is([data-view='tasks'], [data-view='tags'])) .corner-art { --o-corner-right: calc(clamp(22rem, 30vw, 28rem) + 2.5rem); }
   :root[data-theme='ocean'] body.panel-open .app:has(.view.on:is([data-view='calendar'], [data-view='journal'])) .corner-art { display: none; }
   :root[data-theme='ocean'] .corner-art.covered { opacity: 0; transform: translateY(24px); }
 }
