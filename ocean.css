@@ -348,15 +348,18 @@
 }
 @media (min-width: 1100px) {
   :root[data-theme='ocean'] .main:has(.gate-posters) { position: relative; }
-  :root[data-theme='ocean'] .gate-posters { display: block; position: absolute; inset: 0; pointer-events: none; }
-  /* Слева от формы во весь рост стоит девушка в ципао с винтовкой, на нижнем крае окна. Высота — 86% окна (не выше 672px, на 20% крупнее остальных стоящих — так попросили),
+  :root[data-theme='ocean'] .gate-posters { display: block; position: absolute; inset: 0; pointer-events: none; container-type: size; }
+  /* Слева от формы во весь рост стоит девушка в ципао с винтовкой, на нижнем крае окна. Высота — по общей мерке (--o-head),
      ширина — не больше просвета между краем и формой (форма 24rem по центру), картинка вписывается и стоит снизу. */
-  :root[data-theme='ocean'] .gate-posters::before {
-    content: ''; position: absolute; left: 1.5rem; bottom: 0; height: min(86%, 672px); aspect-ratio: 392 / 900;
-    max-width: calc((100% - 24rem) / 2 - 3rem);
+  :root[data-theme='ocean'] .gp-girl {
+    --o-want-h: min(86cqh, var(--o-head) * 10); /* голова 90 px на 900 */
+    display: block; position: absolute; left: 1.5rem; bottom: 0; aspect-ratio: 392 / 900; pointer-events: none;
+    height: max(0px, min(var(--o-want-h), ((100cqw - 24rem) / 2 - 3rem) * 900 / 392));
     background: var(--o-vault-asian) left bottom / contain no-repeat;
     filter: drop-shadow(0 10px 16px rgba(110, 15, 75, 0.3));
+    transition: opacity 260ms ease, transform 260ms cubic-bezier(0.2, 0.8, 0.2, 1);
   }
+  :root[data-theme='ocean'] .gp-girl.covered { opacity: 0; transform: translateY(24px); }
   :root[data-theme='ocean'] .gp {
     /* Ширина подобрана так, чтобы веер помещался между формой пароля и стенкой окна на 1366 и шире. */
     --w: clamp(110px, 9vw, 165px);
@@ -377,7 +380,7 @@
   }
   @media (prefers-reduced-motion: no-preference) {
     :root[data-theme='ocean'] .gp { animation: o-poster-in 650ms cubic-bezier(0.22, 1, 0.36, 1) both; }
-    :root[data-theme='ocean'] .gate-posters::before { animation: o-lounge-in 700ms cubic-bezier(0.22, 1, 0.36, 1) both; }
+    :root[data-theme='ocean'] .gp-girl { animation: o-lounge-in 700ms cubic-bezier(0.22, 1, 0.36, 1) both; }
     :root[data-theme='ocean'] .gp-2 { animation-delay: 110ms; }
   }
 }
@@ -393,7 +396,12 @@
    в углу раздела (.corner-art, ниже): как только на неё наезжает список задач, она плавно уходит. */
 :root[data-theme='ocean'] {
   --o-lounge: image-set(url(themes/ocean/tags-lounge.avif) type('image/avif'), url(themes/ocean/tags-lounge.webp) type('image/webp'));
-  --o-lounge-h: clamp(150px, 27vh, 250px); /* лежащая: вровень по масштабу с остальными */
+  /* Мерка для всех девушек темы — высота головы (от макушки до подбородка) на экране. Растёт вместе с размером
+     интерфейса (S/M/L/XL меняют rem), но не больше 7.5% высоты окна, иначе на L и XL фигуры не помещаются.
+     На M это 60 px. Высота каждой картинки = мерка × (высота картинки / высота головы на ней) — так у всех
+     девушек одинаковые пропорции тела, сидят они, стоят или лежат. Головы измерены по картинкам. */
+  --o-head: min(3.75rem, (100dvh - 2 * var(--gap-out, 2rem)) * 0.075);
+  --o-lounge-h: calc(var(--o-head) * 4); /* лежащая: голова 105 px на 420 */
 }
 @media (min-width: 1100px) {
   :root[data-theme='ocean'] .app { position: relative; }
@@ -424,18 +432,20 @@
   }
   /* «Задачи»: лежащая девушка (см. блок раздела «Задачи» выше), справа отступ — чтобы скругление окна не срезало голову. */
   :root[data-theme='ocean'] .app:has(.view.on[data-view='tasks']) {
-    --o-corner: var(--o-lounge); --o-corner-ratio: 1221 / 420; --o-corner-h: var(--o-lounge-h); --o-corner-right: 1rem; --o-corner-bottom: 4px;
+    --o-corner: var(--o-lounge); --o-corner-ratio: 1221 / 420; --o-want-h: var(--o-lounge-h); --o-corner-h: var(--o-want-h); --o-corner-right: 1rem; --o-corner-bottom: 4px;
   }
   /* «Теги»: девушка на стуле, ножки стула и каблуки стоят на нижнем крае окна. Вырезана целиком — без маски.
      (Ещё раньше в «Задачах» была девушка, опирающаяся руками на край, --o-task-art; файлы оставлены.) */
   :root[data-theme='ocean'] .app:has(.view.on[data-view='tags']) {
-    --o-corner: var(--o-tasks-chair); --o-corner-ratio: 633 / 760; --o-corner-h: clamp(322px, 62vh, 552px); /* сидящая; на 15% крупнее общего масштаба — так попросили */
+    --o-corner: var(--o-tasks-chair); --o-corner-ratio: 633 / 760; --o-want-h: calc(var(--o-head) * 8.94); --o-corner-h: var(--o-want-h); /* голова 85 px на 760 */
   }
   /* «Календарь»: прислонилась спиной к правой стенке окна, в просвете между календарём и стенкой.
      Ширина — ровно этот просвет (окно минус боковая панель минус колонка календаря); не влезает — прячется. */
   :root[data-theme='ocean'] .app:has(.view.on[data-view='calendar']) {
-    --o-corner: var(--o-leaner); --o-corner-ratio: 296 / 900; --o-corner-right: 0px; --o-corner-h: auto;
-    --o-corner-w: clamp(0px, calc((min(var(--win-w), 100vw - 2 * var(--gap-out)) - 16rem - var(--col)) / 2 + 1.5rem), 15rem);
+    --o-corner: var(--o-leaner); --o-corner-ratio: 296 / 900; --o-corner-right: 0px; --o-corner-w: auto;
+    /* По мерке (голова 96 px на 900), но не шире просвета у стенки. */
+    --o-want-h: calc(var(--o-head) * 9.38);
+    --o-corner-h: max(0px, min(var(--o-want-h), (min(var(--win-w), 100vw - 2 * var(--gap-out)) - 16rem - var(--col) + 4.5rem) / 2 * 900 / 296));
   }
   /* «Сделано»: девушка с пистолетом сидит на сумке справа от списка; картинка обрезана справа — срезом вплотную к стенке окна. */
   :root[data-theme='ocean'] .app:has(.view.on[data-view='journal']) {
@@ -444,33 +454,31 @@
     --o-done-room: calc((min(var(--win-w), 100vw - 2 * var(--gap-out)) - 16rem - var(--col)) / 2 + 2.25rem + 10rem - 1rem);
     --o-corner: var(--o-gunner); --o-corner-ratio: 496 / 900; --o-corner-right: 0px;
     /* Ещё и не выше места под кнопками периода и отчёта (шапка и ряд кнопок — около 16rem сверху окна). */
-    --o-corner-h: max(0px, min(63vh, 552px, var(--o-done-room) * 900 / 496, 100dvh - 2 * var(--gap-out) - 16rem));
+    --o-want-h: calc(var(--o-head) * 6.82); /* голова 132 px на 900 */
+    --o-corner-h: max(0px, min(var(--o-want-h), var(--o-done-room) * 900 / 496, 100dvh - 2 * var(--gap-out) - 16rem));
   }
   /* «Сделано» копится годами, поэтому сам список здесь уже (на 10rem справа): девушка стоит рядом с ним и
      никогда не перекрывается. Ряд кнопок периода и отчёта сверху остаётся во всю ширину — он выше девушки. */
   :root[data-theme='ocean'] .content.view-journal > :not(.row-actions) { max-width: calc(100% - 10rem); }
-  /* Масштаб девушек во всех разделах один: стоящая в полный рост — около 70% высоты окна (на 1536×864 это
-     550–600 px), сидящая — около 55%, лежащая — около 27%. Узкие стоящие фигуры подобраны так, чтобы в полный
-     рост помещаться в просвет между боковой панелью и колонкой. */
-  /* «Сегодня» и «Заметки»: стоящая девушка слева от колонки, в просвете у боковой панели. Ширина — просвет
-     (не больше 13 и 12.5rem, чтобы на широком экране не вырастали выше остальных), высота — по пропорции. */
+  /* «Сегодня» и «Заметки»: стоящая девушка слева от колонки, в просвете у боковой панели. Высота — по мерке
+     (--o-head), но не шире просвета: в узком окне или на крупном интерфейсе девушка становится меньше. */
   :root[data-theme='ocean'] .app:has(.view.on:is([data-view='today'], [data-view='notes'])) {
     --o-corner-left: 16.25rem; --o-corner-right: auto; --o-corner-pos: left bottom; --o-corner-w: auto;
-    --o-gap-raw: calc((min(var(--win-w), 100vw - 2 * var(--gap-out)) - 16rem - var(--col)) / 2 + 1.5rem);
+    --o-gap-raw: calc((min(var(--win-w), 100vw - 2 * var(--gap-out)) - 16rem - var(--col)) / 2 + 2.25rem); /* просвет + пустое поле колонки */
   }
   :root[data-theme='ocean'] .app:has(.view.on[data-view='today']) {
     --o-corner: var(--o-today); --o-corner-ratio: 307 / 900;
-    --o-gap: clamp(0px, var(--o-gap-raw), 13rem); --o-corner-h: calc(var(--o-gap) * 900 / 307);
+    --o-want-h: calc(var(--o-head) * 9.18); --o-corner-h: max(0px, min(var(--o-want-h), var(--o-gap-raw) * 900 / 307)); /* голова 98 px на 900 */
   }
   :root[data-theme='ocean'] .app:has(.view.on[data-view='notes']) {
     --o-corner: var(--o-notes-girl); --o-corner-ratio: 288 / 900;
-    --o-gap: clamp(0px, var(--o-gap-raw), 12.5rem); --o-corner-h: calc(var(--o-gap) * 900 / 288);
+    --o-want-h: calc(var(--o-head) * 9.38); --o-corner-h: max(0px, min(var(--o-want-h), var(--o-gap-raw) * 900 / 288)); /* голова 96 px на 900 */
   }
   /* «Доска»: мойка машины, вырезанная по контуру. Машина на картинке обрезана слева — ставим срезом вплотную
      к боковой панели (её правый край — 16rem), будто машина выезжает из-за неё. */
   :root[data-theme='ocean'] .app:has(.view.on[data-view='board']) {
     --o-corner: var(--o-wash); --o-corner-ratio: 907 / 600; --o-corner-pos: left bottom;
-    --o-corner-left: 16rem; --o-corner-right: auto; --o-corner-h: clamp(250px, 51vh, 470px); /* сцена с машиной: видна, пока в первой колонке до двух карточек на 1536×864 */
+    --o-corner-left: 16rem; --o-corner-right: auto; --o-want-h: calc(var(--o-head) * 8.1); --o-corner-h: var(--o-want-h); /* головы у машины 63 px на 600 (×9.52); сцена на 15% мельче мерки — иначе прячется уже при одной карточке */
   }
   /* Открыта панель записи. «Задачи» и «Теги»: девушка переезжает к краю панели. «Доска»: картинка остаётся у боковой
      панели. «Календарь» и «Сделано»: фигура прислонена к стенке окна или обрезана по ней, стенку закрыла
@@ -579,7 +587,7 @@
   :root[data-theme='ocean'] .panel .panel-art.fits::before {
     /* Блок ровно по картинке, по центру, снизу. */
     content: ''; position: absolute; bottom: 0; left: 50%; transform: translateX(-50%);
-    height: 70%; max-width: 100%; aspect-ratio: 732 / 640; /* на 30% меньше свободного места */
+    height: min(70%, var(--o-head) * 7.53); max-width: 100%; aspect-ratio: 732 / 640; /* 70% свободного места, но не крупнее общей мерки (голова 85 px на 640) */
     background: var(--o-gator) center bottom / contain no-repeat;
     filter: drop-shadow(0 8px 14px rgba(110, 15, 75, 0.28));
     animation: o-art-up 600ms cubic-bezier(0.22, 1, 0.36, 1) both;
@@ -588,6 +596,10 @@
 @media (prefers-reduced-motion: reduce) {
   :root[data-theme='ocean'] .panel .panel-art::before { animation: none; }
 }
+
+/* Какой высоты должна быть картинка по общей мерке (--o-head). Зарегистрирована как длина, чтобы app.js читал её
+   в пикселях: если места не хватает и картинка вышла бы мельче 75% нужной — она прячется (см. cornerArtOne). */
+@property --o-want-h { syntax: '<length>'; inherits: true; initial-value: 0px; }
 
 /* ---------- система просит меньше прозрачности: стекло становится плотным ---------- */
 @media (prefers-reduced-transparency: reduce) {

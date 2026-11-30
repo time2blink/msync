@@ -172,7 +172,7 @@ import { mdEdit, mdIndent } from './md-edit.js';
     const fabWas = shownView !== null && shownView !== vkey;
     shownView = vkey; shownTab = view;
     $('#fab').hidden = true;
-    if (isVault() && !MS.vault) { c.innerHTML = vaultGate(); const i = $('input', c); if (i) i.focus(); return; }
+    if (isVault() && !MS.vault) { c.innerHTML = vaultGate(); const i = $('input', c); if (i) i.focus(); requestAnimationFrame(cornerArt); return; }
     if (!doc) { c.innerHTML = ''; return; }
     // Фокус стоял на строке записи: после перерисовки вернём его туда же, а если строки больше нет
     // (удалили, отметили выполненной) — на соседнюю. Иначе клавиатура теряется после каждой правки.
@@ -667,7 +667,7 @@ import { mdEdit, mdIndent } from './md-edit.js';
 
   // ---------- сейф ----------
   // Постер в углу экрана сейфа: показывают только темы, которые его оформили (сейчас «Оушен-драйв»).
-  const gatePoster = '<div class="gate-posters" aria-hidden="true"><i class="gp gp-1"></i><i class="gp gp-2"></i></div>';
+  const gatePoster = '<div class="gate-posters" aria-hidden="true"><i class="gp-girl"></i><i class="gp gp-1"></i><i class="gp gp-2"></i></div>';
   function vaultGate() {
     if (!MS.vaultApi.exists()) {
       return gatePoster + `
@@ -862,10 +862,18 @@ import { mdEdit, mdIndent } from './md-edit.js';
   // Картинка в углу раздела (если тема её показывает) прячется, как только на неё наезжает
   // содержимое списка: при длинном списке, прокрутке, открытой панели или узком окне.
   function cornerArt() {
-    $$('.corner-art').forEach(cornerArtOne);
+    $$('.corner-art').forEach((el) => cornerArtOne(el, null));
+    // Девушка на экране сейфа: прячется, если заходит на форму пароля.
+    const g = $('#content .gp-girl'), gate = $('#content .gate');
+    if (g && gate) cornerArtOne(g, [gate]);
   }
-  function cornerArtOne(el) {
+  // Картинка прячется (класс covered), если на неё наезжает содержимое — или если ей не хватает места и она
+  // вышла бы заметно мельче общего масштаба темы (--o-want-h — какой она должна быть): крошечная фигура
+  // смотрится хуже, чем никакой.
+  function cornerArtOne(el, obstacles) {
     if (getComputedStyle(el).display === 'none') return;
+    const want = parseFloat(getComputedStyle(el).getPropertyValue('--o-want-h')) || 0;
+    const small = want > 0 && el.offsetHeight < want * 0.75;
     // Место фигуры без её сдвига: спрятанная (covered) уезжает на 24px вниз, и если мерить её со сдвигом,
     // то при небольшом перекрытии она «не перекрыта» и снова показывается. Тогда результат зависел бы от того,
     // была ли она спрятана в прошлом разделе. offsetTop и offsetLeft сдвиг (transform) не учитывают.
@@ -875,12 +883,12 @@ import { mdEdit, mdIndent } from './md-edit.js';
     // Ряд кнопок «Добавить список» не в счёт: кнопки слева, фигура справа и пропускает клики сквозь себя.
     // Сетка заметок шире самих карточек: считаем по карточкам, а не по всей сетке.
     // Доска — по заголовкам и спискам карточек каждой колонки: низ у колонок разный, а у самой доски есть отступы.
-    const hit = [...$('#content').children].filter((c) => !c.matches('.row-actions'))
+    const hit = (obstacles || [...$('#content').children].filter((c) => !c.matches('.row-actions')))
       .flatMap((c) => (c.matches('.notes') ? [...c.children] : c.matches('.board') ? [...c.querySelectorAll('.list-head, .cards')] : [c])).some((c) => {
       const b = c.getBoundingClientRect();
       return b.width && b.height && b.right > r.left && b.left < r.right && b.bottom > r.top && b.top < r.bottom;
     });
-    el.classList.toggle('covered', hit);
+    el.classList.toggle('covered', hit || small);
   }
 
   let sheetClose = null;
