@@ -871,7 +871,8 @@ import { mdEdit, mdIndent } from './md-edit.js';
   // вышла бы заметно мельче общего масштаба темы (--o-want-h — какой она должна быть): крошечная фигура
   // смотрится хуже, чем никакой.
   function cornerArtOne(el, obstacles) {
-    if (getComputedStyle(el).display === 'none') return;
+    // Скрыта сама или внутри скрытого блока (другая тема, узкий экран): нечего проверять.
+    if (!el.offsetParent || getComputedStyle(el).display === 'none') return;
     const want = parseFloat(getComputedStyle(el).getPropertyValue('--o-want-h')) || 0;
     const small = want > 0 && el.offsetHeight < want * 0.75;
     // Место фигуры без её сдвига: спрятанная (covered) уезжает на 24px вниз, и если мерить её со сдвигом,
