@@ -226,9 +226,9 @@
     -webkit-mask: var(--o-skyline) center bottom / contain no-repeat; mask: var(--o-skyline) center bottom / contain no-repeat;
     opacity: 0.2;
   }
-  /* «Доска»: вместо пальм — силуэты вечеринки на пляже во всю ширину колонки (маска WebP 76 КБ), как карта
+  /* «Заметки»: вместо пальм — силуэты вечеринки на пляже во всю ширину колонки (маска WebP 76 КБ), как карта
      в «Сделано»: сверху растворяется в стекле. */
-  :root[data-theme='ocean'] .app:has(.view.on[data-view='board'])::after {
+  :root[data-theme='ocean'] .app:has(.view.on[data-view='notes'])::after {
     left: 16rem; right: 0; width: auto; height: 56%;
     background: linear-gradient(180deg, #ff6aa8, #b8327a);
     -webkit-mask: linear-gradient(180deg, transparent 0%, #000 45%), url(themes/ocean/board-sil.webp) center bottom / 100% auto no-repeat;
@@ -247,8 +247,8 @@
     mask-composite: intersect;
     opacity: 0.2;
   }
-  /* «Календарь» и «Заметки»: без пальм. */
-  :root[data-theme='ocean'] .app:has(.view.on:is([data-view='calendar'], [data-view='notes']))::after { content: none; }
+  /* «Календарь»: без пальм. */
+  :root[data-theme='ocean'] .app:has(.view.on[data-view='calendar'])::after { content: none; }
   /* «Сегодня»: слева стоит девушка, поэтому пальмы у правой стенки. На картинке ствол срезан по левому краю —
      отражаем её зеркально и прижимаем срезом к стенке окна, срез уходит за край. */
   :root[data-theme='ocean'] .app:has(.view.on[data-view='today'])::after { left: auto; right: 0; transform: scaleX(-1); }
@@ -383,10 +383,9 @@
   --o-gunner: image-set(url(themes/ocean/done-gunner.avif) type('image/avif'), url(themes/ocean/done-gunner.webp) type('image/webp'));
   --o-today: image-set(url(themes/ocean/today-stander.avif) type('image/avif'), url(themes/ocean/today-stander.webp) type('image/webp'));
   --o-wash: image-set(url(themes/ocean/board-wash.avif) type('image/avif'), url(themes/ocean/board-wash.webp) type('image/webp'));
-  --o-party: image-set(url(themes/ocean/notes-party.avif) type('image/avif'), url(themes/ocean/notes-party.webp) type('image/webp'));
 }
 @media (min-width: 1100px) {
-  :root[data-theme='ocean'] .app:has(.view.on:is([data-view='tasks'], [data-view='notes'], [data-view='calendar'], [data-view='journal'], [data-view='today'], [data-view='board'])):not(:has(.gate-posters)) .corner-art {
+  :root[data-theme='ocean'] .app:has(.view.on:is([data-view='tasks'], [data-view='calendar'], [data-view='journal'], [data-view='today'], [data-view='board'])):not(:has(.gate-posters)) .corner-art {
     display: block; position: absolute; z-index: 1; pointer-events: none;
     left: var(--o-corner-left, auto); right: var(--o-corner-right, 1.75rem); bottom: var(--o-corner-bottom, 0px); width: var(--o-corner-w, auto); height: var(--o-corner-h, auto); max-height: 92%;
     aspect-ratio: var(--o-corner-ratio);
@@ -400,12 +399,6 @@
   :root[data-theme='ocean'] .app:has(.view.on[data-view='tasks']) {
     --o-corner: var(--o-task-art); --o-corner-ratio: 733 / 1100; --o-corner-h: clamp(220px, 44vh, 380px);
     --o-corner-mask: linear-gradient(90deg, #000 0, #000 84%, transparent 100%); /* слева без растворения */
-  }
-  /* «Заметки»: стоит в полный рост — выше и уже. */
-  /* «Заметки»: ночная вечеринка с диджеем стеклянной карточкой-окном по низу, как улица в «Доске». */
-  :root[data-theme='ocean'] .app:has(.view.on[data-view='notes']) {
-    --o-corner: var(--o-party); --o-corner-ratio: auto; --o-corner-fit: cover; --o-corner-pos: center top;
-    --o-corner-left: calc(16rem + 0.75rem); --o-corner-right: 0.75rem; --o-corner-bottom: 0.75rem; --o-corner-w: auto; --o-corner-h: clamp(170px, 34vh, 300px);
   }
   /* «Календарь»: прислонилась спиной к правой стенке окна, в просвете между календарём и стенкой.
      Ширина — ровно этот просвет (окно минус боковая панель минус колонка календаря); не влезает — прячется. */
@@ -431,26 +424,10 @@
     --o-corner: var(--o-wash); --o-corner-ratio: 907 / 600; --o-corner-pos: left bottom;
     --o-corner-left: 16rem; --o-corner-right: auto; --o-corner-h: clamp(200px, 40vh, 380px);
   }
-  /* «Заметки» — карточка-окно: отступы и скругление как у панелей, стеклянная кромка и внутренняя тень — будто
-     смотришь сквозь проём в стекле. Цвет сдвинут к закатной гамме темы (розово-коралловый слой, ниже контраст). */
-  :root[data-theme='ocean'] .app:has(.view.on[data-view='notes']) .corner-art {
-    border-radius: 22px; overflow: hidden;
-    box-shadow: 0 14px 34px rgba(120, 20, 80, 0.22);
-  }
-  /* Поверх картинки: закатный слой (мягкий свет) и стеклянная кромка с внутренней тенью. */
-  :root[data-theme='ocean'] .app:has(.view.on[data-view='notes']) .corner-art::after {
-    content: ''; position: absolute; inset: 0; border-radius: inherit;
-    background: linear-gradient(180deg, rgba(255, 110, 170, 0.55) 0%, rgba(255, 160, 120, 0.45) 100%);
-    mix-blend-mode: soft-light;
-    box-shadow:
-      inset 0 0 0 1px rgba(255, 255, 255, 0.75), inset 0 0 0 5px rgba(255, 236, 245, 0.35),
-      inset 0 18px 34px -14px rgba(90, 10, 60, 0.55), inset 0 0 40px rgba(90, 10, 60, 0.25);
-  }
-  /* Открыта панель записи. «Задачи»: девушка переезжает к краю панели. «Заметки»: карточка кончается
-     у панели с тем же отступом, что у боковой панели. «Доска»: картинка остаётся у боковой панели. «Календарь» и «Сделано»: фигура прислонена к стенке окна
-     или обрезана по ней, стенку закрыла панель — прячем, иначе посреди экрана виден срез. */
+  /* Открыта панель записи. «Задачи»: девушка переезжает к краю панели. «Доска»: картинка остаётся у боковой
+     панели. «Календарь» и «Сделано»: фигура прислонена к стенке окна или обрезана по ней, стенку закрыла
+     панель — прячем, иначе посреди экрана виден срез. */
   :root[data-theme='ocean'] body.panel-open .app:has(.view.on[data-view='tasks']) .corner-art { --o-corner-right: calc(clamp(22rem, 30vw, 28rem) + 2.5rem); }
-  :root[data-theme='ocean'] body.panel-open .app:has(.view.on[data-view='notes']) .corner-art { --o-corner-right: calc(clamp(22rem, 30vw, 28rem) + 1.5rem); }
   :root[data-theme='ocean'] body.panel-open .app:has(.view.on:is([data-view='calendar'], [data-view='journal'])) .corner-art { display: none; }
   :root[data-theme='ocean'] .corner-art.covered { opacity: 0; transform: translateY(24px); }
 }
