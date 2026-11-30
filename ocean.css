@@ -379,6 +379,7 @@
    (длинный список, прокрутка, открытая панель), app.js ставит класс covered и она плавно уходит. */
 :root[data-theme='ocean'] {
   --o-gator: image-set(url(themes/ocean/task-gator.avif) type('image/avif'), url(themes/ocean/task-gator.webp) type('image/webp')); /* в панели задачи */
+  --o-asian: image-set(url(themes/ocean/cal-asian.avif) type('image/avif'), url(themes/ocean/cal-asian.webp) type('image/webp'));
   --o-leaner: image-set(url(themes/ocean/cal-leaner.avif) type('image/avif'), url(themes/ocean/cal-leaner.webp) type('image/webp'));
   --o-gunner: image-set(url(themes/ocean/done-gunner.avif) type('image/avif'), url(themes/ocean/done-gunner.webp) type('image/webp'));
   --o-today: image-set(url(themes/ocean/today-stander.avif) type('image/avif'), url(themes/ocean/today-stander.webp) type('image/webp'));
@@ -405,6 +406,16 @@
   :root[data-theme='ocean'] .app:has(.view.on[data-view='calendar']) {
     --o-corner: var(--o-leaner); --o-corner-ratio: 296 / 900; --o-corner-right: 0px; --o-corner-h: auto;
     --o-corner-w: clamp(0px, calc((min(var(--win-w), 100vw - 2 * var(--gap-out)) - 16rem - var(--col)) / 2 + 1.5rem), 15rem);
+  }
+  /* «Календарь», слева: девушка в ципао в просвете между боковой панелью и календарём. Вторая картинка раздела,
+     поэтому рисуется через .app::before. Ширина — этот просвет (как у девушки слева в «Сегодня»), высота — по
+     пропорции. При открытой панели записи просвета нет — прячем. */
+  :root[data-theme='ocean'] body:not(.panel-open) .app:has(.view.on[data-view='calendar']):not(:has(.gate-posters))::before {
+    --o-gap: clamp(0px, calc((min(var(--win-w), 100vw - 2 * var(--gap-out)) - 16rem - var(--col)) / 2 + 1.75rem), 16rem);
+    content: ''; position: absolute; z-index: 1; pointer-events: none;
+    left: 16.25rem; bottom: 0; width: var(--o-gap); aspect-ratio: 392 / 900; max-height: 92%;
+    background: var(--o-asian) left bottom / contain no-repeat;
+    filter: drop-shadow(0 10px 16px rgba(110, 15, 75, 0.3));
   }
   /* «Сделано»: картинка обрезана справа — ставим срезом вплотную к стенке окна, будто она уходит за край. */
   :root[data-theme='ocean'] .app:has(.view.on[data-view='journal']) {
