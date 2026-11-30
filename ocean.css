@@ -407,7 +407,7 @@
 :root[data-theme='ocean'] {
   --o-gator: image-set(url(themes/ocean/task-gator.avif) type('image/avif'), url(themes/ocean/task-gator.webp) type('image/webp')); /* в панели задачи */
   --o-leaner: image-set(url(themes/ocean/cal-leaner.avif) type('image/avif'), url(themes/ocean/cal-leaner.webp) type('image/webp'));
-  --o-done-girl: image-set(url(themes/ocean/done-rocket.avif) type('image/avif'), url(themes/ocean/done-rocket.webp) type('image/webp'));
+  --o-gunner: image-set(url(themes/ocean/done-gunner.avif) type('image/avif'), url(themes/ocean/done-gunner.webp) type('image/webp'));
   --o-today: image-set(url(themes/ocean/today-lingerie.avif) type('image/avif'), url(themes/ocean/today-lingerie.webp) type('image/webp'));
   --o-notes-girl: image-set(url(themes/ocean/notes-office.avif) type('image/avif'), url(themes/ocean/notes-office.webp) type('image/webp'));
   --o-wash: image-set(url(themes/ocean/board-wash.avif) type('image/avif'), url(themes/ocean/board-wash.webp) type('image/webp'));
@@ -437,14 +437,14 @@
     --o-corner: var(--o-leaner); --o-corner-ratio: 296 / 900; --o-corner-right: 0px; --o-corner-h: auto;
     --o-corner-w: clamp(0px, calc((min(var(--win-w), 100vw - 2 * var(--gap-out)) - 16rem - var(--col)) / 2 + 1.5rem), 15rem);
   }
-  /* «Сделано»: девушка с гранатомётом и сумкой денег стоит справа от списка, у стенки окна. */
+  /* «Сделано»: девушка с пистолетом сидит на сумке справа от списка; картинка обрезана справа — срезом вплотную к стенке окна. */
   :root[data-theme='ocean'] .app:has(.view.on[data-view='journal']) {
     /* Место справа от колонки: просвет у стенки + поле колонки (2.25rem) + на сколько колонка сужена (10rem),
        минус отступы от стенки и от текста. Высота — не больше, чем помещается в это место по ширине. */
-    --o-done-room: calc((min(var(--win-w), 100vw - 2 * var(--gap-out)) - 16rem - var(--col)) / 2 + 2.25rem + 10rem - 2.75rem);
-    --o-corner: var(--o-done-girl); --o-corner-ratio: 565 / 900; --o-corner-right: 1.25rem;
+    --o-done-room: calc((min(var(--win-w), 100vw - 2 * var(--gap-out)) - 16rem - var(--col)) / 2 + 2.25rem + 10rem - 1rem);
+    --o-corner: var(--o-gunner); --o-corner-ratio: 496 / 900; --o-corner-right: 0px;
     /* Ещё и не выше места под кнопками периода и отчёта (шапка и ряд кнопок — около 16rem сверху окна). */
-    --o-corner-h: max(0px, min(64vh, 560px, var(--o-done-room) * 900 / 565, 100dvh - 2 * var(--gap-out) - 16rem));
+    --o-corner-h: max(0px, min(63vh, 552px, var(--o-done-room) * 900 / 496, 100dvh - 2 * var(--gap-out) - 16rem));
   }
   /* «Сделано» копится годами, поэтому сам список здесь уже (на 10rem справа): девушка стоит рядом с ним и
      никогда не перекрывается. Ряд кнопок периода и отчёта сверху остаётся во всю ширину — он выше девушки. */
