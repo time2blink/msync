@@ -666,7 +666,7 @@ import { mdEdit, mdIndent } from './md-edit.js';
 
   // ---------- сейф ----------
   // Постер в углу экрана сейфа: показывают только темы, которые его оформили (сейчас «Оушен-драйв»).
-  const gatePoster = '<div class="gate-posters" aria-hidden="true"><i class="gp gp-1"></i><i class="gp gp-2"></i><i class="gp gp-3"></i></div>';
+  const gatePoster = '<div class="gate-posters" aria-hidden="true"><i class="gp gp-1"></i><i class="gp gp-2"></i></div>';
   function vaultGate() {
     if (!MS.vaultApi.exists()) {
       return gatePoster + `
