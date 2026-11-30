@@ -1673,6 +1673,9 @@ import { mdEdit, mdIndent } from './md-edit.js';
     window.addEventListener('resize', () => closeCtx(false));
     window.addEventListener('resize', cornerArt, { passive: true });
     $('.main').addEventListener('scroll', cornerArt, { passive: true });
+    // Список меняет размер и после отрисовки (тема сужает колонку, подгружаются обложки, переносятся строки):
+    // перепроверяем картинку в углу при каждом изменении размера содержимого.
+    if ('ResizeObserver' in window) new ResizeObserver(() => cornerArt()).observe($('#content'));
     document.addEventListener('scroll', () => closeCtx(false), true);
   }
 
