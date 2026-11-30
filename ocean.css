@@ -358,7 +358,7 @@
    Поверх содержимого, но клики проходят сквозь неё; у списка внизу отступ под её высоту. */
 :root[data-theme='ocean'] {
   --o-lounge: image-set(url(themes/ocean/tags-lounge.avif) type('image/avif'), url(themes/ocean/tags-lounge.webp) type('image/webp'));
-  --o-lounge-h: clamp(140px, 26vh, 240px);
+  --o-lounge-h: clamp(175px, 32.5vh, 300px); /* на 25% больше прежнего */
 }
 @media (min-width: 1100px) {
   :root[data-theme='ocean'] .app { position: relative; }
