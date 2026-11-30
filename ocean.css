@@ -367,7 +367,7 @@
    Девушка стоит на нижней кромке окна в углу колонки списка. Как только на неё наезжает содержимое
    (длинный список, прокрутка, открытая панель), app.js ставит класс covered и она плавно уходит. */
 :root[data-theme='ocean'] {
-  --o-chair: image-set(url(themes/ocean/task-chair.avif) type('image/avif'), url(themes/ocean/task-chair.webp) type('image/webp')); /* в панели задачи */
+  --o-gator: image-set(url(themes/ocean/task-gator.avif) type('image/avif'), url(themes/ocean/task-gator.webp) type('image/webp')); /* в панели задачи */
   --o-leaner: image-set(url(themes/ocean/cal-leaner.avif) type('image/avif'), url(themes/ocean/cal-leaner.webp) type('image/webp'));
   --o-gunner: image-set(url(themes/ocean/done-gunner.avif) type('image/avif'), url(themes/ocean/done-gunner.webp) type('image/webp'));
   --o-today: image-set(url(themes/ocean/today-stander.avif) type('image/avif'), url(themes/ocean/today-stander.webp) type('image/webp'));
@@ -528,7 +528,7 @@
 /* ---------- панель задачи: девушка внизу, на свободном месте ----------
    Последний блок панели забирает всё место под кнопками (flex: 1 1 0) и сам в высоту не растёт, поэтому
    прокрутки не добавляет и ничего не перекрывает. Картинка показывается, только если под формой осталось
-   от 220px. Девушка на стуле стоит ножками стула на нижнем крае панели. */
+   от 220px. Девушка с аллигатором сидит на нижнем крае панели. */
 :root[data-theme='ocean'] {
   --o-task-art: image-set(url(themes/ocean/task-panel.avif) type('image/avif'), url(themes/ocean/task-panel.webp) type('image/webp')); /* в углу «Задач» */
 }
@@ -542,8 +542,8 @@
   :root[data-theme='ocean'] .panel .panel-art.fits::before {
     /* Блок ровно по картинке, по центру, снизу. */
     content: ''; position: absolute; bottom: 0; left: 50%; transform: translateX(-50%);
-    height: 70%; max-width: 100%; aspect-ratio: 617 / 740; /* на 30% меньше свободного места */
-    background: var(--o-chair) center bottom / contain no-repeat;
+    height: 70%; max-width: 100%; aspect-ratio: 732 / 640; /* на 30% меньше свободного места */
+    background: var(--o-gator) center bottom / contain no-repeat;
     filter: drop-shadow(0 8px 14px rgba(110, 15, 75, 0.28));
     animation: o-art-up 600ms cubic-bezier(0.22, 1, 0.36, 1) both;
   }
