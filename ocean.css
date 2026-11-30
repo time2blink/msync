@@ -388,7 +388,7 @@
   }
   /* «Задачи»: лежащая девушка (см. блок раздела «Задачи» выше), справа отступ — чтобы скругление окна не срезало голову. */
   :root[data-theme='ocean'] .app:has(.view.on[data-view='tasks']) {
-    --o-corner: var(--o-lounge); --o-corner-ratio: 1221 / 420; --o-corner-h: var(--o-lounge-h); --o-corner-right: 2.5rem; --o-corner-bottom: 4px;
+    --o-corner: var(--o-lounge); --o-corner-ratio: 1221 / 420; --o-corner-h: var(--o-lounge-h); --o-corner-right: 1rem; --o-corner-bottom: 4px;
   }
   /* «Теги»: девушка на стуле, ножки стула и каблуки стоят на нижнем крае окна. Вырезана целиком — без маски.
      (Ещё раньше в «Задачах» была девушка, опирающаяся руками на край, --o-task-art; файлы оставлены.) */
