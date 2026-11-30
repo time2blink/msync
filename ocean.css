@@ -371,7 +371,7 @@
   --o-leaner: image-set(url(themes/ocean/cal-leaner.avif) type('image/avif'), url(themes/ocean/cal-leaner.webp) type('image/webp'));
   --o-gunner: image-set(url(themes/ocean/done-gunner.avif) type('image/avif'), url(themes/ocean/done-gunner.webp) type('image/webp'));
   --o-today: image-set(url(themes/ocean/today-stander.avif) type('image/avif'), url(themes/ocean/today-stander.webp) type('image/webp'));
-  --o-street: image-set(url(themes/ocean/board-street.avif) type('image/avif'), url(themes/ocean/board-street.webp) type('image/webp'));
+  --o-wash: image-set(url(themes/ocean/board-wash.avif) type('image/avif'), url(themes/ocean/board-wash.webp) type('image/webp'));
   --o-party: image-set(url(themes/ocean/notes-party.avif) type('image/avif'), url(themes/ocean/notes-party.webp) type('image/webp'));
 }
 @media (min-width: 1100px) {
@@ -414,19 +414,20 @@
     --o-gap: clamp(0px, calc((min(var(--win-w), 100vw - 2 * var(--gap-out)) - 16rem - var(--col)) / 2 + 1rem), 15rem);
     --o-corner-w: auto; --o-corner-h: calc(var(--o-gap) * 900 / 372);
   }
-  /* «Доска»: ночная улица полосой по низу окна, без растворения; правый нижний угол — по скруглению окна. */
+  /* «Доска»: мойка машины, вырезанная по контуру. Машина на картинке обрезана слева — ставим срезом вплотную
+     к боковой панели (её правый край — 16rem), будто машина выезжает из-за неё. */
   :root[data-theme='ocean'] .app:has(.view.on[data-view='board']) {
-    --o-corner: var(--o-street); --o-corner-ratio: auto; --o-corner-fit: cover; --o-corner-pos: center top; /* верх сцены важнее, обрезается низ */
-    --o-corner-left: calc(16rem + 0.75rem); --o-corner-right: 0.75rem; --o-corner-bottom: 0.75rem; --o-corner-w: auto; --o-corner-h: clamp(170px, 34vh, 300px);
+    --o-corner: var(--o-wash); --o-corner-ratio: 907 / 600; --o-corner-pos: left bottom;
+    --o-corner-left: 16rem; --o-corner-right: auto; --o-corner-h: clamp(200px, 40vh, 380px);
   }
-  /* Карточка-окно: отступы и скругление как у панелей, стеклянная кромка и внутренняя тень — будто смотришь
-     сквозь проём в стекле. Цвет сдвинут к закатной гамме темы (розово-коралловый слой, ниже контраст). */
-  :root[data-theme='ocean'] .app:has(.view.on:is([data-view='board'], [data-view='notes'])) .corner-art {
+  /* «Заметки» — карточка-окно: отступы и скругление как у панелей, стеклянная кромка и внутренняя тень — будто
+     смотришь сквозь проём в стекле. Цвет сдвинут к закатной гамме темы (розово-коралловый слой, ниже контраст). */
+  :root[data-theme='ocean'] .app:has(.view.on[data-view='notes']) .corner-art {
     border-radius: 22px; overflow: hidden;
     box-shadow: 0 14px 34px rgba(120, 20, 80, 0.22);
   }
   /* Поверх картинки: закатный слой (мягкий свет) и стеклянная кромка с внутренней тенью. */
-  :root[data-theme='ocean'] .app:has(.view.on:is([data-view='board'], [data-view='notes'])) .corner-art::after {
+  :root[data-theme='ocean'] .app:has(.view.on[data-view='notes']) .corner-art::after {
     content: ''; position: absolute; inset: 0; border-radius: inherit;
     background: linear-gradient(180deg, rgba(255, 110, 170, 0.55) 0%, rgba(255, 160, 120, 0.45) 100%);
     mix-blend-mode: soft-light;
@@ -434,11 +435,11 @@
       inset 0 0 0 1px rgba(255, 255, 255, 0.75), inset 0 0 0 5px rgba(255, 236, 245, 0.35),
       inset 0 18px 34px -14px rgba(90, 10, 60, 0.55), inset 0 0 40px rgba(90, 10, 60, 0.25);
   }
-  /* Открыта панель записи. «Задачи»: девушка переезжает к краю панели. «Доска» и «Заметки»: карточка кончается
-     у панели с тем же отступом, что у боковой панели. «Календарь» и «Сделано»: фигура прислонена к стенке окна
+  /* Открыта панель записи. «Задачи»: девушка переезжает к краю панели. «Заметки»: карточка кончается
+     у панели с тем же отступом, что у боковой панели. «Доска»: картинка остаётся у боковой панели. «Календарь» и «Сделано»: фигура прислонена к стенке окна
      или обрезана по ней, стенку закрыла панель — прячем, иначе посреди экрана виден срез. */
   :root[data-theme='ocean'] body.panel-open .app:has(.view.on[data-view='tasks']) .corner-art { --o-corner-right: calc(clamp(22rem, 30vw, 28rem) + 2.5rem); }
-  :root[data-theme='ocean'] body.panel-open .app:has(.view.on:is([data-view='board'], [data-view='notes'])) .corner-art { --o-corner-right: calc(clamp(22rem, 30vw, 28rem) + 1.5rem); }
+  :root[data-theme='ocean'] body.panel-open .app:has(.view.on[data-view='notes']) .corner-art { --o-corner-right: calc(clamp(22rem, 30vw, 28rem) + 1.5rem); }
   :root[data-theme='ocean'] body.panel-open .app:has(.view.on:is([data-view='calendar'], [data-view='journal'])) .corner-art { display: none; }
   :root[data-theme='ocean'] .corner-art.covered { opacity: 0; transform: translateY(24px); }
 }
