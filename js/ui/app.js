@@ -873,8 +873,9 @@ import { mdEdit, mdIndent } from './md-edit.js';
     const r = { left, top, right: left + el.offsetWidth, bottom: top + el.offsetHeight };
     // Ряд кнопок «Добавить список» не в счёт: кнопки слева, фигура справа и пропускает клики сквозь себя.
     // Сетка заметок шире самих карточек: считаем по карточкам, а не по всей сетке.
+    // Доска — по заголовкам и спискам карточек каждой колонки: низ у колонок разный, а у самой доски есть отступы.
     const hit = [...$('#content').children].filter((c) => !c.matches('.row-actions'))
-      .flatMap((c) => (c.matches('.notes') ? [...c.children] : [c])).some((c) => {
+      .flatMap((c) => (c.matches('.notes') ? [...c.children] : c.matches('.board') ? [...c.querySelectorAll('.list-head, .cards')] : [c])).some((c) => {
       const b = c.getBoundingClientRect();
       return b.width && b.height && b.right > r.left && b.left < r.right && b.bottom > r.top && b.top < r.bottom;
     });

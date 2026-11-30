@@ -428,7 +428,7 @@
      к боковой панели (её правый край — 16rem), будто машина выезжает из-за неё. */
   :root[data-theme='ocean'] .app:has(.view.on[data-view='board']) {
     --o-corner: var(--o-wash); --o-corner-ratio: 907 / 600; --o-corner-pos: left bottom;
-    --o-corner-left: 16rem; --o-corner-right: auto; --o-corner-h: clamp(200px, 40vh, 380px);
+    --o-corner-left: 16rem; --o-corner-right: auto; --o-corner-h: clamp(260px, 52vh, 494px); /* на 30% больше прежнего */
   }
   /* Открыта панель записи. «Теги»: девушка переезжает к краю панели. «Доска»: картинка остаётся у боковой
      панели. «Календарь» и «Сделано»: фигура прислонена к стенке окна или обрезана по ней, стенку закрыла
