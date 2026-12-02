@@ -85,8 +85,20 @@ export function togglePin(doc, id) {
 }
 
 // Закреплённые сверху, потом по времени правки.
-export function sortNotes(list) {
-  return list.slice().sort((a, b) => (b.pinned ? 1 : 0) - (a.pinned ? 1 : 0) || (b.updatedAt || 0) - (a.updatedAt || 0));
+// Закреплённые всегда сверху. by: 'updated' — недавно изменённые первыми (по умолчанию), 'created' — недавно
+// созданные, 'title' — по алфавиту.
+export function sortNotes(list, by = 'updated') {
+  const key = by === 'title' ? (a, b) => (a.title || '').localeCompare(b.title || '', 'ru', { sensitivity: 'base' })
+    : by === 'created' ? (a, b) => (b.createdAt || b.updatedAt || 0) - (a.createdAt || a.updatedAt || 0)
+      : (a, b) => (b.updatedAt || 0) - (a.updatedAt || 0);
+  return list.slice().sort((a, b) => (b.pinned ? 1 : 0) - (a.pinned ? 1 : 0) || key(a, b));
+}
+// Поиск по заметкам: все слова запроса есть в названии или тексте (без учёта регистра и «ё»).
+export function filterNotes(list, q) {
+  const norm = (s) => String(s || '').toLowerCase().replace(/ё/g, 'е');
+  const words = norm(q).split(/\s+/).filter(Boolean);
+  if (!words.length) return list;
+  return list.filter((n) => { const hay = norm(n.title) + '\n' + norm(n.body); return words.every((w) => hay.includes(w)); });
 }
 
 // Быстрый доступ: закреплённые задачи и заметки по всем открытым спейсам.
@@ -567,7 +579,7 @@ export function importCopy(j) {
 export const features = {
   tagsOf, allTags, itemsWithTag, linksOf, togglePin,
   wikiLinksOf, findByTitle, backlinksOf, headingsOf, sortNotes, pinnedEverywhere,
-  STATUSES, statusOf, setStatus, REPEATS, completeTask, parseQuick, moveItem, togglePlan,
+  STATUSES, statusOf, setStatus, REPEATS, completeTask, parseQuick, moveItem, togglePlan, filterNotes,
   noteToMd, spaceToMd, mdToHtml, mdToText, todayAcrossSpaces,
   templates, saveTemplate, applyTemplate, backupIfDue, backupList, restoreBackup, importCopy, scrubPurgedBackups,
 };

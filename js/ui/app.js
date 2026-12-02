@@ -598,11 +598,20 @@ import { mdEdit, mdIndent } from './md-edit.js';
   }
 
   // ---------- заметки ----------
+  // Поиск и порядок заметок. Запрос живёт, пока открыт раздел; порядок запоминается на этом компьютере.
+  let notesQ = '';
+  const NOTE_SORTS = [['updated', 'Недавно изменённые'], ['created', 'Недавно созданные'], ['title', 'По названию']];
   function notesView(doc) {
-    const notes = F().sortNotes(S.items(doc, 'note'));
+    const all = S.items(doc, 'note');
+    const sortBy = MS.cfg.noteSort || 'updated';
+    const notes = F().filterNotes(F().sortNotes(all, sortBy), notesQ);
     const covers = coversFor(notes);
+    const bar = all.length > 1 || notesQ ? `
+        <label class="search notes-search">${icon('search', 16)}<input id="notes-q" type="search" value="${esc(notesQ)}" placeholder="Найти в заметках" autocomplete="off" aria-label="Найти в заметках"></label>
+        <select id="notes-sort" class="tpl-select" aria-label="Порядок заметок">${NOTE_SORTS.map(([v, n]) => `<option value="${v}" ${sortBy === v ? 'selected' : ''}>${n}</option>`).join('')}</select>` : '';
     return `
-      <div class="row-actions"><button class="btn primary" data-act="new-note">${icon('plus', 16)} Новая заметка</button></div>
+      <div class="row-actions"><button class="btn primary" data-act="new-note">${icon('plus', 16)} Новая заметка</button>${bar}</div>
+      ${notesQ && !notes.length ? `<p class="empty">По запросу «${esc(notesQ)}» ничего не нашлось.</p>` : ''}
       ${notes.length ? `<div class="notes">${notes.map((n) => `
         <article class="note" data-id="${esc(n.id)}" data-cover="${covers.get(n.id)}">
           <button class="note-open" data-act="open-note">
@@ -613,7 +622,7 @@ import { mdEdit, mdIndent } from './md-edit.js';
             <button class="icon-btn" data-act="copy-note" aria-label="Скопировать текст" title="Скопировать текст">${icon('copy', 16)}</button>
           </footer>
         </article>`).join('')}</div>`
-        : `<p class="empty">${isVault() ? 'В сейфе пока пусто. Заметки отсюда уходят на GitHub только в зашифрованном виде.' : 'Заметок пока нет. Сюда удобно класть то, что не является задачей: ссылки, черновики, договорённости.'}</p>`}`;
+        : notesQ ? '' : `<p class="empty">${isVault() ? 'В сейфе пока пусто. Заметки отсюда уходят на GitHub только в зашифрованном виде.' : 'Заметок пока нет. Сюда удобно класть то, что не является задачей: ссылки, черновики, договорённости.'}</p>`}`;
   }
 
   // ---------- календарь ----------
@@ -2017,7 +2026,7 @@ import { mdEdit, mdIndent } from './md-edit.js';
         return;
       }
       const v = e.target.closest('[data-view]');
-      if (v) { if (noteWide()) setNoteWide(false); view = v.dataset.view; query = ''; $('#search').value = ''; render(); return; }
+      if (v) { if (noteWide()) setNoteWide(false); view = v.dataset.view; query = ''; notesQ = ''; $('#search').value = ''; render(); return; }
       const act = e.target.closest('[data-act]');
       if (!act) return;
       if (act.dataset.act === 'new-space') spaceSheet();
@@ -2196,6 +2205,13 @@ import { mdEdit, mdIndent } from './md-edit.js';
     });
 
     c.addEventListener('input', (e) => {
+      if (e.target.id === 'notes-q') {
+        notesQ = e.target.value;
+        renderMain();
+        const i = $('#notes-q');
+        if (i) { i.focus(); i.setSelectionRange(i.value.length, i.value.length); }
+        return;
+      }
       if (e.target.id === 'handoff') {
         const doc = cur();
         doc.handoff = { text: e.target.value, ...S.stamp() };
@@ -2205,6 +2221,7 @@ import { mdEdit, mdIndent } from './md-edit.js';
     });
 
     c.addEventListener('change', (e) => {
+      if (e.target.id === 'notes-sort') { MS.cfg.noteSort = e.target.value; S.saveCfg(); renderMain(); return; }
       if (e.target.dataset.tplApply !== undefined) {
         const name = e.target.value;
         if (name) {
@@ -2233,6 +2250,9 @@ import { mdEdit, mdIndent } from './md-edit.js';
     });
 
     c.addEventListener('keydown', (e) => {
+      if (e.target.id === 'notes-q' && e.key === 'Escape' && e.target.value) {
+        e.stopPropagation(); notesQ = ''; renderMain(); const i = $('#notes-q'); if (i) i.focus(); return;
+      }
       // Порядок задач с клавиатуры: стрелки на ручке переставляют задачу в своём списке.
       if (e.target.matches && e.target.matches('[data-grip]') && (e.key === 'ArrowUp' || e.key === 'ArrowDown')) {
         e.preventDefault();

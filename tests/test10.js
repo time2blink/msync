@@ -27,6 +27,10 @@ const check = (n, ok, x = '') => res.push((ok ? 'PASS  ' : 'FAIL  ') + n + '  ' 
     F.togglePin(d, 'nt1');
     MS.store.put(d, { id: 'nt2', type: 'note', title: 'Новая', body: '', pinned: false });
     out.pinnedFirst = F.sortNotes(MS.store.items(d, 'note'))[0].id === 'nt1';
+    MS.store.put(d, { id: 'nt3', type: 'note', title: 'Ёжик и Альфа', body: 'договор с подрядчиком', pinned: false });
+    const byTitle = F.sortNotes(MS.store.items(d, 'note'), 'title').map((n) => n.id);
+    out.sortTitle = byTitle[0] === 'nt1' && byTitle.indexOf('nt3') < byTitle.indexOf('nt2') /* «Ёжик» раньше «Новая» */;
+    out.find = F.filterNotes(MS.store.items(d, 'note'), 'ежик ДОГОВОР').map((n) => n.id).join(',');
     out.pinnedEverywhere = F.pinnedEverywhere().some((x) => x.item.id === 'nt1');
 
     MS.store.put(d, { id: 'st1', type: 'task', listId: 'inbox', title: 'Статус', note: '', due: '', done: false, doneAt: 0, pinned: false, subs: [], order: 60 });
@@ -79,6 +83,8 @@ const check = (n, ok, x = '') => res.push((ok ? 'PASS  ' : 'FAIL  ') + n + '  ' 
   check('сводка тегов учитывает вложенность', r.allTags.includes('сервер:1') && r.allTags.includes('сервер/доступы:1'), r.allTags.join(' '));
   check('поиск по тегу находит вложенные', r.withTag);
   check('закреплённые заметки сверху', r.pinnedFirst);
+  check('заметки по названию: закреплённая всё равно первая', r.sortTitle);
+  check('поиск по заметкам: все слова, без регистра и «ё»', r.find === 'nt3', r.find);
   check('закреплённое попадает в быстрый доступ', r.pinnedEverywhere);
   check('статус «в работе» не означает готово', r.status === 'doing/false', r.status);
   check('статус «готово» отмечает задачу', r.statusDone === 'done/true', r.statusDone);

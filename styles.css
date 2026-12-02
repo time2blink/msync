@@ -428,6 +428,10 @@ input:focus-visible, textarea:focus-visible, select:focus-visible { outline-offs
 
 /* ---------- заметки ---------- */
 .notes { display: grid; grid-template-columns: repeat(auto-fill, minmax(15rem, 1fr)); gap: 0.8rem; }
+/* Поиск и порядок в «Заметках»: справа от кнопки «Новая заметка». */
+.notes-search { flex: 1 1 12rem; width: auto; max-width: 20rem; margin-left: auto; }
+.notes-search .ico { width: 16px; height: 16px; flex: none; }
+#notes-sort { height: 2.2rem; padding: 0 0.6rem; border-radius: 10px; border: 0; background: var(--hover); color: var(--text); font: inherit; font-size: 0.88rem; }
 .note {
   display: flex; flex-direction: column; background: var(--surface);
   border-radius: var(--r-lg); overflow: hidden; box-shadow: var(--shadow-card);
