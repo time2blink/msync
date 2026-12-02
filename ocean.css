@@ -303,6 +303,7 @@
   --o-plate-tags: image-set(url(themes/ocean/plate-tags.avif) type('image/avif'), url(themes/ocean/plate-tags.webp) type('image/webp'));
   --o-plate-calendar: image-set(url(themes/ocean/plate-calendar.avif) type('image/avif'), url(themes/ocean/plate-calendar.webp) type('image/webp'));
   --o-plate-journal: image-set(url(themes/ocean/plate-done.avif) type('image/avif'), url(themes/ocean/plate-done.webp) type('image/webp'));
+  --o-plate-trash: image-set(url(themes/ocean/plate-trash.avif) type('image/avif'), url(themes/ocean/plate-trash.webp) type('image/webp'));
 }
 :root[data-theme='ocean'] .view.on { background: linear-gradient(95deg, #e0136f 0%, #ff4f97 100%); color: #fff; box-shadow: 0 6px 18px rgba(224, 19, 111, 0.35), inset 0 0 0 1px rgba(255, 255, 255, 0.35); }
 :root[data-theme='ocean'] .view.on .ico { color: #fff; }
@@ -316,6 +317,7 @@
   :root[data-theme='ocean'] .view[data-view='tags'] { --o-plate: var(--o-plate-tags); }
   :root[data-theme='ocean'] .view[data-view='calendar'] { --o-plate: var(--o-plate-calendar); }
   :root[data-theme='ocean'] .view[data-view='journal'] { --o-plate: var(--o-plate-journal); }
+  :root[data-theme='ocean'] .view[data-view='trash'] { --o-plate: var(--o-plate-trash); }
   :root[data-theme='ocean'] .view.on::after {
     content: ''; position: absolute; inset: 0 0 0 auto; width: 58%; z-index: -1; pointer-events: none;
     background: var(--o-plate) var(--o-plate-pos, right center) / var(--o-plate-size, cover) no-repeat;
@@ -416,6 +418,7 @@
    (длинный список, прокрутка, открытая панель), app.js ставит класс covered и она плавно уходит. */
 :root[data-theme='ocean'] {
   --o-gator: image-set(url(themes/ocean/task-gator.avif) type('image/avif'), url(themes/ocean/task-gator.webp) type('image/webp')); /* в панели задачи */
+  --o-trash-girl: image-set(url(themes/ocean/trash-picker.avif) type('image/avif'), url(themes/ocean/trash-picker.webp) type('image/webp'));
   --o-leaner: image-set(url(themes/ocean/cal-leaner.avif) type('image/avif'), url(themes/ocean/cal-leaner.webp) type('image/webp'));
   --o-gunner: image-set(url(themes/ocean/done-gunner.avif) type('image/avif'), url(themes/ocean/done-gunner.webp) type('image/webp'));
   --o-today: image-set(url(themes/ocean/today-lingerie.avif) type('image/avif'), url(themes/ocean/today-lingerie.webp) type('image/webp'));
@@ -423,7 +426,7 @@
   --o-wash: image-set(url(themes/ocean/board-wash.avif) type('image/avif'), url(themes/ocean/board-wash.webp) type('image/webp'));
 }
 @media (min-width: 1100px) {
-  :root[data-theme='ocean'] .app:has(.view.on:is([data-view='tasks'], [data-view='tags'], [data-view='calendar'], [data-view='journal'], [data-view='today'], [data-view='notes'], [data-view='board'])):not(:has(.gate-posters)) .corner-art {
+  :root[data-theme='ocean'] .app:has(.view.on:is([data-view='tasks'], [data-view='tags'], [data-view='calendar'], [data-view='journal'], [data-view='trash'], [data-view='today'], [data-view='notes'], [data-view='board'])):not(:has(.gate-posters)) .corner-art {
     display: block; position: absolute; z-index: 1; pointer-events: none;
     left: var(--o-corner-left, auto); right: var(--o-corner-right, 1.75rem); bottom: var(--o-corner-bottom, 0px); width: var(--o-corner-w, auto); height: var(--o-corner-h, auto); max-height: 92%;
     aspect-ratio: var(--o-corner-ratio);
@@ -449,6 +452,14 @@
     --o-want-h: calc(var(--o-head) * 9.38);
     --o-corner-h: max(0px, min(var(--o-want-h), (min(var(--win-w), 100vw - 2 * var(--gap-out)) - 16rem - var(--col) + 4.5rem) / 2 * 900 / 296));
   }
+  /* «Корзина»: секретарша поднимает с пола упавшую купюру — достаёт выброшенное. Голова 126 px на 900.
+     Как в «Сделано»: список уже на 10rem справа, девушка стоит в освободившемся месте и не прячется. */
+  :root[data-theme='ocean'] .app:has(.view.on[data-view='trash']) {
+    --o-trash-room: calc((min(var(--win-w), 100vw - 2 * var(--gap-out)) - 16rem - var(--col)) / 2 + 2.25rem + 10rem - 2.25rem);
+    --o-corner: var(--o-trash-girl); --o-corner-ratio: 621 / 900; --o-corner-right: 1rem; --o-want-h: calc(var(--o-head) * 7.14);
+    --o-corner-h: max(0px, min(var(--o-want-h), var(--o-trash-room) * 900 / 621, 100dvh - 2 * var(--gap-out) - 14rem));
+  }
+  :root[data-theme='ocean'] .content.view-trash > :not(.row-actions) { max-width: calc(100% - 10rem); }
   /* «Сделано»: девушка с пистолетом сидит на сумке справа от списка; картинка обрезана справа — срезом вплотную к стенке окна. */
   :root[data-theme='ocean'] .app:has(.view.on[data-view='journal']) {
     /* Место справа от колонки: просвет у стенки + поле колонки (2.25rem) + на сколько колонка сужена (10rem),

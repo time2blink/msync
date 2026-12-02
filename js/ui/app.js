@@ -103,8 +103,9 @@ import { mdEdit, mdIndent } from './md-edit.js';
     ['tags', 'Теги', 'tag'],
     ['calendar', 'Календарь', 'cal'],
     ['journal', 'Сделано', 'done'],
+    ['trash', 'Корзина', 'trash'],
   ];
-  const MORE_VIEWS = ['tags', 'journal'];
+  const MORE_VIEWS = ['tags', 'journal', 'trash'];
   let tagFilter = '';
   const F = () => MS.features;
 
@@ -198,6 +199,7 @@ import { mdEdit, mdIndent } from './md-edit.js';
             : view === 'notes' ? notesView(doc)
         : view === 'calendar' ? calendarView(doc)
           : view === 'journal' ? journalView(doc)
+          : view === 'trash' ? trashView(doc)
             : tasksView(doc);
     if (isVault() && MS.vault && MS.sync.state.vaultConflict) c.insertAdjacentHTML('afterbegin', vaultConflictBanner());
     shownConflict = MS.sync.state.vaultConflict;
@@ -776,6 +778,26 @@ import { mdEdit, mdIndent } from './md-edit.js';
       items.forEach((t) => { md += `- ${t.title}${lists[t.listId] ? ` (${lists[t.listId]})` : ''}\n`; });
     }
     return md;
+  }
+
+  // ---------- корзина ----------
+  // Удалённые задачи и заметки текущего спейса за 30 дней: вернуть, удалить навсегда, очистить всё.
+  function trashView(doc) {
+    const rows = F().trashOf(doc);
+    return `
+      <div class="row-actions">
+        <p class="hint trash-hint">Удалённые задачи и заметки лежат здесь ${F().TRASH_DAYS} дней, потом исчезают сами.</p>
+        ${rows.length ? '<span class="grow"></span><button type="button" class="btn danger" data-act="trash-empty">Очистить корзину</button>' : ''}
+      </div>
+      ${rows.length ? `<ul class="trash">${rows.map((it) => `
+        <li data-trash="${esc(it.id)}">
+          <span class="trash-ico">${icon(it.type === 'note' ? 'note' : 'list', 16)}</span>
+          <div class="trash-text"><b>${esc(it.title || F().mdToText(it.body || '').slice(0, 80) || 'Без названия')}</b>
+            <small>${it.type === 'note' ? 'Заметка' : 'Задача'} · удалено ${ago(it.updatedAt)}</small></div>
+          <button type="button" class="btn" data-act="trash-back">Вернуть</button>
+          <button type="button" class="icon-btn" data-act="trash-forget" aria-label="Удалить навсегда" title="Удалить навсегда">${icon('trash', 16)}</button>
+        </li>`).join('')}</ul>`
+        : '<p class="empty">Корзина пуста. Удалённые задачи и заметки появятся здесь, их можно будет вернуть.</p>'}`;
   }
 
   // ---------- поиск ----------
@@ -1612,44 +1634,6 @@ import { mdEdit, mdIndent } from './md-edit.js';
     } catch (err) { box.innerHTML = `<p class="hint">${esc(err.message || 'Не удалось загрузить список')}</p>`; }
   }
 
-  // ---------- корзина ----------
-  function trashSheet() {
-    const doc = cur();
-    if (!doc) return;
-    const body = () => {
-      const rows = F().trashOf(doc);
-      return rows.length ? `<ul class="trash">${rows.map((it) => `
-          <li data-trash="${esc(it.id)}">
-            <div class="trash-text"><b>${esc(it.title || F().mdToText(it.body || '').slice(0, 80) || 'Без названия')}</b>
-              <small>${it.type === 'note' ? 'Заметка' : 'Задача'} · удалено ${ago(it.updatedAt)}</small></div>
-            <button type="button" class="btn" data-trash-back>Вернуть</button>
-            <button type="button" class="icon-btn" data-trash-forget aria-label="Удалить навсегда" title="Удалить навсегда">${icon('trash', 16)}</button>
-          </li>`).join('')}</ul>
-        <div class="sheet-foot"><button type="button" class="btn danger" data-trash-empty>Очистить корзину</button></div>`
-        : '<p class="empty">Корзина пуста.</p>';
-    };
-    openSheet(`
-      <h2>Корзина</h2>
-      <p class="hint">Удалённые задачи и заметки спейса «${esc(doc.name)}». Лежат ${F().TRASH_DAYS} дней, потом исчезают сами.</p>
-      <div id="trash-body">${body()}</div>`,
-    (sh) => {
-      const paint = () => { $('#trash-body', sh).innerHTML = body(); };
-      sh.addEventListener('click', (e) => {
-        const li = e.target.closest('[data-trash]');
-        if (li && e.target.closest('[data-trash-back]')) { F().restoreFromTrash(doc, li.dataset.trash); paint(); render(); toast('Возвращено'); return; }
-        if (li && e.target.closest('[data-trash-forget]')) {
-          if (!confirm('Удалить навсегда? Вернуть будет нельзя.')) return;
-          F().forget(doc, li.dataset.trash); paint(); return;
-        }
-        if (e.target.closest('[data-trash-empty]')) {
-          const all = F().trashOf(doc);
-          if (!confirm(`Удалить навсегда всё из корзины (${all.length})? Вернуть будет нельзя.`)) return;
-          all.forEach((it) => F().forget(doc, it.id)); paint(); toast('Корзина очищена');
-        }
-      });
-    }, render);
-  }
-
   // ---------- справка по клавишам: «?» ----------
   function keysSheet() {
     const K = (...k) => k.map((x) => `<kbd>${esc(x)}</kbd>`).join(' ');
@@ -1724,7 +1708,7 @@ import { mdEdit, mdIndent } from './md-edit.js';
       <p class="hint">Заметки, которыми вы поделились. Просроченные удаляются сами. Ссылки идут через сервер ссылок, если он подключён (файл share.json в репозитории данных), иначе через gist — тогда токену нужно право Gists: Read and write.</p>
       <div id="shares"><button type="button" class="btn" id="shares-load">Показать мои ссылки</button></div>
       <h3>Корзина</h3>
-      <p class="hint">Удалённые задачи и заметки текущего спейса можно вернуть в течение ${F().TRASH_DAYS} дней.</p>
+      <p class="hint">Удалённые задачи и заметки текущего спейса можно вернуть в течение ${F().TRASH_DAYS} дней — раздел «Корзина» под «Сделано».</p>
       <div class="sheet-foot"><button type="button" class="btn" id="open-trash">Открыть корзину</button></div>
       <h3>Резервная копия</h3>
       <p class="hint">Файл со всеми спейсами. Сейф попадает в него зашифрованным.</p>
@@ -1747,7 +1731,7 @@ import { mdEdit, mdIndent } from './md-edit.js';
       <p class="hint">Текущая работа в файл .md: задачи по спискам и заметки.</p>
       <div class="sheet-foot"><button class="btn" id="md-space">Скачать работу в .md</button></div>`,
     (sh) => {
-      $('#open-trash', sh).addEventListener('click', trashSheet);
+      $('#open-trash', sh).addEventListener('click', () => { closeSheet(); view = 'trash'; query = ''; $('#search').value = ''; render(); });
       $('#remind-on', sh).addEventListener('change', async (e) => {
         MS.cfg.remind = e.target.checked; S.saveCfg();
         if (!e.target.checked) return;
@@ -2170,7 +2154,6 @@ import { mdEdit, mdIndent } from './md-edit.js';
     add('Действия', 'Новый спейс', () => $('[data-act="new-space"]').click());
     add('Действия', 'Настройки', () => $('[data-act="settings"]').click());
     add('Действия', 'Горячие клавиши', keysSheet, '?');
-    add('Действия', 'Корзина', trashSheet);
     VIEWS.forEach(([id, name]) => add('Разделы', name, () => { query = ''; $('#search').value = ''; view = id; render(); }));
     S.spaces().forEach((d) => add('Спейсы', d.name, () => $(`[data-space="${CSS.escape(d.id)}"]`).click()));
     add('Спейсы', 'Сейф', () => $(`[data-space="${MS.VAULT}"]`).click());
@@ -2401,6 +2384,18 @@ import { mdEdit, mdIndent } from './md-edit.js';
           return;
         }
         if (a === 'open-journal') { view = 'journal'; render(); return; }
+        if (a === 'trash-back' || a === 'trash-forget') {
+          const id = act.closest('[data-trash]').dataset.trash;
+          if (a === 'trash-back') { F().restoreFromTrash(doc, id); render(); toast('Возвращено'); return; }
+          if (!confirm('Удалить навсегда? Вернуть будет нельзя.')) return;
+          F().forget(doc, id); render(); return;
+        }
+        if (a === 'trash-empty') {
+          const all = F().trashOf(doc);
+          if (!confirm(`Удалить навсегда всё из корзины (${all.length})? Вернуть будет нельзя.`)) return;
+          all.forEach((it) => F().forget(doc, it.id)); render(); toast('Корзина очищена');
+          return;
+        }
         if (a === 'tag') { tagFilter = tagFilter === act.dataset.tag ? '' : act.dataset.tag; renderMain(); return; }
         if (a === 'pin-note') { F().togglePin(doc, li.dataset.id); render(); return; }
         if (a === 'off-toggle') {
