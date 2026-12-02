@@ -304,6 +304,15 @@
   --o-plate-calendar: image-set(url(themes/ocean/plate-calendar.avif) type('image/avif'), url(themes/ocean/plate-calendar.webp) type('image/webp'));
   --o-plate-journal: image-set(url(themes/ocean/plate-done.avif) type('image/avif'), url(themes/ocean/plate-done.webp) type('image/webp'));
   --o-plate-trash: image-set(url(themes/ocean/plate-trash.avif) type('image/avif'), url(themes/ocean/plate-trash.webp) type('image/webp'));
+  /* Вариант «Девушки» (Настройки → Картинки разделов): лицо девушки, которая стоит на странице раздела. */
+  --o-face-tasks: image-set(url(themes/ocean/face-tasks.avif) type('image/avif'), url(themes/ocean/face-tasks.webp) type('image/webp'));
+  --o-face-today: image-set(url(themes/ocean/face-today.avif) type('image/avif'), url(themes/ocean/face-today.webp) type('image/webp'));
+  --o-face-board: image-set(url(themes/ocean/face-board.avif) type('image/avif'), url(themes/ocean/face-board.webp) type('image/webp'));
+  --o-face-notes: image-set(url(themes/ocean/face-notes.avif) type('image/avif'), url(themes/ocean/face-notes.webp) type('image/webp'));
+  --o-face-tags: image-set(url(themes/ocean/face-tags.avif) type('image/avif'), url(themes/ocean/face-tags.webp) type('image/webp'));
+  --o-face-calendar: image-set(url(themes/ocean/face-calendar.avif) type('image/avif'), url(themes/ocean/face-calendar.webp) type('image/webp'));
+  --o-face-journal: image-set(url(themes/ocean/face-journal.avif) type('image/avif'), url(themes/ocean/face-journal.webp) type('image/webp'));
+  --o-face-trash: image-set(url(themes/ocean/face-trash.avif) type('image/avif'), url(themes/ocean/face-trash.webp) type('image/webp'));
 }
 :root[data-theme='ocean'] .view.on { background: linear-gradient(95deg, #e0136f 0%, #ff4f97 100%); color: #fff; box-shadow: 0 6px 18px rgba(224, 19, 111, 0.35), inset 0 0 0 1px rgba(255, 255, 255, 0.35); }
 :root[data-theme='ocean'] .view.on .ico { color: #fff; }
@@ -318,6 +327,16 @@
   :root[data-theme='ocean'] .view[data-view='calendar'] { --o-plate: var(--o-plate-calendar); }
   :root[data-theme='ocean'] .view[data-view='journal'] { --o-plate: var(--o-plate-journal); }
   :root[data-theme='ocean'] .view[data-view='trash'] { --o-plate: var(--o-plate-trash); }
+  /* «Девушки»: у всех разделов лица, одинаково по размеру и положению (у «Доски» сбрасываем свой масштаб). */
+  :root[data-theme='ocean'][data-plates='faces'] .view { --o-plate-size: cover; --o-plate-pos: right center; }
+  :root[data-theme='ocean'][data-plates='faces'] .view[data-view='tasks'] { --o-plate: var(--o-face-tasks); }
+  :root[data-theme='ocean'][data-plates='faces'] .view[data-view='today'] { --o-plate: var(--o-face-today); }
+  :root[data-theme='ocean'][data-plates='faces'] .view[data-view='board'] { --o-plate: var(--o-face-board); }
+  :root[data-theme='ocean'][data-plates='faces'] .view[data-view='notes'] { --o-plate: var(--o-face-notes); }
+  :root[data-theme='ocean'][data-plates='faces'] .view[data-view='tags'] { --o-plate: var(--o-face-tags); }
+  :root[data-theme='ocean'][data-plates='faces'] .view[data-view='calendar'] { --o-plate: var(--o-face-calendar); }
+  :root[data-theme='ocean'][data-plates='faces'] .view[data-view='journal'] { --o-plate: var(--o-face-journal); }
+  :root[data-theme='ocean'][data-plates='faces'] .view[data-view='trash'] { --o-plate: var(--o-face-trash); }
   :root[data-theme='ocean'] .view.on::after {
     content: ''; position: absolute; inset: 0 0 0 auto; width: 58%; z-index: -1; pointer-events: none;
     background: var(--o-plate) var(--o-plate-pos, right center) / var(--o-plate-size, cover) no-repeat;

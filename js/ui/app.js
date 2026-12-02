@@ -1561,6 +1561,14 @@ import { mdEdit, mdIndent } from './md-edit.js';
 
   // Размер интерфейса: S меньше, M по умолчанию, L и XL крупнее. Хранится в браузере.
   const SIZES = [['s', 'S'], ['m', 'M'], ['l', 'L'], ['xl', 'XL']];
+  // Картинка у выбранного раздела в боковой панели (тема «Оушен-драйв»): предметы или лица девушек.
+  const PLATES = [['things', 'Предметы'], ['faces', 'Девушки']];
+  const readPlates = () => { try { return localStorage.getItem('msync-plates') === 'faces' ? 'faces' : 'things'; } catch { return 'things'; } };
+  function setPlates(id) {
+    try { if (id === 'faces') localStorage.setItem('msync-plates', 'faces'); else localStorage.removeItem('msync-plates'); } catch { /* до перезагрузки */ }
+    if (id === 'faces') document.documentElement.dataset.plates = 'faces';
+    else delete document.documentElement.dataset.plates;
+  }
   const readSize = () => { try { return localStorage.getItem('msync-size') || 'm'; } catch { return 'm'; } };
   function setSize(id) {
     try { if (id === 'm') localStorage.removeItem('msync-size'); else localStorage.setItem('msync-size', id); } catch { /* без хранилища размер действует до перезагрузки */ }
@@ -1693,6 +1701,11 @@ import { mdEdit, mdIndent } from './md-edit.js';
       <div class="seg size-seg" id="size-seg" role="group" aria-label="Размер интерфейса">
         ${SIZES.map(([id, n]) => `<button type="button" class="${readSize() === id ? 'on' : ''}" data-size-set="${id}" aria-pressed="${readSize() === id}">${n}</button>`).join('')}
       </div>
+      <h3>Картинки разделов</h3>
+      <p class="hint">В теме «Оушен-драйв» у выбранного раздела в боковой панели — картинка: предмет (небоскрёбы, пепельница, блокнот…) или лицо девушки с этой страницы.</p>
+      <div class="seg size-seg" id="plates-seg" role="group" aria-label="Картинки разделов">
+        ${PLATES.map(([id, n]) => `<button type="button" class="${readPlates() === id ? 'on' : ''}" data-plates-set="${id}" aria-pressed="${readPlates() === id}">${n}</button>`).join('')}
+      </div>
       <h3>Напоминания</h3>
       <p class="hint">Уведомление в момент срока у задач, где указано время. Работает, пока MSync открыт — вкладкой или приложением. Задачи сейфа не напоминаются: их текст попал бы в системное уведомление.</p>
       <label class="check-row"><input type="checkbox" id="remind-on" ${MS.cfg.remind ? 'checked' : ''}> Напоминать о задачах со временем</label>
@@ -1740,6 +1753,12 @@ import { mdEdit, mdIndent } from './md-edit.js';
           if (await N.requestPermission() !== 'granted') toast('Браузер не разрешил уведомления: напоминания будут только внутри MSync');
         } else if (!N || N.permission === 'denied') toast('Уведомления запрещены в браузере: напоминания будут только внутри MSync');
         remindTick();
+      });
+      $('#plates-seg', sh).addEventListener('click', (e) => {
+        const b = e.target.closest('[data-plates-set]');
+        if (!b) return;
+        setPlates(b.dataset.platesSet);
+        $$('[data-plates-set]', sh).forEach((x) => { const on = x === b; x.classList.toggle('on', on); x.setAttribute('aria-pressed', String(on)); });
       });
       $('#size-seg', sh).addEventListener('click', (e) => {
         const b = e.target.closest('[data-size-set]');
