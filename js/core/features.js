@@ -177,7 +177,25 @@ const QUICK = [
     return iso(year);
   }],
 ];
-export function parseQuick(text, today) {
+// Время во фразе: «в 15:00», «в 9», «к 10», «в 7 вечера», «в 3 дня», «15:30». Просто «в 10» — время, только если
+// дальше конец фразы, тег, запятая или слово срока: иначе «купить в 10 магазинах» стало бы временем.
+const TIME_TAIL = '(?=\\s*(?:$|#|[,;]|\\s(?:сегодня|завтра|послезавтра|через|в\\s|во\\s|\\d{1,2}\\.\\d{2})))';
+const TIME_RES = [
+  new RegExp(`${B}(?:в|к)\\s+(\\d{1,2})(?::(\\d{2}))?(?:\\s*(утра|вечера|дня|ночи))?${TIME_TAIL}`, 'iu'),
+  new RegExp(`${B}(?:(?:в|к)\\s+)?(\\d{1,2}):(\\d{2})(?:\\s*(утра|вечера|дня|ночи))?${E}`, 'iu'),
+];
+function timeOf(m) {
+  let h = +m[1];
+  const mi = m[2] ? +m[2] : 0;
+  const part = (m[3] || '').toLowerCase();
+  if (part === 'вечера' && h < 12) h += 12;
+  if (part === 'дня' && h < 7) h += 12; // «в 3 дня» — 15:00
+  if (part === 'ночи' && h === 12) h = 0;
+  if (h > 23 || mi > 59) return null;
+  return `${String(h).padStart(2, '0')}:${String(mi).padStart(2, '0')}`;
+}
+// nowMin — минуты с начала дня: время без даты, которое сегодня уже прошло («в 9» в 15:00), — это завтра.
+export function parseQuick(text, today, nowMin) {
   const src = String(text || '').trim();
   let best = null;
   for (const [re, toDate] of QUICK) {
@@ -186,11 +204,24 @@ export function parseQuick(text, today) {
     const due = toDate(m, today);
     if (due) best = { m, due };
   }
-  if (!best) return { title: src, due: '' };
-  // Во фразе только срок («завтра») — это название, а не срок.
-  const rest = (src.slice(0, best.m.index) + src.slice(best.m.index + best.m[0].length)).trim();
-  if (!rest) return { title: src, due: '' };
-  return { title: src, due: best.due };
+  let tm = null;
+  for (const re of TIME_RES) {
+    const m = src.match(re);
+    const time = m && timeOf(m);
+    if (time) { tm = { m, time }; break; }
+  }
+  const none = { title: src, due: '', time: '' };
+  if (!best && !tm) return none;
+  // Во фразе только срок и время («завтра в 10») — это название, а не срок.
+  let rest = src;
+  for (const m of [best && best.m, tm && tm.m].filter(Boolean).sort((a, b) => b.index - a.index)) rest = rest.slice(0, m.index) + rest.slice(m.index + m[0].length);
+  if (!rest.trim()) return none;
+  let due = best ? best.due : today;
+  if (!best && nowMin != null) {
+    const [h, mi] = tm.time.split(':').map(Number);
+    if (h * 60 + mi <= nowMin) due = addDays(today, 1);
+  }
+  return { title: src, due, time: tm ? tm.time : '' };
 }
 
 // ---------- перенос элемента (сейф ↔ спейс) ----------
@@ -396,7 +427,8 @@ export function todayAcrossSpaces(today) {
   for (const d of S().spaces()) add(d);
   if (MS.vault) add(MS.vault.doc);
   const rank = (r) => (r.late ? 0 : r.planned ? 2 : 1);
-  return out.sort((a, b) => rank(a) - rank(b) || (a.item.due || '').localeCompare(b.item.due || ''));
+  return out.sort((a, b) => rank(a) - rank(b) || (a.item.due || '').localeCompare(b.item.due || '')
+    || (a.item.time || '99').localeCompare(b.item.time || '99'));
 }
 // Взять задачу в план на сегодня или убрать из плана.
 export function togglePlan(doc, task, today) {

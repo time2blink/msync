@@ -71,6 +71,10 @@ import { mdEdit, mdIndent } from './md-edit.js';
     if (n === -1) return 'вчера';
     return parseD(s).toLocaleDateString('ru', { day: 'numeric', month: 'short' });
   }
+  // Срок с временем: «сегодня, 15:00». Просрочено и то, что сегодня, но время уже прошло.
+  const nowHM = () => { const d = new Date(); return pad(d.getHours()) + ':' + pad(d.getMinutes()); };
+  const dueText = (t) => (t.due ? dueLabel(t.due) + (t.time ? ', ' + t.time : '') : '');
+  const isLate = (t) => !t.done && !!t.due && (dayDiff(t.due) < 0 || (dayDiff(t.due) === 0 && !!t.time && t.time < nowHM()));
   const longDay = (d) => d.toLocaleDateString('ru', { day: 'numeric', month: 'long', weekday: 'long' });
   function ago(ts) {
     if (!ts) return '';
@@ -224,7 +228,7 @@ import { mdEdit, mdIndent } from './md-edit.js';
   function taskRow(t, opts = {}) {
     const subs = t.subs || [];
     const meta = [];
-    if (t.due) meta.push(`<span class="chip ${!t.done && dayDiff(t.due) < 0 ? 'late' : ''} ${dayDiff(t.due) === 0 ? 'now' : ''}">${dueLabel(t.due)}</span>`);
+    if (t.due) meta.push(`<span class="chip ${isLate(t) ? 'late' : dayDiff(t.due) === 0 ? 'now' : ''}">${dueText(t)}</span>`);
     else if (t.plan && !t.done && t.plan <= today()) meta.push('<span class="chip now">на сегодня</span>');
     const open = expanded.has(t.id);
     if (subs.length) meta.push(`<button class="chip chip-btn ${open ? 'open' : ''}" data-act="expand" aria-expanded="${open}" aria-label="${open ? 'Скрыть шаги' : 'Показать шаги'}">${icon('right', 12)}${subs.filter((s) => s.d).length}/${subs.length}</button>`);
@@ -507,7 +511,7 @@ import { mdEdit, mdIndent } from './md-edit.js';
         <button class="check" data-act="today-done" aria-label="Отметить выполненной">${icon('done', 14)}</button>
         <div class="t-main">
           <button class="t-body" data-act="today-open"><span class="t-title">${esc(r.item.title)}</span></button>
-          <div class="t-meta"><span class="chip ${r.late ? 'late' : r.planned ? 'quiet' : 'now'}">${r.late ? 'просрочено' : r.planned ? 'в плане' : 'сегодня'}</span><span class="chip quiet">${esc(r.spaceName)}</span></div>
+          <div class="t-meta"><span class="chip ${r.late || (!r.planned && isLate(r.item)) ? 'late' : r.planned ? 'quiet' : 'now'}">${r.late ? 'просрочено' : r.planned ? 'в плане' : 'сегодня' + (r.item.time ? ', ' + r.item.time : '')}</span><span class="chip quiet">${esc(r.spaceName)}</span></div>
         </div>
         ${r.item.plan ? `<button class="pin unplan" data-act="today-unplan" aria-label="Убрать из «Сегодня»" title="Убрать из «Сегодня»">${icon('x', 16)}</button>` : ''}
       </li>`).join('')}</ul></section>`;
@@ -528,7 +532,7 @@ import { mdEdit, mdIndent } from './md-edit.js';
     // Под названием: срок (просроченный — красным), шаги, список (если списков больше одного).
     const cardMeta = (t) => {
       const m = [];
-      if (t.due && !t.done) m.push(`<span class="chip ${dayDiff(t.due) < 0 ? 'late' : ''} ${dayDiff(t.due) === 0 ? 'now' : ''}">${dueLabel(t.due)}</span>`);
+      if (t.due && !t.done) m.push(`<span class="chip ${isLate(t) ? 'late' : dayDiff(t.due) === 0 ? 'now' : ''}">${dueText(t)}</span>`);
       const subs = t.subs || [];
       if (subs.length) m.push(`<span class="chip quiet" title="Шаги">${icon('done', 11)}${subs.filter((s) => s.d).length}/${subs.length}</span>`);
       if (lists.length > 1 && listName[t.listId]) m.push(`<span class="chip quiet">${esc(listName[t.listId])}</span>`);
@@ -1082,6 +1086,7 @@ import { mdEdit, mdIndent } from './md-edit.js';
       <textarea class="sheet-title" id="ts-title" rows="1" aria-label="Название задачи">${esc(t.title)}</textarea>
       <div class="fields">
         <label>Срок<input type="date" id="ts-due" value="${esc(t.due || '')}"></label>
+        <label>Время<input type="time" id="ts-time" value="${esc(t.time || '')}"></label>
         <label>Список<select id="ts-list">${lists.map((l) => `<option value="${esc(l.id)}" ${l.id === t.listId ? 'selected' : ''}>${esc(l.name)}</option>`).join('')}</select></label>
         <label>Повтор<select id="ts-repeat">${F().REPEATS.map(([v, n]) => `<option value="${v}" ${(t.repeat || '') === v ? 'selected' : ''}>${n}</option>`).join('')}</select></label>
       </div>
@@ -1111,7 +1116,16 @@ import { mdEdit, mdIndent } from './md-edit.js';
       });
       $('#ts-title', sh).addEventListener('input', (e) => { t.title = oneLine(e.target.value).trim() || t.title; save(); });
       $('#ts-title', sh).addEventListener('keydown', titleEnter);
-      $('#ts-due', sh).addEventListener('change', (e) => { t.due = e.target.value; save(); });
+      $('#ts-due', sh).addEventListener('change', (e) => {
+        t.due = e.target.value;
+        if (!t.due) { t.time = ''; $('#ts-time', sh).value = ''; } // время без даты не имеет смысла
+        save();
+      });
+      $('#ts-time', sh).addEventListener('change', (e) => {
+        t.time = e.target.value;
+        if (t.time && !t.due) { t.due = today(); $('#ts-due', sh).value = t.due; } // время без даты — сегодня
+        save();
+      });
       $('#ts-list', sh).addEventListener('change', (e) => { t.listId = e.target.value; save(); });
       $('#ts-note', sh).addEventListener('input', (e) => { t.note = e.target.value; save(); });
       $('#ts-subs', sh).addEventListener('click', (e) => {
@@ -1586,6 +1600,9 @@ import { mdEdit, mdIndent } from './md-edit.js';
       <div class="seg size-seg" id="size-seg" role="group" aria-label="Размер интерфейса">
         ${SIZES.map(([id, n]) => `<button type="button" class="${readSize() === id ? 'on' : ''}" data-size-set="${id}" aria-pressed="${readSize() === id}">${n}</button>`).join('')}
       </div>
+      <h3>Напоминания</h3>
+      <p class="hint">Уведомление в момент срока у задач, где указано время. Работает, пока MSync открыт — вкладкой или приложением. Задачи сейфа не напоминаются: их текст попал бы в системное уведомление.</p>
+      <label class="check-row"><input type="checkbox" id="remind-on" ${MS.cfg.remind ? 'checked' : ''}> Напоминать о задачах со временем</label>
       <h3>Синхронизация через GitHub</h3>
       <p class="hint">Нужен приватный репозиторий и токен fine-grained с доступом только к нему (право Contents: Read and write). Токен хранится в этом браузере.</p>
       <form id="gh-form">
@@ -1617,7 +1634,16 @@ import { mdEdit, mdIndent } from './md-edit.js';
       <h3>Экспорт работы</h3>
       <p class="hint">Текущая работа в файл .md: задачи по спискам и заметки.</p>
       <div class="sheet-foot"><button class="btn" id="md-space">Скачать работу в .md</button></div>`,
-    (sh) => {
+    (sh) => {
+      $('#remind-on', sh).addEventListener('change', async (e) => {
+        MS.cfg.remind = e.target.checked; S.saveCfg();
+        if (!e.target.checked) return;
+        const N = 'Notification' in window ? Notification : null;
+        if (N && N.permission === 'default') {
+          if (await N.requestPermission() !== 'granted') toast('Браузер не разрешил уведомления: напоминания будут только внутри MSync');
+        } else if (!N || N.permission === 'denied') toast('Уведомления запрещены в браузере: напоминания будут только внутри MSync');
+        remindTick();
+      });
       $('#size-seg', sh).addEventListener('click', (e) => {
         const b = e.target.closest('[data-size-set]');
         if (!b) return;
@@ -1738,6 +1764,41 @@ import { mdEdit, mdIndent } from './md-edit.js';
     F().togglePlan(doc, it, today()); render();
     toast(it.plan ? 'В плане на сегодня' : 'Убрано из «Сегодня»');
   }
+  // ---------- напоминания ----------
+  // Включаются в настройках, на этом компьютере. Раз в 30 секунд ищем задачи спейсов со сроком и временем,
+  // которое уже наступило (не больше 12 часов назад). О задаче на это время напоминаем один раз.
+  const NOTIFIED = 'msync-notified';
+  function remindTick() {
+    if (!MS.cfg.remind) return;
+    let seen;
+    try { seen = JSON.parse(localStorage.getItem(NOTIFIED) || '[]'); } catch { seen = []; }
+    const now = Date.now();
+    let changed = false;
+    for (const d of S.spaces()) {
+      for (const t of tasksOf(d)) {
+        if (t.done || !t.due || !t.time) continue;
+        const at = new Date(`${t.due}T${t.time}`).getTime();
+        if (!(at <= now && now - at < 12 * 3600e3)) continue;
+        const key = `${t.id}|${t.due}|${t.time}`;
+        if (seen.includes(key)) continue;
+        seen.push(key); changed = true;
+        remindOne(d, t);
+      }
+    }
+    if (changed) try { localStorage.setItem(NOTIFIED, JSON.stringify(seen.slice(-300))); } catch { /* без хранилища напомним ещё раз */ }
+  }
+  function remindOne(d, t) {
+    const title = t.title || 'Задача', body = `${t.time} · ${d.name}`;
+    if (document.visibilityState === 'visible') toast(`Пора: ${title}`);
+    if (!('Notification' in window) || Notification.permission !== 'granted') return;
+    try {
+      const n = new Notification(title, { body, tag: t.id, icon: 'icon.svg' });
+      n.onclick = () => { window.focus(); MS.cfg.space = d.id; S.saveCfg(); view = 'tasks'; render(); taskSheet(t.id); n.close(); };
+    } catch {
+      // Телефон: уведомление только через сервис-воркер; по нажатию он открывает приложение.
+      if (navigator.serviceWorker) navigator.serviceWorker.ready.then((r) => r.showNotification(title, { body, tag: t.id, icon: 'icon.svg' })).catch(() => {});
+    }
+  }
   function removeItem(id, msg) {
     const from = MS.cfg.space, prev = S.remove(cur(), id);
     if (panelId === id) closePanel();
@@ -1749,7 +1810,7 @@ import { mdEdit, mdIndent } from './md-edit.js';
   // Всё, что раньше требовало перетаскивания или открытия окна, доступно здесь: срок, список, закрепить, удалить.
   // Пункты срока: в меню записи и отдельным меню по клавише D.
   function dueItems(doc, it) {
-    const setDue = (d) => () => { it.due = d; S.put(doc, it); render(); toast(d ? 'Срок: ' + dueLabel(d) : 'Срок убран'); };
+    const setDue = (d) => () => { it.due = d; if (!d) it.time = ''; S.put(doc, it); render(); toast(d ? 'Срок: ' + dueText(it) : 'Срок убран'); };
     const inDays = (n) => { const d = new Date(); d.setDate(d.getDate() + n); return dstr(d); };
     return [
       ['Срок: сегодня', setDue(today())],
@@ -2221,15 +2282,17 @@ import { mdEdit, mdIndent } from './md-edit.js';
         focusAfter = `[data-add-sub="${esc(task.id)}"] input`;
       } else if (f.dataset.add || f.dataset.addDay) {
         // Быстрый ввод: «позвонить завтра #работа» сразу получает срок, название остаётся как написано.
-        const q = F().parseQuick(title, today());
+        const nowD = new Date();
+        const q = F().parseQuick(title, today(), nowD.getHours() * 60 + nowD.getMinutes());
         let listId = f.dataset.add;
         if (!listId) {
           const day = f.dataset.addDay;
           listId = (listsOf(doc).find((x) => x.date === day) || addDayList(doc, day)).id;
         }
-        addTask(doc, listId, q.title, q.due);
+        const nt = addTask(doc, listId, q.title, q.due);
+        if (q.time) { nt.time = q.time; S.put(doc, nt); }
         focusAfter = `[data-add="${esc(listId)}"] input`;
-        if (q.due) toast('Срок: ' + dueLabel(q.due));
+        if (q.due) toast('Срок: ' + dueText(nt));
       }
       render();
     });
@@ -2359,6 +2422,9 @@ import { mdEdit, mdIndent } from './md-edit.js';
     $('#panel').addEventListener('click', (e) => { if (e.target.closest('[data-close]')) closePanel(); });
     bindCtx(c);
     bindPalette();
+    setTimeout(remindTick, 2000);
+    setInterval(remindTick, 30000);
+    document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') remindTick(); });
     // Окно сузили: панели больше нет места, закрываем её (правки уже сохранены).
     wideMQ.addEventListener('change', (e) => { if (!e.matches) closePanel(); });
 
