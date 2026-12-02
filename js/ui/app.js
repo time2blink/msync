@@ -225,6 +225,7 @@ import { mdEdit, mdIndent } from './md-edit.js';
     const subs = t.subs || [];
     const meta = [];
     if (t.due) meta.push(`<span class="chip ${!t.done && dayDiff(t.due) < 0 ? 'late' : ''} ${dayDiff(t.due) === 0 ? 'now' : ''}">${dueLabel(t.due)}</span>`);
+    else if (t.plan && !t.done && t.plan <= today()) meta.push('<span class="chip now">на сегодня</span>');
     const open = expanded.has(t.id);
     if (subs.length) meta.push(`<button class="chip chip-btn ${open ? 'open' : ''}" data-act="expand" aria-expanded="${open}" aria-label="${open ? 'Скрыть шаги' : 'Показать шаги'}">${icon('right', 12)}${subs.filter((s) => s.d).length}/${subs.length}</button>`);
     if (t.note) meta.push(`<span class="chip quiet">заметка</span>`);
@@ -500,14 +501,15 @@ import { mdEdit, mdIndent } from './md-edit.js';
   // ---------- сегодня, доска, теги ----------
   function todayView() {
     const rows = F().todayAcrossSpaces(today());
-    if (!rows.length) return '<p class="empty">На сегодня задач с датой нет. Все дела по срокам выполнены.</p>';
+    if (!rows.length) return '<p class="empty">На сегодня пусто. Возьми задачу в план: в её меню «На сегодня» или клавиша T на выделенной задаче.</p>';
     return `<section class="list"><ul class="tasks">${rows.map((r) => `
       <li class="task" data-id="${esc(r.item.id)}" data-space="${esc(r.space)}">
         <button class="check" data-act="today-done" aria-label="Отметить выполненной">${icon('done', 14)}</button>
         <div class="t-main">
           <button class="t-body" data-act="today-open"><span class="t-title">${esc(r.item.title)}</span></button>
-          <div class="t-meta"><span class="chip ${r.late ? 'late' : 'now'}">${r.late ? 'просрочено' : 'сегодня'}</span><span class="chip quiet">${esc(r.spaceName)}</span></div>
+          <div class="t-meta"><span class="chip ${r.late ? 'late' : r.planned ? 'quiet' : 'now'}">${r.late ? 'просрочено' : r.planned ? 'в плане' : 'сегодня'}</span><span class="chip quiet">${esc(r.spaceName)}</span></div>
         </div>
+        ${r.item.plan ? `<button class="pin unplan" data-act="today-unplan" aria-label="Убрать из «Сегодня»" title="Убрать из «Сегодня»">${icon('x', 16)}</button>` : ''}
       </li>`).join('')}</ul></section>`;
   }
 
@@ -1080,12 +1082,20 @@ import { mdEdit, mdIndent } from './md-edit.js';
       ${F().linksOf(t.note).length ? `<div class="links">${F().linksOf(t.note).map((l) => `<a href="${esc(l)}" target="_blank" rel="noopener">${esc(l)}</a>`).join(' ')}</div>` : ''}
       <details class="hist"><summary>История версий</summary><div id="ts-hist">${histHtml(doc, id)}</div></details>
       <div class="sheet-foot">
-        <button class="btn danger" id="ts-del">${icon('trash', 16)} Удалить задачу</button>
+        <button class="btn danger" id="ts-del">${icon('trash', 16)} Удалить задачу</button>
+        ${t.done ? '' : `<button class="btn ${t.plan ? 'on' : ''}" id="ts-plan" aria-pressed="${!!t.plan}">${t.plan ? 'В плане на сегодня' : 'На сегодня'}</button>`}
         <span class="grow"></span>
         <button class="btn primary" data-close>Готово</button>
       </div>
       <div class="panel-art" aria-hidden="true"></div>`,
-    (sh) => {
+    (sh) => {
+      const planBtn = $('#ts-plan', sh);
+      if (planBtn) planBtn.addEventListener('click', () => {
+        F().togglePlan(cur(), t, today());
+        planBtn.classList.toggle('on', !!t.plan); planBtn.setAttribute('aria-pressed', String(!!t.plan));
+        planBtn.textContent = t.plan ? 'В плане на сегодня' : 'На сегодня';
+        panelLive();
+      });
       $('#ts-title', sh).addEventListener('input', (e) => { t.title = oneLine(e.target.value).trim() || t.title; save(); });
       $('#ts-title', sh).addEventListener('keydown', titleEnter);
       $('#ts-due', sh).addEventListener('change', (e) => { t.due = e.target.value; save(); });
@@ -1687,6 +1697,10 @@ import { mdEdit, mdIndent } from './md-edit.js';
     if (t.pinned) t.order = Math.min(0, ...tasksOf(doc).filter((x) => x.listId === t.listId).map((x) => x.order || 0)) - 1;
     S.put(doc, t); render();
   }
+  function planTask(doc, it) {
+    F().togglePlan(doc, it, today()); render();
+    toast(it.plan ? 'В плане на сегодня' : 'Убрано из «Сегодня»');
+  }
   function removeItem(id, msg) {
     const from = MS.cfg.space, prev = S.remove(cur(), id);
     if (panelId === id) closePanel();
@@ -1727,6 +1741,7 @@ import { mdEdit, mdIndent } from './md-edit.js';
       ['Открыть', () => taskSheet(id)],
       [it.done ? 'Вернуть в работу' : 'Отметить выполненной', () => { const row = $(`#content [data-id="${CSS.escape(id)}"]`); if (row) toggleTask(row); }],
       [it.pinned ? 'Открепить' : 'Закрепить', () => pinTask(doc, id)],
+      it.done ? null : [it.plan ? 'Убрать из «Сегодня»' : 'На сегодня', () => planTask(doc, it)],
       '-',
       ...dueItems(doc, it),
       others.length ? '-' : null,
@@ -1831,12 +1846,13 @@ import { mdEdit, mdIndent } from './md-edit.js';
     const doc = cur();
     const it = doc && doc.items[row.dataset.id];
     if (!it || it.type !== 'task' || it.deleted) return false;
-    const act = { Space: 'toggle', KeyD: 'due', KeyP: 'pin', Delete: 'del', Backspace: 'del' }[e.code];
+    const act = { Space: 'toggle', KeyD: 'due', KeyP: 'pin', KeyT: 'plan', Delete: 'del', Backspace: 'del' }[e.code];
     if (!act) return false;
     e.preventDefault(); // и Пробел не «нажимает» кнопку строки, открывая задачу
     if (e.repeat) return true; // зажатая клавиша не переключает задачу туда-обратно
     if (act === 'toggle') toggleTask(row);
     else if (act === 'pin') pinTask(doc, it.id);
+    else if (act === 'plan') { if (!it.done) planTask(doc, it); }
     else if (act === 'del') removeItem(it.id, 'Задача удалена');
     else { const r = b.getBoundingClientRect(); openCtx(r.left + 24, r.bottom + 4, dueItems(doc, it), b); }
     return true;
@@ -2057,6 +2073,11 @@ import { mdEdit, mdIndent } from './md-edit.js';
         const doc = cur();
         const li = act.closest('[data-id]');
         const a = act.dataset.act;
+        if (a === 'today-unplan') {
+          const tdoc = S.doc(li.dataset.space), t = tdoc && tdoc.items[li.dataset.id];
+          if (t) { F().togglePlan(tdoc, t, today()); render(); toast('Убрано из «Сегодня»', () => { F().togglePlan(tdoc, t, today()); render(); }); }
+          return;
+        }
         if (a === 'today-done' || a === 'today-open') {
           const tdoc = S.doc(li.dataset.space);
           const t = tdoc && tdoc.items[li.dataset.id];

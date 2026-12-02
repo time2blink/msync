@@ -125,7 +125,7 @@ export function completeTask(doc, task) {
   if (!task.repeat || !task.due) return null;
   const step = task.repeat === 'daily' ? 1 : 7;
   const next = {
-    ...task, id: MS.uid(), due: addDays(task.due, step), done: false, doneAt: 0, status: 'todo',
+    ...task, id: MS.uid(), due: addDays(task.due, step), done: false, doneAt: 0, status: 'todo', plan: '',
     subs: (task.subs || []).map((s) => ({ t: s.t, d: false })),
   };
   return S().put(doc, next);
@@ -367,17 +367,29 @@ export function mdToText(src) {
 }
 
 // ---------- сегодня по всем работам ----------
+// «Сегодня»: задачи со сроком сегодня или раньше и задачи, взятые в план дня без срока (plan — дата, когда
+// взяли). Взятая в план остаётся в «Сегодня», пока её не сделают или не уберут из плана.
+// planned: в «Сегодня» только из-за плана (срок не сегодня). Порядок: просроченные, на сегодня, из плана.
 export function todayAcrossSpaces(today) {
   const out = [];
   const add = (d) => {
     for (const t of S().items(d, 'task')) {
-      if (t.done || !t.due || t.due > today) continue;
-      out.push({ space: d.id, spaceName: d.name, item: t, late: t.due < today });
+      if (t.done) continue;
+      const byDue = !!t.due && t.due <= today;
+      const byPlan = !!t.plan && t.plan <= today;
+      if (!byDue && !byPlan) continue;
+      out.push({ space: d.id, spaceName: d.name, item: t, late: byDue && t.due < today, planned: !byDue });
     }
   };
   for (const d of S().spaces()) add(d);
   if (MS.vault) add(MS.vault.doc);
-  return out.sort((a, b) => (a.late === b.late ? 0 : a.late ? -1 : 1) || a.item.due.localeCompare(b.item.due));
+  const rank = (r) => (r.late ? 0 : r.planned ? 2 : 1);
+  return out.sort((a, b) => rank(a) - rank(b) || (a.item.due || '').localeCompare(b.item.due || ''));
+}
+// Взять задачу в план на сегодня или убрать из плана.
+export function togglePlan(doc, task, today) {
+  task.plan = task.plan ? '' : today;
+  return S().put(doc, task);
 }
 
 // ---------- шаблоны списков ----------
@@ -555,7 +567,7 @@ export function importCopy(j) {
 export const features = {
   tagsOf, allTags, itemsWithTag, linksOf, togglePin,
   wikiLinksOf, findByTitle, backlinksOf, headingsOf, sortNotes, pinnedEverywhere,
-  STATUSES, statusOf, setStatus, REPEATS, completeTask, parseQuick, moveItem,
+  STATUSES, statusOf, setStatus, REPEATS, completeTask, parseQuick, moveItem, togglePlan,
   noteToMd, spaceToMd, mdToHtml, mdToText, todayAcrossSpaces,
   templates, saveTemplate, applyTemplate, backupIfDue, backupList, restoreBackup, importCopy, scrubPurgedBackups,
 };

@@ -140,7 +140,10 @@ input:focus-visible, textarea:focus-visible, select:focus-visible { outline-offs
 .brand-mark { display: inline-block; width: 1.3em; height: 1.3em; margin-right: 0.45em; vertical-align: -0.3em; border-radius: 0.32em; }
 
 .spaces, .views { display: flex; flex-direction: column; gap: 2px; }
-.view-more { display: none; }
+.views .view-more { display: none; } /* только в нижнем меню телефона */
+/* «Сегодня»: крестик «убрать из плана» виден всегда, как звёздочка закрепления в списке. */
+.task .unplan { opacity: 0.55; }
+.task .unplan:hover, .task .unplan:focus-visible { opacity: 1; }
 
 .space, .view, .foot-btn {
   display: flex; align-items: center; gap: 0.65rem;

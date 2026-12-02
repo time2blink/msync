@@ -57,6 +57,13 @@ const check = (n, ok, x = '') => res.push((ok ? 'PASS  ' : 'FAIL  ') + n + '  ' 
 
     MS.store.put(d2, { id: 'td1', type: 'task', listId: MS.store.items(d2, 'list')[0].id, title: 'Сегодня', note: '', due: todayIso, done: false, doneAt: 0, pinned: false, subs: [], order: 1 });
     out.today = F.todayAcrossSpaces(todayIso).some((x) => x.item.id === 'td1');
+    MS.store.put(d2, { id: 'pl1', type: 'task', listId: MS.store.items(d2, 'list')[0].id, title: 'Без срока', note: '', due: '', done: false, doneAt: 0, pinned: false, subs: [], order: 2 });
+    out.planBefore = F.todayAcrossSpaces(todayIso).some((x) => x.item.id === 'pl1');
+    F.togglePlan(d2, d2.items.pl1, '2000-01-01'); // взяли в план давно и не сделали — всё ещё в «Сегодня»
+    const pr = F.todayAcrossSpaces(todayIso).find((x) => x.item.id === 'pl1');
+    out.planIn = !!pr && pr.planned && !pr.late;
+    F.togglePlan(d2, d2.items.pl1, todayIso);
+    out.planOut = !F.todayAcrossSpaces(todayIso).some((x) => x.item.id === 'pl1');
 
     F.saveTemplate('Публикация', ['Написать текст', '', 'Проверить ссылки']);
     const tplList = F.applyTemplate(d, 'Публикация');
@@ -77,6 +84,7 @@ const check = (n, ok, x = '') => res.push((ok ? 'PASS  ' : 'FAIL  ') + n + '  ' 
   check('статус «готово» отмечает задачу', r.statusDone === 'done/true', r.statusDone);
   check('повторяющаяся задача создаёт следующую и сбрасывает шаги', r.repeatDone);
   check('перенос заметки в другую работу', r.moved && r.movedInTarget);
+  check('задача без срока попадает в «Сегодня», когда её взяли в план, и уходит, когда убрали', !r.planBefore && r.planIn && r.planOut, `${r.planBefore}/${r.planIn}/${r.planOut}`);
   check('Markdown спейса с галочками и заметками', r.mdHasBox);
   check('Markdown безопасен: скрипты экранируются', r.htmlSafe);
   check('Markdown: жирный, код', r.htmlBold);
