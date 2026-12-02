@@ -847,6 +847,25 @@ h1, h2, h3 { text-wrap: balance; }
   color: var(--text-2); font-size: 0.82rem; text-align: center; text-decoration: underline; text-underline-offset: 3px;
 }
 .board-more:hover { background: var(--hover); color: var(--text); }
+.card .t-meta { margin: -0.1rem 0 0; }
+.card .chip { display: inline-flex; align-items: center; gap: 0.2rem; }
+.card .chip .ico { width: 11px; height: 11px; flex: none; }
+/* Перетаскивание карточки: под мышью летит копия, на месте, куда она встанет, — пунктирная рамка. */
+@media (hover: hover) and (pointer: fine) { .board .card { cursor: grab; user-select: none; } }
+.card-lifted { display: none; }
+.card-drop {
+  border-radius: 12px; border: 2px dashed color-mix(in srgb, var(--accent) 70%, transparent);
+  background: color-mix(in srgb, var(--accent) 8%, transparent);
+}
+.card-ghost {
+  position: fixed; z-index: 60; margin: 0; pointer-events: none; list-style: none;
+  transform: rotate(1.5deg) scale(1.02); box-shadow: var(--shadow-float);
+}
+body.board-dragging, body.board-dragging * { cursor: grabbing !important; }
+/* «В работе» больше лимита: колонка в красной рамке и подсказка под заголовком. */
+.wip-note { margin: -0.15rem 0 0.5rem; font-size: 0.8rem; color: var(--danger); }
+.col.over .count { color: var(--danger); font-weight: 700; }
+.col.over .cards { border-radius: 12px; box-shadow: 0 0 0 2px color-mix(in srgb, var(--danger) 45%, transparent); }
 @media (max-width: 760px) { .board { grid-template-columns: 1fr; overflow-x: visible; padding: 0; margin: 0; } }
 
 .tagbar { display: flex; flex-wrap: wrap; gap: 0.4rem; margin-bottom: 1rem; }

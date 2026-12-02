@@ -353,6 +353,71 @@ import { mdEdit, mdIndent } from './md-edit.js';
   }
 
   // ---------- перетаскивание задач ----------
+  // Доска: карточка перетаскивается в другую колонку (меняется статус) или на другое место в колонке.
+  // Перетаскивание начинается, только если мышь сдвинулась больше чем на 6 px — иначе это обычный клик.
+  function startCardDrag(e, card) {
+    const sx = e.clientX, sy = e.clientY;
+    let drag = null;
+    const begin = () => {
+      const r = card.getBoundingClientRect();
+      const ghost = card.cloneNode(true);
+      ghost.classList.add('card-ghost');
+      ghost.removeAttribute('data-id');
+      Object.assign(ghost.style, { width: `${r.width}px`, left: `${r.left}px`, top: `${r.top}px` });
+      document.body.append(ghost);
+      const ph = document.createElement('li');
+      ph.className = 'card-drop';
+      ph.style.height = `${r.height}px`;
+      card.after(ph);
+      card.classList.add('card-lifted');
+      document.body.classList.add('board-dragging');
+      drag = { ghost, ph, dx: sx - r.left, dy: sy - r.top };
+    };
+    const move = (ev) => {
+      if (!drag) { if (Math.hypot(ev.clientX - sx, ev.clientY - sy) < 6) return; begin(); }
+      drag.ghost.style.left = `${ev.clientX - drag.dx}px`;
+      drag.ghost.style.top = `${ev.clientY - drag.dy}px`;
+      const col = $$('.board .col').find((x) => { const b = x.getBoundingClientRect(); return ev.clientX >= b.left && ev.clientX <= b.right; });
+      if (!col) return;
+      const list = $('.cards', col);
+      // Колонка «Готово сегодня» упорядочена по времени закрытия: туда — всегда наверх.
+      if (col.dataset.status === 'done') { list.prepend(drag.ph); return; }
+      const others = [...list.children].filter((x) => x.classList.contains('card') && x !== card);
+      const before = others.find((x) => { const b = x.getBoundingClientRect(); return ev.clientY < b.top + b.height / 2; });
+      if (before) list.insertBefore(drag.ph, before); else list.append(drag.ph);
+    };
+    const up = () => {
+      document.removeEventListener('pointermove', move);
+      document.removeEventListener('pointerup', up);
+      document.removeEventListener('pointercancel', up);
+      if (!drag) return;
+      // Клик, который придёт следом за отпусканием кнопки, не должен открыть задачу.
+      const stop = (ev) => { ev.stopPropagation(); ev.preventDefault(); };
+      window.addEventListener('click', stop, true);
+      setTimeout(() => window.removeEventListener('click', stop, true), 0);
+      drag.ghost.remove();
+      document.body.classList.remove('board-dragging');
+      const list = drag.ph.parentElement;
+      const to = list.closest('.col').dataset.status;
+      const ids = [...list.children].filter((x) => x === drag.ph || (x.classList.contains('card') && x !== card))
+        .map((x) => (x === drag.ph ? card.dataset.id : x.dataset.id));
+      drag.ph.remove();
+      card.classList.remove('card-lifted');
+      const doc = cur();
+      const t = doc && doc.items[card.dataset.id];
+      if (!t) { render(); return; }
+      if (F().statusOf(t) !== to) {
+        if (to === 'done') { F().completeTask(doc, t); toast('Готово. Завтра задача уйдёт с доски в «Сделано»'); }
+        else F().setStatus(doc, t, to);
+      }
+      if (to !== 'done') ids.forEach((id, n) => { const x = doc.items[id]; if (x && x.boardOrder !== n + 1) { x.boardOrder = n + 1; S.put(doc, x); } });
+      render();
+    };
+    document.addEventListener('pointermove', move);
+    document.addEventListener('pointerup', up);
+    document.addEventListener('pointercancel', up);
+  }
+
   function startDrag(e, grip) {
     const li = grip.closest('.task');
     const rows = [...li.parentElement.children];
@@ -444,20 +509,37 @@ import { mdEdit, mdIndent } from './md-edit.js';
 
   // Доска — то, что в работе сейчас. В «Готово» только закрытое сегодня: на следующий день задачи уходят
   // с доски, а все закрытые хранятся в «Сделано» (туда ведёт ссылка под колонкой).
+  // Сколько задач «В работе» ещё нормально; больше — колонка подсвечивается: лучше закончить начатое.
+  const WIP_LIMIT = 3;
   function boardView(doc) {
     const all = tasksOf(doc);
     const dayStart = new Date().setHours(0, 0, 0, 0);
     const doneToday = (t) => (t.doneAt || 0) >= dayStart;
     const olderDone = all.filter((t) => F().statusOf(t) === 'done' && !doneToday(t)).length;
+    const lists = listsOf(doc), listName = Object.fromEntries(lists.map((l) => [l.id, l.name]));
+    // Порядок на доске свой (boardOrder, задаётся перетаскиванием); у ещё не переставленных — порядок списка.
+    const bo = (t) => (t.boardOrder != null ? t.boardOrder : 1e6 + (t.order || 0));
+    // Под названием: срок (просроченный — красным), шаги, список (если списков больше одного).
+    const cardMeta = (t) => {
+      const m = [];
+      if (t.due && !t.done) m.push(`<span class="chip ${dayDiff(t.due) < 0 ? 'late' : ''} ${dayDiff(t.due) === 0 ? 'now' : ''}">${dueLabel(t.due)}</span>`);
+      const subs = t.subs || [];
+      if (subs.length) m.push(`<span class="chip quiet" title="Шаги">${icon('done', 11)}${subs.filter((s) => s.d).length}/${subs.length}</span>`);
+      if (lists.length > 1 && listName[t.listId]) m.push(`<span class="chip quiet">${esc(listName[t.listId])}</span>`);
+      return m.length ? `<div class="t-meta">${m.join('')}</div>` : '';
+    };
     return `<div class="board">${F().STATUSES.map(([st, name]) => {
       const S = F().STATUSES, i = S.findIndex(([s]) => s === st);
       const isDone = st === 'done';
       const rows = all.filter((t) => F().statusOf(t) === st && (!isDone || doneToday(t)))
-        .sort((a, b) => (isDone ? (b.doneAt || 0) - (a.doneAt || 0) : (a.order || 0) - (b.order || 0)));
-      return `<section class="col"><header class="list-head"><h3>${isDone ? 'Готово сегодня' : name}</h3><span class="count">${rows.length}</span></header>
+        .sort((a, b) => (isDone ? (b.doneAt || 0) - (a.doneAt || 0) : bo(a) - bo(b)));
+      const over = st === 'doing' && rows.length > WIP_LIMIT;
+      return `<section class="col ${over ? 'over' : ''}" data-status="${st}"><header class="list-head"><h3>${isDone ? 'Готово сегодня' : name}</h3><span class="count">${rows.length}</span></header>
+        ${over ? `<p class="wip-note">Больше ${WIP_LIMIT} в работе — закончи начатое</p>` : ''}
         <ul class="cards">${rows.map((t) => `
           <li class="card" data-id="${esc(t.id)}">
             <button class="t-body" data-act="open">${esc(t.title)}</button>
+            ${cardMeta(t)}
             <div class="status-seg" role="group" aria-label="Статус задачи">
               ${S.map(([to, name]) => `<button type="button" data-act="move-status" data-to="${to}" class="${to === st ? 'on' : ''}" aria-pressed="${to === st}" ${to === st ? 'disabled' : ''}>${name}</button>`).join('')}
             </div>
@@ -2146,6 +2228,9 @@ import { mdEdit, mdIndent } from './md-edit.js';
     c.addEventListener('pointerdown', (e) => {
       const g = e.target.closest('[data-grip]');
       if (g && e.button === 0) startDrag(e, g);
+      // Доска: карточку тянут мышью или пером. Пальцем — нет: мешало бы листать; на телефоне есть кнопки статуса.
+      const card = e.target.closest('.board .card');
+      if (card && e.button === 0 && e.pointerType !== 'touch' && !e.target.closest('.status-seg')) startCardDrag(e, card);
     });
 
     // Календарь: перенос задачи на другой день.
