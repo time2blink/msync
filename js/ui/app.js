@@ -442,19 +442,26 @@ import { mdEdit, mdIndent } from './md-edit.js';
       </li>`).join('')}</ul></section>`;
   }
 
+  // Доска — то, что в работе сейчас. В «Готово» только закрытое сегодня: на следующий день задачи уходят
+  // с доски, а все закрытые хранятся в «Сделано» (туда ведёт ссылка под колонкой).
   function boardView(doc) {
     const all = tasksOf(doc);
+    const dayStart = new Date().setHours(0, 0, 0, 0);
+    const doneToday = (t) => (t.doneAt || 0) >= dayStart;
+    const olderDone = all.filter((t) => F().statusOf(t) === 'done' && !doneToday(t)).length;
     return `<div class="board">${F().STATUSES.map(([st, name]) => {
       const S = F().STATUSES, i = S.findIndex(([s]) => s === st);
-      const rows = all.filter((t) => F().statusOf(t) === st).sort((a, b) => (a.order || 0) - (b.order || 0));
-      return `<section class="col"><header class="list-head"><h3>${name}</h3><span class="count">${rows.length}</span></header>
+      const isDone = st === 'done';
+      const rows = all.filter((t) => F().statusOf(t) === st && (!isDone || doneToday(t)))
+        .sort((a, b) => (isDone ? (b.doneAt || 0) - (a.doneAt || 0) : (a.order || 0) - (b.order || 0)));
+      return `<section class="col"><header class="list-head"><h3>${isDone ? 'Готово сегодня' : name}</h3><span class="count">${rows.length}</span></header>
         <ul class="cards">${rows.map((t) => `
           <li class="card" data-id="${esc(t.id)}">
             <button class="t-body" data-act="open">${esc(t.title)}</button>
             <div class="status-seg" role="group" aria-label="Статус задачи">
               ${S.map(([to, name]) => `<button type="button" data-act="move-status" data-to="${to}" class="${to === st ? 'on' : ''}" aria-pressed="${to === st}" ${to === st ? 'disabled' : ''}>${name}</button>`).join('')}
             </div>
-          </li>`).join('')}</ul></section>`;
+          </li>`).join('')}</ul>${isDone && olderDone ? `<button type="button" class="board-more" data-act="open-journal">Ещё ${olderDone} в «Сделано»</button>` : ''}</section>`;
     }).join('')}</div>`;
   }
 
@@ -1971,7 +1978,14 @@ import { mdEdit, mdIndent } from './md-edit.js';
           }
           return;
         }
-        if (a === 'move-status') { F().setStatus(doc, doc.items[li.dataset.id], act.dataset.to); render(); return; }
+        if (a === 'move-status') {
+          const t = doc.items[li.dataset.id];
+          // В «Готово» — как отметить выполненной: у повторяющейся задачи появляется следующая.
+          if (act.dataset.to === 'done') { F().completeTask(doc, t); render(); toast('Готово. Завтра задача уйдёт с доски в «Сделано»'); }
+          else { F().setStatus(doc, t, act.dataset.to); render(); }
+          return;
+        }
+        if (a === 'open-journal') { view = 'journal'; render(); return; }
         if (a === 'tag') { tagFilter = tagFilter === act.dataset.tag ? '' : act.dataset.tag; renderMain(); return; }
         if (a === 'pin-note') { F().togglePin(doc, li.dataset.id); render(); return; }
         if (a === 'off-toggle') {

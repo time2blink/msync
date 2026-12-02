@@ -841,6 +841,12 @@ h1, h2, h3 { text-wrap: balance; }
 /* Пустая колонка: видно, что там ничего нет, и куда перетаскивать не нужно. */
 .cards:empty { min-height: 4.5rem; border-radius: 12px; border: 1px dashed var(--line); }
 .cards:empty::before { content: 'Пусто'; display: grid; place-items: center; height: 4.5rem; color: var(--text-3); font-size: 0.85rem; }
+/* Под колонкой «Готово сегодня»: ссылка на раздел «Сделано», где лежат закрытые раньше. */
+.board-more {
+  display: block; width: 100%; margin-top: 0.5rem; padding: 0.5rem 0.25rem; border-radius: 10px;
+  color: var(--text-2); font-size: 0.82rem; text-align: center; text-decoration: underline; text-underline-offset: 3px;
+}
+.board-more:hover { background: var(--hover); color: var(--text); }
 @media (max-width: 760px) { .board { grid-template-columns: 1fr; overflow-x: visible; padding: 0; margin: 0; } }
 
 .tagbar { display: flex; flex-wrap: wrap; gap: 0.4rem; margin-bottom: 1rem; }
