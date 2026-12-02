@@ -172,6 +172,9 @@ import { mdEdit, mdIndent } from './md-edit.js';
       shownSpace = MS.cfg.space;
     }
     const c = $('#content');
+    // Выбор задач живёт в пределах одного экрана: другой раздел, спейс или поиск — выбор снимается.
+    const sk = (query ? 'search' : view) + '|' + MS.cfg.space;
+    if (selKey !== sk) { sel.clear(); selAnchor = null; selKey = sk; }
     c.className = 'content view-' + (query ? 'search' : view);
     // Смена раздела или спейса: новый экран проявляется (стили есть только у тем «Пастель» и «Графит», material*).
     const vkey = (query ? 'search' : view) + '|' + MS.cfg.space;
@@ -205,6 +208,7 @@ import { mdEdit, mdIndent } from './md-edit.js';
       if (b) b.focus({ preventScroll: true });
     }
     markOpenRow();
+    paintSel();
     syncFab(c, fabWas);
   }
   let shownConflict = false;
@@ -1669,6 +1673,13 @@ import { mdEdit, mdIndent } from './md-edit.js';
         [K('Shift', 'F10'), 'Меню задачи: список, спейс, срок'],
         [K('↑', '↓') + ' на ручке ⋮⋮', 'Переставить в списке'],
       ]],
+      ['Несколько задач', [
+        [K(ctrl) + ' + клик', 'Выбрать задачу или убрать из выбора'],
+        [K('Shift') + ' + клик', 'Выбрать все задачи между двумя'],
+        [K('Shift', '↑', '↓'), 'Расширить выбор'],
+        [K('Delete'), 'Удалить выбранные (можно отменить)'],
+        [K('Esc'), 'Снять выбор'],
+      ]],
       ['Текст заметки', [
         [K(ctrl, 'B'), 'Жирный'],
         [K(ctrl, 'I'), 'Курсив'],
@@ -1862,6 +1873,84 @@ import { mdEdit, mdIndent } from './md-edit.js';
     });
     return was.length;
   }
+  // ---------- выбор нескольких задач ----------
+  // Ctrl (⌘) + клик — добавить или убрать задачу, Shift + клик — все задачи между двумя, Shift + стрелки — расширить
+  // выбор с клавиатуры. На телефоне — «Выбрать несколько» в меню задачи, дальше касания выбирают.
+  // Пока что-то выбрано, внизу панель действий; Esc снимает выбор.
+  const sel = new Set();
+  let selAnchor = null, selKey = '';
+  const selRows = () => $$('#content .task[data-id]:not([data-space])');
+  function selectClick(row, range) {
+    const id = row.dataset.id;
+    if (range && selAnchor) {
+      const ids = selRows().map((r) => r.dataset.id);
+      const a = ids.indexOf(selAnchor), b = ids.indexOf(id);
+      if (a >= 0 && b >= 0) ids.slice(Math.min(a, b), Math.max(a, b) + 1).forEach((x) => sel.add(x));
+      else sel.add(id);
+    } else {
+      if (sel.has(id)) sel.delete(id); else sel.add(id);
+      selAnchor = id;
+    }
+    paintSel();
+  }
+  function clearSel() { sel.clear(); selAnchor = null; paintSel(); }
+  function paintSel() {
+    const doc = cur();
+    for (const id of [...sel]) { const t = doc && doc.items[id]; if (!t || t.deleted || t.type !== 'task') sel.delete(id); }
+    $$('#content .task[data-id]').forEach((r) => r.classList.toggle('is-selected', sel.has(r.dataset.id)));
+    const bar = $('#selbar');
+    document.body.classList.toggle('selecting', sel.size > 0);
+    if (!sel.size) { bar.hidden = true; bar.replaceChildren(); return; }
+    bar.hidden = false;
+    bar.innerHTML = `<span class="selbar-n">Выбрано: ${sel.size}</span>
+      <button type="button" class="btn" data-sel="done">${icon('done', 15)} Готово</button>
+      <button type="button" class="btn" data-sel="today">На сегодня</button>
+      <button type="button" class="btn" data-sel="due">Срок</button>
+      ${listsOf(doc).length > 1 ? '<button type="button" class="btn" data-sel="list">В список</button>' : ''}
+      ${moveTargets().length ? '<button type="button" class="btn" data-sel="space">В спейс</button>' : ''}
+      <button type="button" class="btn danger" data-sel="del">${icon('trash', 15)} Удалить</button>
+      <input type="date" class="selbar-date" aria-label="Срок для выбранных" tabindex="-1">
+      <button type="button" class="icon-btn" data-sel="clear" aria-label="Снять выбор (Esc)" title="Снять выбор (Esc)">${icon('x', 16)}</button>`;
+  }
+  // Действие над всеми выбранными. Удаление и перенос можно отменить.
+  function selAction(kind, btn) {
+    const doc = cur();
+    const tasks = [...sel].map((id) => doc.items[id]).filter((t) => t && !t.deleted);
+    const n = tasks.length;
+    if (!n) return;
+    const done = (msg, undo) => { clearSel(); render(); toast(msg, undo); };
+    const setDue = (d) => { tasks.forEach((t) => { t.due = d; if (!d) t.time = ''; S.put(doc, t); }); done(d ? `Срок ${dueLabel(d)}: ${n}` : `Срок убран: ${n}`); };
+    const at = () => { const r = btn.getBoundingClientRect(); return [r.left, r.top - 8]; };
+    if (kind === 'clear') { clearSel(); return; }
+    if (kind === 'done') { tasks.forEach((t) => { if (!t.done) F().completeTask(doc, t); }); done(`Отмечено выполненными: ${n}`); return; }
+    if (kind === 'today') { tasks.forEach((t) => { if (!t.plan) { t.plan = today(); S.put(doc, t); } }); done(`В плане на сегодня: ${n}`); return; }
+    if (kind === 'del') {
+      const prevs = tasks.map((t) => S.remove(doc, t.id));
+      if (panelId && sel.has(panelId)) closePanel();
+      done(`Удалено задач: ${n}. Есть в корзине`, () => { prevs.forEach((p) => S.put(doc, p)); render(); });
+      return;
+    }
+    if (kind === 'due') {
+      const inDays = (k) => { const d = new Date(); d.setDate(d.getDate() + k); return dstr(d); };
+      openCtx(...at(), [
+        ['Сегодня', () => setDue(today())], ['Завтра', () => setDue(inDays(1))], ['Через неделю', () => setDue(inDays(7))],
+        ['Выбрать дату…', () => { const i = $('.selbar-date'); i.onchange = () => { if (i.value) setDue(i.value); }; try { i.showPicker(); } catch { i.focus(); } }],
+        '-', ['Убрать срок', () => setDue('')],
+      ], btn);
+      return;
+    }
+    if (kind === 'list') {
+      openCtx(...at(), listsOf(doc).map((l) => [l.name, () => {
+        tasks.forEach((t) => { t.listId = l.id; S.put(doc, t); }); done(`В список «${l.name}»: ${n}`);
+      }]), btn);
+      return;
+    }
+    if (kind === 'space') {
+      openCtx(...at(), moveTargets().map(([sid, name]) => [sid === MS.VAULT ? 'В сейф' : name, () => {
+        const ids = tasks.map((t) => t.id); clearSel(); moveTasksTo(ids, sid);
+      }]), btn);
+    }
+  }
   function planTask(doc, it) {
     F().togglePlan(doc, it, today()); render();
     toast(it.plan ? 'В плане на сегодня' : 'Убрано из «Сегодня»');
@@ -1942,6 +2031,7 @@ import { mdEdit, mdIndent } from './md-edit.js';
       [it.done ? 'Вернуть в работу' : 'Отметить выполненной', () => { const row = $(`#content [data-id="${CSS.escape(id)}"]`); if (row) toggleTask(row); }],
       [it.pinned ? 'Открепить' : 'Закрепить', () => pinTask(doc, id)],
       it.done ? null : [it.plan ? 'Убрать из «Сегодня»' : 'На сегодня', () => planTask(doc, it)],
+      ['Выбрать несколько', () => { sel.add(id); selAnchor = id; paintSel(); }],
       '-',
       ...dueItems(doc, it),
       others.length ? '-' : null,
@@ -2262,7 +2352,16 @@ import { mdEdit, mdIndent } from './md-edit.js';
     });
 
     const c = $('#content');
+    // Shift + клик по задаче выбирает диапазон — без выделения текста.
+    c.addEventListener('mousedown', (e) => { if (e.shiftKey && e.target.closest('.task[data-id]')) e.preventDefault(); });
     c.addEventListener('click', (e) => {
+      const trow = e.target.closest('.task[data-id]:not([data-space])');
+      if (trow && (e.ctrlKey || e.metaKey || e.shiftKey || sel.size)
+        && !e.target.closest('.check, .grip, .pin, .t-subs, input, select, textarea, [data-act="expand"]')) {
+        e.preventDefault();
+        selectClick(trow, e.shiftKey);
+        return;
+      }
       const per = e.target.closest('[data-period]');
       if (per) { period = per.dataset.period; renderMain(); return; }
       const ld = e.target.closest('.list-date');
@@ -2523,6 +2622,7 @@ import { mdEdit, mdIndent } from './md-edit.js';
     });
     $('#fab').addEventListener('animationend', (e) => e.currentTarget.classList.remove('fab-in'));
 
+    $('#selbar').addEventListener('click', (e) => { const b = e.target.closest('[data-sel]'); if (b) selAction(b.dataset.sel, b); });
     $('#scrim').addEventListener('click', closeSheet);
     $('#sheet').addEventListener('click', (e) => { if (e.target.closest('[data-close]')) closeSheet(); });
     $('#panel').addEventListener('click', (e) => { if (e.target.closest('[data-close]')) closePanel(); });
@@ -2537,9 +2637,28 @@ import { mdEdit, mdIndent } from './md-edit.js';
 
     document.addEventListener('keydown', (e) => {
       if (palOpen()) return; // клавиши палитры обрабатывает она сама
-      if (e.key === 'Escape') { if (ctxOpen()) closeCtx(true); else if (noteWide()) setNoteWide(false); else closeSheet(); return; }
+      if (e.key === 'Escape') {
+        if (ctxOpen()) closeCtx(true);
+        else if (sel.size && !document.body.classList.contains('sheet-open')) clearSel();
+        else if (noteWide()) setNoteWide(false);
+        else closeSheet();
+        return;
+      }
       const typing = /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement.tagName);
       if (typing || e.metaKey || e.ctrlKey || e.altKey) return;
+      // Shift + стрелки на задаче — расширить выбор; Delete при выборе — удалить выбранные.
+      const onRow = document.activeElement.matches && document.activeElement.matches('#content .task[data-id]:not([data-space]) [data-act="open"]');
+      if (e.shiftKey && (e.key === 'ArrowDown' || e.key === 'ArrowUp') && onRow) {
+        e.preventDefault();
+        const from = document.activeElement.closest('[data-id]').dataset.id;
+        sel.add(from); if (!selAnchor) selAnchor = from;
+        if (stepItem(e.key === 'ArrowDown' ? 1 : -1)) { const r = document.activeElement.closest('.task[data-id]'); if (r) sel.add(r.dataset.id); }
+        paintSel();
+        return;
+      }
+      if (sel.size && (e.key === 'Delete' || e.key === 'Backspace') && !document.body.classList.contains('sheet-open')) {
+        e.preventDefault(); selAction('del', $('[data-sel="del"]')); return;
+      }
       if ((e.key === 'ArrowDown' || e.key === 'ArrowUp') && !document.body.classList.contains('sheet-open') && !ctxOpen()
         && !(document.activeElement.matches && document.activeElement.matches('[data-grip]'))) {
         if (stepItem(e.key === 'ArrowDown' ? 1 : -1)) e.preventDefault();

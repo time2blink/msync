@@ -179,6 +179,24 @@ const check = (n, ok, x = '') => res.push((ok ? 'PASS  ' : 'FAIL  ') + n + '  ' 
   await page.keyboard.type('p d');
   check('буквы в поле ввода печатаются, а не выполняют действия', await page.evaluate(() => document.activeElement.value === 'p d'));
 
+  // Выбор нескольких задач: Ctrl + клик, панель действий, «Удалить» с отменой, Esc снимает выбор.
+  await page.evaluate(() => document.activeElement.blur());
+  for (const t of ['Выбор 1', 'Выбор 2', 'Выбор 3']) { await page.$eval('.add input', (i) => { i.value = ''; }); await page.focus('.add input'); await page.keyboard.type(t); await page.keyboard.press('Enter'); await sleep(80); }
+  const rowAt = (t) => page.evaluate((t) => { const el = [...document.querySelectorAll('#content .t-title')].find((x) => x.textContent === t); const r = el.getBoundingClientRect(); return { x: r.left + 10, y: r.top + r.height / 2 }; }, t);
+  for (const t of ['Выбор 1', 'Выбор 3']) { const q = await rowAt(t); await page.keyboard.down('Control'); await page.mouse.click(q.x, q.y); await page.keyboard.up('Control'); await sleep(80); }
+  const chosen = await page.evaluate(() => [...document.querySelectorAll('#content .task.is-selected .t-title')].map((x) => x.textContent).join(','));
+  check('Ctrl + клик выбирает задачи, внизу панель действий', chosen === 'Выбор 1,Выбор 3' && await page.evaluate(() => !document.querySelector('#selbar').hidden), chosen);
+  await page.click('[data-sel="del"]');
+  await sleep(200);
+  check('«Удалить» на панели удаляет все выбранные', !(await T('Выбор 1')) && !(await T('Выбор 3')) && !!(await T('Выбор 2')));
+  await page.click('#toast [data-undo]');
+  await sleep(200);
+  check('«Отменить» возвращает все выбранные', !!(await T('Выбор 1')) && !!(await T('Выбор 3')));
+  { const q = await rowAt('Выбор 2'); await page.keyboard.down('Control'); await page.mouse.click(q.x, q.y); await page.keyboard.up('Control'); await sleep(80); }
+  await page.keyboard.press('Escape');
+  await sleep(100);
+  check('Esc снимает выбор', await page.evaluate(() => !document.querySelector('.task.is-selected') && document.querySelector('#selbar').hidden));
+
   check('ошибок в консоли нет', !errs.length, errs.join(' | '));
   await browser.close();
   console.log(res.join('\n'));
