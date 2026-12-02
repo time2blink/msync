@@ -422,7 +422,7 @@
   --o-leaner: image-set(url(themes/ocean/cal-leaner.avif) type('image/avif'), url(themes/ocean/cal-leaner.webp) type('image/webp'));
   --o-gunner: image-set(url(themes/ocean/done-gunner.avif) type('image/avif'), url(themes/ocean/done-gunner.webp) type('image/webp'));
   --o-today: image-set(url(themes/ocean/today-lingerie.avif) type('image/avif'), url(themes/ocean/today-lingerie.webp) type('image/webp'));
-  --o-notes-girl: image-set(url(themes/ocean/notes-office.avif) type('image/avif'), url(themes/ocean/notes-office.webp) type('image/webp'));
+  --o-notes-girl: image-set(url(themes/ocean/notes-afro.avif) type('image/avif'), url(themes/ocean/notes-afro.webp) type('image/webp'));
   --o-wash: image-set(url(themes/ocean/board-wash.avif) type('image/avif'), url(themes/ocean/board-wash.webp) type('image/webp'));
 }
 @media (min-width: 1100px) {
@@ -484,8 +484,9 @@
     --o-want-h: calc(var(--o-head) * 9.18); --o-corner-h: max(0px, min(var(--o-want-h), var(--o-gap-raw) * 900 / 307)); /* голова 98 px на 900 */
   }
   :root[data-theme='ocean'] .app:has(.view.on[data-view='notes']) {
-    --o-corner: var(--o-notes-girl); --o-corner-ratio: 288 / 900;
-    --o-want-h: calc(var(--o-head) * 9.38); --o-corner-h: max(0px, min(var(--o-want-h), var(--o-gap-raw) * 900 / 288)); /* голова 96 px на 900 */
+    /* Кудрявая в чёрном кружеве по пояс: снизу срезана — срез стоит на нижнем крае окна. Голова 184 px на 900. */
+    --o-corner: var(--o-notes-girl); --o-corner-ratio: 600 / 900;
+    --o-want-h: calc(var(--o-head) * 4.89); --o-corner-h: max(0px, min(var(--o-want-h), var(--o-gap-raw) * 900 / 600));
   }
   /* «Доска»: мойка машины, вырезанная по контуру. Машина на картинке обрезана слева — ставим срезом вплотную
      к боковой панели (её правый край — 16rem), будто машина выезжает из-за неё. */
