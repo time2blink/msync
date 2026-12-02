@@ -1608,6 +1608,46 @@ import { mdEdit, mdIndent } from './md-edit.js';
     } catch (err) { box.innerHTML = `<p class="hint">${esc(err.message || 'Не удалось загрузить список')}</p>`; }
   }
 
+  // ---------- справка по клавишам: «?» ----------
+  function keysSheet() {
+    const K = (...k) => k.map((x) => `<kbd>${esc(x)}</kbd>`).join(' ');
+    const ctrl = isMac ? '⌘' : 'Ctrl';
+    const groups = [
+      ['Везде', [
+        [K(ctrl, 'K'), 'Палитра команд: раздел, спейс, задача, заметка, действие'],
+        [K('/'), 'Поиск в спейсе'],
+        [K('N'), 'Новая задача в первом списке'],
+        [K('?'), 'Эта справка'],
+        [K('Esc'), 'Закрыть меню, окно или панель; развёрнутую заметку — свернуть'],
+      ]],
+      ['Задача в списке (выделена стрелками)', [
+        [K('↑', '↓'), 'Перейти к соседней задаче'],
+        [K('Enter'), 'Открыть'],
+        [K('Пробел'), 'Отметить выполненной'],
+        [K('T'), 'На сегодня или убрать из «Сегодня»'],
+        [K('D'), 'Срок: сегодня, завтра, через неделю'],
+        [K('P'), 'Закрепить сверху'],
+        [K('Delete'), 'Удалить (можно отменить)'],
+        [K('Shift', 'F10'), 'Меню задачи: список, спейс, срок'],
+        [K('↑', '↓') + ' на ручке ⋮⋮', 'Переставить в списке'],
+      ]],
+      ['Текст заметки', [
+        [K(ctrl, 'B'), 'Жирный'],
+        [K(ctrl, 'I'), 'Курсив'],
+        [K('Tab'), 'Отступ пункта списка; ' + K('Shift', 'Tab') + ' — назад'],
+      ]],
+      ['Быстрый ввод в строке задачи', [
+        ['<code>завтра</code>, <code>в пятницу</code>, <code>28.11</code>, <code>через 3 дня</code>', 'Срок'],
+        ['<code>в 15:00</code>, <code>в 9</code>, <code>в 7 вечера</code>', 'Время'],
+        ['<code>#тег</code>, <code>#проект/этап</code>', 'Тег'],
+      ]],
+    ];
+    openSheet(`
+      <h2>Горячие клавиши</h2>
+      <p class="hint">Одиночные клавиши работают в любой раскладке и не срабатывают, пока курсор в поле ввода.</p>
+      ${groups.map(([g, rows]) => `<h3>${g}</h3><dl class="keys">${rows.map(([k, d]) => `<dt>${k}</dt><dd>${d}</dd>`).join('')}</dl>`).join('')}`);
+  }
+
   function settingsSheet() {
     const gh = MS.cfg.gh || {};
     openSheet(`
@@ -1997,6 +2037,7 @@ import { mdEdit, mdIndent } from './md-edit.js';
     add('Действия', MS.time.running() ? 'Остановить учёт времени' : 'Начать учёт времени', () => $('[data-act="timer"]').click());
     add('Действия', 'Новый спейс', () => $('[data-act="new-space"]').click());
     add('Действия', 'Настройки', () => $('[data-act="settings"]').click());
+    add('Действия', 'Горячие клавиши', keysSheet, '?');
     VIEWS.forEach(([id, name]) => add('Разделы', name, () => { query = ''; $('#search').value = ''; view = id; render(); }));
     S.spaces().forEach((d) => add('Спейсы', d.name, () => $(`[data-space="${CSS.escape(d.id)}"]`).click()));
     add('Спейсы', 'Сейф', () => $(`[data-space="${MS.VAULT}"]`).click());
@@ -2462,6 +2503,7 @@ import { mdEdit, mdIndent } from './md-edit.js';
       }
       if (rowKey(e)) return;
       if (e.key === '/') { e.preventDefault(); $('#search').focus(); }
+      if (e.key === '?') { e.preventDefault(); keysSheet(); return; } // и в английской (Shift+/), и в русской (Shift+7) раскладке
       if (e.key === 'n' || e.key === 'т') {
         const i = $('.add input', $('#content'));
         if (i) { e.preventDefault(); i.focus(); }

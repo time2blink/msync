@@ -141,6 +141,15 @@ input:focus-visible, textarea:focus-visible, select:focus-visible { outline-offs
 
 .spaces, .views { display: flex; flex-direction: column; gap: 2px; }
 .views .view-more { display: none; } /* только в нижнем меню телефона */
+/* Справка по клавишам: клавиша слева, что делает — справа. */
+.keys { display: grid; grid-template-columns: minmax(8rem, auto) 1fr; gap: 0.45rem 1rem; align-items: baseline; margin: 0 0 0.4rem; font-size: 0.9rem; }
+.keys dt { white-space: nowrap; color: var(--text); }
+.keys dd { margin: 0; color: var(--text-2); }
+kbd {
+  display: inline-block; min-width: 1.6em; padding: 0.05rem 0.4rem; border-radius: 6px; text-align: center;
+  font-family: inherit; font-weight: 600; font-size: 0.8rem; line-height: 1.4; color: var(--text); background: var(--hover); box-shadow: inset 0 -1px 0 var(--line);
+}
+@media (max-width: 760px) { .keys { grid-template-columns: 1fr; gap: 0.15rem; } .keys dd { margin-bottom: 0.5rem; } }
 /* «Сегодня»: крестик «убрать из плана» виден всегда, как звёздочка закрепления в списке. */
 .task .unplan { opacity: 0.55; }
 .task .unplan:hover, .task .unplan:focus-visible { opacity: 1; }
