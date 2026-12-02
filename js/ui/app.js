@@ -232,6 +232,7 @@ import { mdEdit, mdIndent } from './md-edit.js';
     else if (t.plan && !t.done && t.plan <= today()) meta.push('<span class="chip now">на сегодня</span>');
     const open = expanded.has(t.id);
     if (subs.length) meta.push(`<button class="chip chip-btn ${open ? 'open' : ''}" data-act="expand" aria-expanded="${open}" aria-label="${open ? 'Скрыть шаги' : 'Показать шаги'}">${icon('right', 12)}${subs.filter((s) => s.d).length}/${subs.length}</button>`);
+    if (t.repeat && !t.done) meta.push(`<span class="chip quiet" title="Повтор">↻ ${esc((F().REPEATS.find(([v]) => v === t.repeat) || [, ''])[1])}</span>`);
     if (t.note) meta.push(`<span class="chip quiet">заметка</span>`);
     if (opts.list) meta.push(`<span class="chip quiet">${esc(opts.list)}</span>`);
     return `
@@ -1147,7 +1148,11 @@ import { mdEdit, mdIndent } from './md-edit.js';
         save();
         $('#ts-subs', sh).innerHTML = subsHtml();
       });
-      $('#ts-repeat', sh).addEventListener('change', (e) => { t.repeat = e.target.value; save(); });
+      $('#ts-repeat', sh).addEventListener('change', (e) => {
+        t.repeat = e.target.value;
+        if (t.repeat && !t.due) { t.due = today(); $('#ts-due', sh).value = t.due; } // повтор считается от срока
+        save();
+      });
       $('#ts-hist', sh).addEventListener('click', (e) => {
         const b = e.target.closest('[data-restore]');
         if (!b) return;

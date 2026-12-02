@@ -125,7 +125,23 @@ export function setStatus(doc, task, status) {
 }
 
 // ---------- повторы ----------
-export const REPEATS = [['', 'не повторять'], ['daily', 'каждый день'], ['weekly', 'каждую неделю']];
+export const REPEATS = [['', 'не повторять'], ['daily', 'каждый день'], ['weekdays', 'по будням'], ['weekly', 'каждую неделю'], ['monthly', 'каждый месяц']];
+// Следующий срок повторяющейся задачи. По будням — пропуская субботу и воскресенье. Каждый месяц — то же
+// число, а если его в месяце нет (31-е в ноябре) — последний день месяца. dom — исходное число месяца, чтобы
+// после февраля задача на 31-е вернулась на 31-е, а не осталась на 28-м.
+export function nextDue(iso, repeat, dom) {
+  if (repeat === 'monthly') {
+    const [y, m, d] = iso.split('-').map(Number);
+    const last = new Date(y, m + 1, 0).getDate(); // последний день следующего месяца
+    const x = new Date(y, m, Math.min(dom || d, last));
+    return `${x.getFullYear()}-${String(x.getMonth() + 1).padStart(2, '0')}-${String(x.getDate()).padStart(2, '0')}`;
+  }
+  if (repeat === 'weekdays') {
+    let n = addDays(iso, 1);
+    for (;;) { const [y, m, d] = n.split('-').map(Number); const wd = new Date(y, m - 1, d).getDay(); if (wd !== 0 && wd !== 6) return n; n = addDays(n, 1); }
+  }
+  return addDays(iso, repeat === 'weekly' ? 7 : 1);
+}
 function addDays(iso, n) {
   const [y, m, d] = iso.split('-').map(Number);
   const x = new Date(y, m - 1, d + n);
@@ -135,9 +151,9 @@ function addDays(iso, n) {
 export function completeTask(doc, task) {
   setStatus(doc, task, 'done');
   if (!task.repeat || !task.due) return null;
-  const step = task.repeat === 'daily' ? 1 : 7;
+  const dom = task.repeat === 'monthly' ? (task.dom || +task.due.slice(8)) : 0;
   const next = {
-    ...task, id: MS.uid(), due: addDays(task.due, step), done: false, doneAt: 0, status: 'todo', plan: '',
+    ...task, id: MS.uid(), due: nextDue(task.due, task.repeat, dom), dom, done: false, doneAt: 0, status: 'todo', plan: '',
     subs: (task.subs || []).map((s) => ({ t: s.t, d: false })),
   };
   return S().put(doc, next);
@@ -611,7 +627,7 @@ export function importCopy(j) {
 export const features = {
   tagsOf, allTags, itemsWithTag, linksOf, togglePin,
   wikiLinksOf, findByTitle, backlinksOf, headingsOf, sortNotes, pinnedEverywhere,
-  STATUSES, statusOf, setStatus, REPEATS, completeTask, parseQuick, moveItem, togglePlan, filterNotes,
+  STATUSES, statusOf, setStatus, REPEATS, nextDue, completeTask, parseQuick, moveItem, togglePlan, filterNotes,
   noteToMd, spaceToMd, mdToHtml, mdToText, todayAcrossSpaces,
   templates, saveTemplate, applyTemplate, backupIfDue, backupList, restoreBackup, importCopy, scrubPurgedBackups,
 };

@@ -45,6 +45,8 @@ const check = (n, ok, x = '') => res.push((ok ? 'PASS  ' : 'FAIL  ') + n + '  ' 
     const next = F.completeTask(d, d.items.rp1);
     out.repeatNext = next ? next.due === F.todayAcrossSpaces ? '' : next.due : null;
     out.repeatDone = d.items.rp1.done && next && !next.done && next.subs[0].d === false;
+    out.nextDue = [['2026-11-27', 'weekdays'], ['2026-11-30', 'weekdays'], ['2026-01-31', 'monthly'], ['2026-12-31', 'monthly'], ['2026-03-15', 'monthly'], ['2026-11-27', 'weekly'], ['2026-11-27', 'daily']]
+      .map(([iso, r]) => F.nextDue(iso, r)).join(' ') + ' ' + F.nextDue('2026-02-28', 'monthly', 31);
 
     MS.store.put(d, { id: 'mv1', type: 'note', title: 'Переезд', body: 'тело', pinned: false });
     const moved = F.moveItem(d, d2, 'mv1');
@@ -93,6 +95,8 @@ const check = (n, ok, x = '') => res.push((ok ? 'PASS  ' : 'FAIL  ') + n + '  ' 
   check('статус «в работе» не означает готово', r.status === 'doing/false', r.status);
   check('статус «готово» отмечает задачу', r.statusDone === 'done/true', r.statusDone);
   check('повторяющаяся задача создаёт следующую и сбрасывает шаги', r.repeatDone);
+  check('следующий срок: по будням через выходные, каждый месяц с концом месяца',
+    r.nextDue === '2026-11-30 2026-12-01 2026-02-28 2027-01-31 2026-04-15 2026-12-04 2026-11-28 2026-03-31', r.nextDue);
   check('перенос заметки в другую работу', r.moved && r.movedInTarget);
   check('перенос задачи в другой спейс: с шагами, в его список', r.taskMoved);
   check('задача без срока попадает в «Сегодня», когда её взяли в план, и уходит, когда убрали', !r.planBefore && r.planIn && r.planOut, `${r.planBefore}/${r.planIn}/${r.planOut}`);
