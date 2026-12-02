@@ -1089,6 +1089,8 @@ import { mdEdit, mdIndent } from './md-edit.js';
       <form class="add inline" id="ts-sub-add"><span class="add-plus">${icon('plus', 16)}</span><input name="t" placeholder="Добавить шаг" autocomplete="off" aria-label="Добавить шаг"></form>
       <textarea id="ts-note" rows="4" placeholder="Заметка к задаче">${esc(t.note || '')}</textarea>
       ${F().linksOf(t.note).length ? `<div class="links">${F().linksOf(t.note).map((l) => `<a href="${esc(l)}" target="_blank" rel="noopener">${esc(l)}</a>`).join(' ')}</div>` : ''}
+      ${moveTargets().length ? `<div class="move-row"><label>Перенести в<select id="ts-move">${moveTargets().map(([sid, name]) => `<option value="${esc(sid)}">${esc(name)}</option>`).join('')}</select></label>
+        <button class="btn" id="ts-move-go">Перенести</button></div>` : ''}
       <details class="hist"><summary>История версий</summary><div id="ts-hist">${histHtml(doc, id)}</div></details>
       <div class="sheet-foot">
         <button class="btn danger" id="ts-del">${icon('trash', 16)} Удалить задачу</button>
@@ -1097,7 +1099,9 @@ import { mdEdit, mdIndent } from './md-edit.js';
         <button class="btn primary" data-close>Готово</button>
       </div>
       <div class="panel-art" aria-hidden="true"></div>`,
-    (sh) => {
+    (sh) => {
+      const tmv = $('#ts-move-go', sh);
+      if (tmv) tmv.addEventListener('click', () => { if (moveTasksTo([t.id], $('#ts-move', sh).value)) closeSheet(); });
       const planBtn = $('#ts-plan', sh);
       if (planBtn) planBtn.addEventListener('click', () => {
         F().togglePlan(cur(), t, today());
@@ -1706,6 +1710,30 @@ import { mdEdit, mdIndent } from './md-edit.js';
     if (t.pinned) t.order = Math.min(0, ...tasksOf(doc).filter((x) => x.listId === t.listId).map((x) => x.order || 0)) - 1;
     S.put(doc, t); render();
   }
+  // Куда можно перенести запись: другие спейсы и сейф (из сейфа — только в спейсы).
+  const moveTargets = () => [...S.spaces().filter((d) => d.id !== MS.cfg.space).map((d) => [d.id, d.name]),
+    ...(isVault() ? [] : [[MS.VAULT, 'Сейф']])];
+  // Перенести задачи в другой спейс (в его первый список). Возвращает число перенесённых; отмена возвращает их
+  // в прежние списки. Перенос в сейф не отменяется: открытые версии в спейсе стираются.
+  function moveTasksTo(ids, to) {
+    const from = cur();
+    const target = to === MS.VAULT ? (MS.vault && MS.vault.doc) : S.doc(to);
+    if (!target) { toast('Сначала откройте сейф'); return 0; }
+    const was = ids.map((id) => from.items[id]).filter((t) => t && !t.deleted).map((t) => [t.id, t.listId]);
+    was.forEach(([id]) => F().moveItem(from, target, id));
+    if (panelId && was.some(([id]) => id === panelId)) closePanel();
+    render();
+    const name = to === MS.VAULT ? 'Сейф' : target.name;
+    const msg = (was.length === 1 ? 'Задача перенесена' : `Перенесено задач: ${was.length}`) + ` в «${name}»`;
+    if (to === MS.VAULT) toast(msg + '. Открытые версии в спейсе стёрты');
+    else toast(msg, () => {
+      const back = S.doc(from.id);
+      if (!back) return;
+      was.forEach(([id, listId]) => { const m = F().moveItem(target, back, id); if (m) { m.listId = listId; S.put(back, m); } });
+      render();
+    });
+    return was.length;
+  }
   function planTask(doc, it) {
     F().togglePlan(doc, it, today()); render();
     toast(it.plan ? 'В плане на сегодня' : 'Убрано из «Сегодня»');
@@ -1755,6 +1783,8 @@ import { mdEdit, mdIndent } from './md-edit.js';
       ...dueItems(doc, it),
       others.length ? '-' : null,
       ...others.map((l) => [`В список «${l.name}»`, () => { it.listId = l.id; S.put(doc, it); render(); toast(`Перенесено в «${l.name}»`); }]),
+      moveTargets().length ? '-' : null,
+      ...moveTargets().map(([sid, name]) => [sid === MS.VAULT ? 'В сейф' : `В спейс «${name}»`, () => moveTasksTo([id], sid)]),
       '-',
       ['Удалить', () => removeItem(id, 'Задача удалена'), 'danger'],
     ].filter(Boolean);

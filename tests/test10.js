@@ -49,6 +49,10 @@ const check = (n, ok, x = '') => res.push((ok ? 'PASS  ' : 'FAIL  ') + n + '  ' 
     MS.store.put(d, { id: 'mv1', type: 'note', title: 'Переезд', body: 'тело', pinned: false });
     const moved = F.moveItem(d, d2, 'mv1');
     out.moved = !!moved && d.items.mv1.deleted === true;
+    MS.store.put(d, { id: 'mvt', type: 'task', listId: 'inbox', title: 'Задача переезжает', note: '', due: '', done: false, doneAt: 0, pinned: false, subs: [{ t: 'шаг', d: false }], order: 80 });
+    const mt = F.moveItem(d, d2, 'mvt');
+    out.taskMoved = !!mt && d.items.mvt.deleted === true && d2.items.mvt.subs.length === 1
+      && MS.store.items(d2, 'list').some((l) => l.id === d2.items.mvt.listId);
     out.movedInTarget = !!d2.items.mv1 && d2.items.mv1.title === 'Переезд';
 
     out.md = F.spaceToMd(MS.store.doc('work-1'));
@@ -90,6 +94,7 @@ const check = (n, ok, x = '') => res.push((ok ? 'PASS  ' : 'FAIL  ') + n + '  ' 
   check('статус «готово» отмечает задачу', r.statusDone === 'done/true', r.statusDone);
   check('повторяющаяся задача создаёт следующую и сбрасывает шаги', r.repeatDone);
   check('перенос заметки в другую работу', r.moved && r.movedInTarget);
+  check('перенос задачи в другой спейс: с шагами, в его список', r.taskMoved);
   check('задача без срока попадает в «Сегодня», когда её взяли в план, и уходит, когда убрали', !r.planBefore && r.planIn && r.planOut, `${r.planBefore}/${r.planIn}/${r.planOut}`);
   check('Markdown спейса с галочками и заметками', r.mdHasBox);
   check('Markdown безопасен: скрипты экранируются', r.htmlSafe);
