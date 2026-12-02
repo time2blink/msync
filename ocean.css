@@ -304,7 +304,8 @@
   --o-plate-calendar: image-set(url(themes/ocean/plate-calendar.avif) type('image/avif'), url(themes/ocean/plate-calendar.webp) type('image/webp'));
   --o-plate-journal: image-set(url(themes/ocean/plate-done.avif) type('image/avif'), url(themes/ocean/plate-done.webp) type('image/webp'));
   --o-plate-trash: image-set(url(themes/ocean/plate-trash.avif) type('image/avif'), url(themes/ocean/plate-trash.webp) type('image/webp'));
-  /* Вариант «Девушки» (Настройки → Картинки разделов): лицо девушки, которая стоит на странице раздела. */
+  /* Вариант «Девушки» (Настройки → Картинки разделов): лица девушек, которых нет на страницах разделов, — у каждого
+     раздела своя. Собраны из картинок папки с девушками: лицо справа на закатном фоне, левый край растворяется. */
   --o-face-tasks: image-set(url(themes/ocean/face-tasks.avif) type('image/avif'), url(themes/ocean/face-tasks.webp) type('image/webp'));
   --o-face-today: image-set(url(themes/ocean/face-today.avif) type('image/avif'), url(themes/ocean/face-today.webp) type('image/webp'));
   --o-face-board: image-set(url(themes/ocean/face-board.avif) type('image/avif'), url(themes/ocean/face-board.webp) type('image/webp'));
