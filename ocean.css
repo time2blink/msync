@@ -290,6 +290,8 @@
   :root[data-theme='ocean'] .app:has(.view.on[data-view='today'])::after { left: auto; right: 0; transform: scaleX(-1); }
   /* Панель записи — отдельная стеклянная карточка, по высоте окна за вычетом отступов. */
   :root[data-theme='ocean'] .panel:not([hidden]) { height: auto; align-self: stretch; }
+  /* Заметка на всё окно: такой же зазор от боковой панели, как с других сторон. */
+  :root[data-theme='ocean'] body.note-wide .panel:not([hidden]) { margin-left: 0.75rem; }
 }
 
 /* ---------- выбранный раздел: плашка со своей картинкой для каждого раздела ---------- */

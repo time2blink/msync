@@ -548,6 +548,18 @@ select option, select optgroup { background-color: var(--surface); color: var(--
 /* hidden всегда скрывает элемент, даже если у класса задан display (иначе панель оформления видна в режиме «Читать»). */
 [hidden] { display: none !important; }
 .sheet-x { position: absolute; right: 0.9rem; top: 0.9rem; }
+/* Кнопка «развернуть заметку на всё окно» — рядом с крестиком; название не заходит под обе кнопки. */
+.sheet-wide { position: absolute; right: 3.4rem; top: 0.9rem; }
+:is(.sheet, .panel):has(.sheet-wide) .sheet-title { width: calc(100% - 4.75rem); }
+/* Узкий экран: заметка во всплывающем окне на всё окно приложения. */
+body.note-wide .sheet:has(textarea.tall) {
+  width: calc(100vw - 1rem); height: calc(100dvh - 1rem); max-height: calc(100dvh - 1rem);
+  padding-inline: max(1.25rem, calc((100% - 52rem) / 2));
+}
+@media (max-width: 760px) {
+  body.note-wide .sheet:has(textarea.tall) { width: auto; height: calc(100dvh - 0.5rem); max-height: none; }
+}
+body.note-wide .sheet textarea.tall, body.note-wide .sheet .md-view { flex: 1 0 auto; }
 :is(.sheet, .panel) h2 { font-size: 1.35rem; letter-spacing: -0.022em; font-weight: 700; padding-right: 2rem; }
 :is(.sheet, .panel) h3 { font-size: 0.95rem; font-weight: 650; margin-top: 0.6rem; }
 :is(.sheet, .panel) form { display: flex; flex-direction: column; gap: 0.8rem; }
@@ -1029,6 +1041,14 @@ h1, h2, h3 { text-wrap: balance; }
   .panel .sheet-x { position: absolute; right: 0.9rem; top: 0.9rem; }
   .panel .fields { grid-template-columns: 1fr 1fr; }
   .panel textarea.tall { flex: 1 0 auto; min-height: 16rem; }
+  /* Заметка на всё окно: список прячется, панель занимает всё место справа от боковой панели. Текст — в колонке
+     до 52rem по центру, чтобы строки не растягивались на весь экран. */
+  body.note-wide .main { display: none; }
+  body.note-wide .panel:not([hidden]) {
+    grid-column: 2 / -1; width: auto; animation: none;
+    padding-left: max(1.5rem, calc((100% - 52rem) / 2)); padding-right: max(1.5rem, calc((100% - 52rem) / 2));
+  }
+  body.note-wide .corner-art { display: none !important; }
   .panel .md-view { flex: 1 0 auto; }
   /* Открытая запись в списке. */
   .task.is-open, .card.is-open { background: var(--tint-strong); }

@@ -23,6 +23,8 @@ import { mdEdit, mdIndent } from './md-edit.js';
   // Значки Tabler Icons 3.24 (MIT, лицензия в js/ui/tabler-icons-LICENSE.txt), контурные, сетка 24.
   // В комментарии у каждого — имя значка в наборе Tabler, по нему легко найти замену на tabler.io/icons.
   const P = {
+    expand: '<path d="M16 4l4 0l0 4"/><path d="M14 10l6 -6"/><path d="M8 20l-4 0l0 -4"/><path d="M4 20l6 -6"/><path d="M16 20l4 0l0 -4"/><path d="M14 14l6 6"/><path d="M8 4l-4 0l0 4"/><path d="M4 4l6 6"/>', // arrows-maximize
+    shrink: '<path d="M5 9l4 0l0 -4"/><path d="M3 3l6 6"/><path d="M5 15l4 0l0 4"/><path d="M3 21l6 -6"/><path d="M19 9l-4 0l0 -4"/><path d="M15 9l6 -6"/><path d="M19 15l-4 0l0 4"/><path d="M15 15l6 6"/>', // arrows-minimize
     list: '<path d="M9 6l11 0"/><path d="M9 12l11 0"/><path d="M9 18l11 0"/><path d="M5 6l0 .01"/><path d="M5 12l0 .01"/><path d="M5 18l0 .01"/>', // list
     note: '<path d="M14 3v4a1 1 0 0 0 1 1h4"/><path d="M17 21h-10a2 2 0 0 1 -2 -2v-14a2 2 0 0 1 2 -2h7l5 5v11a2 2 0 0 1 -2 2z"/><path d="M9 9l1 0"/><path d="M9 13l6 0"/><path d="M9 17l6 0"/>', // file-text
     cal: '<path d="M4 7a2 2 0 0 1 2 -2h12a2 2 0 0 1 2 2v12a2 2 0 0 1 -2 2h-12a2 2 0 0 1 -2 -2v-12z"/><path d="M16 3v4"/><path d="M8 3v4"/><path d="M4 11h16"/><path d="M11 15h1"/><path d="M12 15v3"/>', // calendar
@@ -811,6 +813,7 @@ import { mdEdit, mdIndent } from './md-edit.js';
     panelClose = onClose || null;
     panelId = id || null;
     if (onMount) onMount(p);
+    if (!$('#ns-wide', p)) document.body.classList.remove('note-wide');
     panelArtWatch(p);
     markOpenRow();
     const f = $('[autofocus]', p);
@@ -822,7 +825,7 @@ import { mdEdit, mdIndent } from './md-edit.js';
     // Фокус был в панели: вернём его на строку открытой записи, чтобы клавиатура не потерялась.
     const hadFocus = p.contains(document.activeElement);
     const was = panelId;
-    document.body.classList.remove('panel-open');
+    document.body.classList.remove('panel-open', 'note-wide');
     p.hidden = true;
     p.replaceChildren(); // текст заметки не остаётся в странице
     const fn = panelClose; panelClose = null; panelId = null;
@@ -834,6 +837,22 @@ import { mdEdit, mdIndent } from './md-edit.js';
       if (row) row.focus();
     }
   }
+  // Заметка на всё окно приложения: панель (или всплывающее окно на узком экране) занимает всё место справа
+  // от боковой панели, список прячется; текст остаётся в удобной для чтения колонке. Esc сначала сворачивает.
+  const noteWide = () => document.body.classList.contains('note-wide');
+  const noteWideBtn = () => {
+    const on = noteWide();
+    return `<button type="button" class="icon-btn sheet-wide" id="ns-wide" aria-pressed="${on}" aria-label="${on ? 'Свернуть заметку' : 'Развернуть заметку на всё окно'}" title="${on ? 'Свернуть (Esc)' : 'Развернуть на всё окно'}">${icon(on ? 'shrink' : 'expand', 18)}</button>`;
+  };
+  function setNoteWide(on) {
+    document.body.classList.toggle('note-wide', on);
+    const b = $('#ns-wide');
+    if (b) b.outerHTML = noteWideBtn();
+    const nb = $('#ns-wide');
+    if (nb) { nb.addEventListener('click', () => setNoteWide(!noteWide())); nb.focus(); }
+    requestAnimationFrame(cornerArt);
+  }
+
   // Правка в панели сразу видна в списке рядом (с короткой задержкой, чтобы не перерисовывать на каждую букву).
   function panelLive() {
     if (!panelOpen()) return;
@@ -903,6 +922,7 @@ import { mdEdit, mdIndent } from './md-edit.js';
     document.body.classList.add('sheet-open');
     const shell = $('.app'); if (shell) shell.inert = true;
     if (onMount) onMount(sh);
+    if (!$('#ns-wide', sh)) document.body.classList.remove('note-wide');
     const f = $('[autofocus]', sh);
     if (f) setTimeout(() => f.focus(), 30);
   }
@@ -916,7 +936,7 @@ import { mdEdit, mdIndent } from './md-edit.js';
   // Закрывает всплывающее окно, а если его нет — правую панель (так работают Esc, «Готово» и удаление).
   function closeSheet() {
     if (!document.body.classList.contains('sheet-open')) { closePanel(); return; }
-    document.body.classList.remove('sheet-open');
+    document.body.classList.remove('sheet-open', 'note-wide');
     const shell = $('.app'); if (shell) shell.inert = false;
     const fn = sheetClose;
     sheetClose = null;
@@ -1092,6 +1112,7 @@ import { mdEdit, mdIndent } from './md-edit.js';
     const moveOpts = [...others.map((d) => `<option value="${esc(d.id)}">${esc(d.name)}</option>`),
       MS.cfg.space !== MS.VAULT ? `<option value="${MS.VAULT}">Сейф</option>` : ''].join('');
     openSheet(`
+      ${noteWideBtn()}
       <textarea class="sheet-title" id="ns-title" rows="1" placeholder="Название" ${fresh ? 'autofocus' : ''} aria-label="Название заметки">${esc(n.title)}</textarea>
       <div class="seg note-mode" role="tablist">
         <button role="tab" class="${startRead ? '' : 'on'}" aria-selected="${!startRead}" data-mode="edit">Править</button><button role="tab" class="${startRead ? 'on' : ''}" aria-selected="${startRead}" data-mode="read">Читать</button>
@@ -1114,6 +1135,7 @@ import { mdEdit, mdIndent } from './md-edit.js';
         <button class="btn primary" data-close>Готово</button>
       </div>`,
     (sh) => {
+      $('#ns-wide', sh).addEventListener('click', () => setNoteWide(!noteWide()));
       $('#ns-title', sh).addEventListener('input', (e) => { n.title = oneLine(e.target.value); save(); });
       $('#ns-title', sh).addEventListener('keydown', titleEnter);
       $('#ns-body', sh).addEventListener('input', (e) => { n.body = e.target.value; save(); });
@@ -1886,7 +1908,7 @@ import { mdEdit, mdIndent } from './md-edit.js';
         return;
       }
       const v = e.target.closest('[data-view]');
-      if (v) { view = v.dataset.view; query = ''; $('#search').value = ''; render(); return; }
+      if (v) { if (noteWide()) setNoteWide(false); view = v.dataset.view; query = ''; $('#search').value = ''; render(); return; }
       const act = e.target.closest('[data-act]');
       if (!act) return;
       if (act.dataset.act === 'new-space') spaceSheet();
@@ -2163,7 +2185,7 @@ import { mdEdit, mdIndent } from './md-edit.js';
 
     document.addEventListener('keydown', (e) => {
       if (palOpen()) return; // клавиши палитры обрабатывает она сама
-      if (e.key === 'Escape') { if (ctxOpen()) closeCtx(true); else closeSheet(); return; }
+      if (e.key === 'Escape') { if (ctxOpen()) closeCtx(true); else if (noteWide()) setNoteWide(false); else closeSheet(); return; }
       const typing = /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement.tagName);
       if (typing || e.metaKey || e.ctrlKey || e.altKey) return;
       if ((e.key === 'ArrowDown' || e.key === 'ArrowUp') && !document.body.classList.contains('sheet-open') && !ctxOpen()
