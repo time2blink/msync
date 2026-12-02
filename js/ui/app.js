@@ -23,6 +23,7 @@ import { mdEdit, mdIndent } from './md-edit.js';
   // Значки Tabler Icons 3.24 (MIT, лицензия в js/ui/tabler-icons-LICENSE.txt), контурные, сетка 24.
   // В комментарии у каждого — имя значка в наборе Tabler, по нему легко найти замену на tabler.io/icons.
   const P = {
+    dots: '<path d="M5 12m-1 0a1 1 0 1 0 2 0a1 1 0 1 0 -2 0"/><path d="M12 12m-1 0a1 1 0 1 0 2 0a1 1 0 1 0 -2 0"/><path d="M19 12m-1 0a1 1 0 1 0 2 0a1 1 0 1 0 -2 0"/>', // dots
     expand: '<path d="M16 4l4 0l0 4"/><path d="M14 10l6 -6"/><path d="M8 20l-4 0l0 -4"/><path d="M4 20l6 -6"/><path d="M16 20l4 0l0 -4"/><path d="M14 14l6 6"/><path d="M8 4l-4 0l0 4"/><path d="M4 4l6 6"/>', // arrows-maximize
     shrink: '<path d="M5 9l4 0l0 -4"/><path d="M3 3l6 6"/><path d="M5 15l4 0l0 4"/><path d="M3 21l6 -6"/><path d="M19 9l-4 0l0 -4"/><path d="M15 9l6 -6"/><path d="M19 15l-4 0l0 4"/><path d="M15 15l6 6"/>', // arrows-minimize
     list: '<path d="M9 6l11 0"/><path d="M9 12l11 0"/><path d="M9 18l11 0"/><path d="M5 6l0 .01"/><path d="M5 12l0 .01"/><path d="M5 18l0 .01"/>', // list
@@ -99,6 +100,7 @@ import { mdEdit, mdIndent } from './md-edit.js';
     ['calendar', 'Календарь', 'cal'],
     ['journal', 'Сделано', 'done'],
   ];
+  const MORE_VIEWS = ['tags', 'journal'];
   let tagFilter = '';
   const F = () => MS.features;
 
@@ -126,7 +128,9 @@ import { mdEdit, mdIndent } from './md-edit.js';
         <button class="space add-space" data-act="new-space">${icon('plus', 16)}<span class="space-name">Новый спейс</span></button>`;
 
     $('#views').innerHTML = VIEWS.map(([id, name, ic]) =>
-      `<button class="view ${view === id && !query ? 'on' : ''}" data-view="${id}">${icon(ic)}<span>${name}</span></button>`).join('');
+      `<button class="view ${view === id && !query ? 'on' : ''}" data-view="${id}">${icon(ic)}<span>${name}</span></button>`).join('') +
+      // Телефон: в нижнем меню помещаются пять разделов, «Теги» и «Сделано» — под кнопкой «Ещё».
+      `<button class="view view-more ${MORE_VIEWS.includes(view) && !query ? 'on' : ''}" data-act="more-views" aria-haspopup="menu">${icon('dots')}<span>Ещё</span></button>`;
 
     // Быстрый доступ: закреплённое по всем работам.
     const quick = F().pinnedEverywhere();
@@ -2001,6 +2005,11 @@ import { mdEdit, mdIndent } from './md-edit.js';
       const act = e.target.closest('[data-act]');
       if (!act) return;
       if (act.dataset.act === 'new-space') spaceSheet();
+      if (act.dataset.act === 'more-views') {
+        const r = act.getBoundingClientRect();
+        openCtx(r.left, r.top - 8, VIEWS.filter(([id]) => MORE_VIEWS.includes(id))
+          .map(([id, name]) => [name, () => { if (noteWide()) setNoteWide(false); view = id; query = ''; $('#search').value = ''; render(); }]), act);
+      }
       if (act.dataset.act === 'sync') { if (MS.sync.configured()) MS.sync.now(); else settingsSheet(); }
       if (act.dataset.act === 'settings') settingsSheet();
       if (act.dataset.act === 'lock') lockVault();

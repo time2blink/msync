@@ -140,6 +140,7 @@ input:focus-visible, textarea:focus-visible, select:focus-visible { outline-offs
 .brand-mark { display: inline-block; width: 1.3em; height: 1.3em; margin-right: 0.45em; vertical-align: -0.3em; border-radius: 0.32em; }
 
 .spaces, .views { display: flex; flex-direction: column; gap: 2px; }
+.view-more { display: none; }
 
 .space, .view, .foot-btn {
   display: flex; align-items: center; gap: 0.65rem;
@@ -602,7 +603,7 @@ body.note-wide .sheet textarea.tall, body.note-wide .sheet .md-view { flex: 1 0 
   box-shadow: var(--shadow-float);
   opacity: 0; pointer-events: none; transform: translate(-50%, 14px) scale(0.97);
   transition: opacity 200ms ease, transform 340ms var(--ease);
-  max-width: calc(100vw - 2rem);
+  max-width: calc(100vw - 2rem); width: max-content; /* иначе у left: 50% ширина ужимается до половины экрана */
 }
 .toast.on { opacity: 1; pointer-events: auto; transform: translate(-50%, 0) scale(1); }
 .toast button {
@@ -688,6 +689,10 @@ body.note-wide .sheet textarea.tall, body.note-wide .sheet .md-view { flex: 1 0 
     box-shadow: 0 -0.5px 0 var(--line);
   }
   .view { flex-direction: column; gap: 0.15rem; font-size: 0.7rem; padding: 0.3rem 0.8rem; min-width: 4.2rem; align-items: center; }
+  /* Семь разделов не помещаются в ширину телефона: «Теги» и «Сделано» уходят под «Ещё». */
+  .views .view[data-view='tags'], .views .view[data-view='journal'] { display: none; }
+  .views .view-more { display: flex; }
+  .view { min-width: 0; flex: 1 1 0; padding: 0.3rem 0.2rem; }
   .view.on { background: none; box-shadow: none; color: var(--accent-text); }
   .toolbar { padding: 0.75rem 1.1rem 0.8rem; }
   .content { padding: 0.5rem 1.1rem 7rem; }
