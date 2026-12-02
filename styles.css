@@ -142,6 +142,12 @@ input:focus-visible, textarea:focus-visible, select:focus-visible { outline-offs
 .spaces, .views { display: flex; flex-direction: column; gap: 2px; }
 .views .view-more { display: none; } /* только в нижнем меню телефона */
 /* Справка по клавишам: клавиша слева, что делает — справа. */
+/* Корзина: название и когда удалено слева, «Вернуть» и «Удалить навсегда» справа. */
+.trash { display: flex; flex-direction: column; gap: 0.35rem; margin: 0; padding: 0; list-style: none; }
+.trash li { display: flex; align-items: center; gap: 0.5rem; padding: 0.5rem 0.6rem; border-radius: 10px; background: var(--hover); }
+.trash-text { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.trash-text b { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.trash-text small { color: var(--text-3); font-size: 0.78rem; }
 .keys { display: grid; grid-template-columns: minmax(8rem, auto) 1fr; gap: 0.45rem 1rem; align-items: baseline; margin: 0 0 0.4rem; font-size: 0.9rem; }
 .keys dt { white-space: nowrap; color: var(--text); }
 .keys dd { margin: 0; color: var(--text-2); }

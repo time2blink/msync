@@ -228,10 +228,14 @@ const store = {
     return true;
   },
 
-  // purge: запись ушла в сейф — её версии в истории спейса тоже стираются (см. history.purge).
-  remove(doc, id, purge = false) {
+  // Удалённые задачи и заметки 30 дней лежат в корзине: отметка deleted, содержимое остаётся, время удаления —
+  // updatedAt. purge: запись ушла в сейф или удалена навсегда — содержимое не хранится, её версии в истории
+  // спейса тоже стираются (см. history.purge). trash: false — запись не удалена, а переехала в другой спейс:
+  // в корзину не кладём.
+  remove(doc, id, purge = false, trash = true) {
     const prev = doc.items[id];
-    doc.items[id] = { id, type: prev ? prev.type : 'task', deleted: true, ...(purge ? { purged: true } : {}), ...stamp() };
+    const keep = trash && !purge && prev && !prev.deleted && (prev.type === 'task' || prev.type === 'note') ? prev : {};
+    doc.items[id] = { ...keep, id, type: prev ? prev.type : 'task', deleted: true, ...(purge ? { purged: true } : {}), ...stamp() };
     store.save(doc.id);
     return prev;
   },

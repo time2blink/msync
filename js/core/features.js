@@ -240,6 +240,47 @@ export function parseQuick(text, today, nowMin) {
   return { title: src, due, time: tm ? tm.time : '' };
 }
 
+// ---------- корзина ----------
+export const TRASH_DAYS = 30;
+// Удалённое за последние 30 дней, новые сверху.
+export function trashOf(doc, now = Date.now()) {
+  return Object.values(doc.items)
+    .filter((it) => it.deleted && !it.purged && (it.type === 'task' || it.type === 'note') && (it.title || it.body)
+      && now - (it.updatedAt || 0) < TRASH_DAYS * 864e5)
+    .sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0));
+}
+// Вернуть из корзины. Задача, чей список тоже удалён, встаёт в первый список.
+export function restoreFromTrash(doc, id) {
+  const it = doc.items[id];
+  if (!it || !it.deleted || it.purged) return null;
+  const copy = { ...it };
+  delete copy.deleted;
+  if (copy.type === 'task') {
+    const lists = S().items(doc, 'list').sort((a, b) => (a.order || 0) - (b.order || 0));
+    if (!lists.some((l) => l.id === copy.listId)) copy.listId = lists[0] ? lists[0].id : 'inbox';
+  }
+  return S().put(doc, copy);
+}
+// Удалить навсегда: содержимое и версии в истории стираются.
+export function forget(doc, id) {
+  S().remove(doc, id, true);
+  MS.history.purge(doc.id, id);
+}
+// Пролежавшее больше 30 дней: оставляем только отметку об удалении (она нужна синхронизации), без текста.
+// Метку времени не меняем — это не правка, на другом компьютере корзина почистится так же.
+export function pruneTrash(now = Date.now()) {
+  let n = 0;
+  for (const d of S().spaces()) {
+    for (const it of Object.values(d.items)) {
+      if (!it.deleted || it.purged || !(it.title || it.body) || now - (it.updatedAt || 0) < TRASH_DAYS * 864e5) continue;
+      d.items[it.id] = { id: it.id, type: it.type, deleted: true, updatedAt: it.updatedAt, by: it.by };
+      n++;
+    }
+  }
+  if (n) S().saveData();
+  return n;
+}
+
 // ---------- перенос элемента (сейф ↔ спейс) ----------
 export function moveItem(fromDoc, toDoc, id) {
   const it = fromDoc.items[id];
@@ -257,7 +298,7 @@ export function moveItem(fromDoc, toDoc, id) {
     MS.history.purge(fromDoc.id, id);
     scrubBackups(fromDoc.id, id);
   }
-  S().remove(fromDoc, id, intoVault);
+  S().remove(fromDoc, id, intoVault, false); // переехала — в корзину старого спейса не попадает
   return moved;
 }
 
@@ -627,6 +668,7 @@ export function importCopy(j) {
 export const features = {
   tagsOf, allTags, itemsWithTag, linksOf, togglePin,
   wikiLinksOf, findByTitle, backlinksOf, headingsOf, sortNotes, pinnedEverywhere,
+  trashOf, restoreFromTrash, forget, pruneTrash, TRASH_DAYS,
   STATUSES, statusOf, setStatus, REPEATS, nextDue, completeTask, parseQuick, moveItem, togglePlan, filterNotes,
   noteToMd, spaceToMd, mdToHtml, mdToText, todayAcrossSpaces,
   templates, saveTemplate, applyTemplate, backupIfDue, backupList, restoreBackup, importCopy, scrubPurgedBackups,

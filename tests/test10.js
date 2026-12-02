@@ -53,7 +53,7 @@ const check = (n, ok, x = '') => res.push((ok ? 'PASS  ' : 'FAIL  ') + n + '  ' 
     out.moved = !!moved && d.items.mv1.deleted === true;
     MS.store.put(d, { id: 'mvt', type: 'task', listId: 'inbox', title: 'Задача переезжает', note: '', due: '', done: false, doneAt: 0, pinned: false, subs: [{ t: 'шаг', d: false }], order: 80 });
     const mt = F.moveItem(d, d2, 'mvt');
-    out.taskMoved = !!mt && d.items.mvt.deleted === true && d2.items.mvt.subs.length === 1
+    out.taskMoved = !!mt && d.items.mvt.deleted === true && !d.items.mvt.title && d2.items.mvt.subs.length === 1
       && MS.store.items(d2, 'list').some((l) => l.id === d2.items.mvt.listId);
     out.movedInTarget = !!d2.items.mv1 && d2.items.mv1.title === 'Переезд';
 
@@ -75,6 +75,21 @@ const check = (n, ok, x = '') => res.push((ok ? 'PASS  ' : 'FAIL  ') + n + '  ' 
     F.togglePlan(d2, d2.items.pl1, todayIso);
     out.planOut = !F.todayAcrossSpaces(todayIso).some((x) => x.item.id === 'pl1');
 
+    MS.store.put(d, { id: 'tr1', type: 'task', listId: 'inbox', title: 'В корзину', note: 'заметка', due: '', done: false, doneAt: 0, pinned: false, subs: [], order: 90 });
+    MS.store.remove(d, 'tr1');
+    out.trashKept = d.items.tr1.deleted === true && d.items.tr1.title === 'В корзину' && !MS.store.items(d, 'task').some((t) => t.id === 'tr1');
+    out.trashListed = F.trashOf(d).some((t) => t.id === 'tr1');
+    F.restoreFromTrash(d, 'tr1');
+    out.trashBack = !d.items.tr1.deleted && MS.store.items(d, 'task').some((t) => t.id === 'tr1');
+    MS.store.remove(d, 'tr1');
+    F.forget(d, 'tr1');
+    out.trashForgot = d.items.tr1.deleted && !d.items.tr1.title && !F.trashOf(d).some((t) => t.id === 'tr1');
+    MS.store.put(d, { id: 'tr2', type: 'note', title: 'Старая', body: 'x', pinned: false });
+    MS.store.remove(d, 'tr2');
+    d.items.tr2.updatedAt = Date.now() - 31 * 864e5;
+    F.pruneTrash();
+    out.trashPruned = d.items.tr2.deleted && !d.items.tr2.title;
+
     F.saveTemplate('Публикация', ['Написать текст', '', 'Проверить ссылки']);
     const tplList = F.applyTemplate(d, 'Публикация');
     out.template = !!tplList && MS.store.items(d, 'task').filter((t) => t.listId === tplList.id).length === 2;
@@ -89,6 +104,8 @@ const check = (n, ok, x = '') => res.push((ok ? 'PASS  ' : 'FAIL  ') + n + '  ' 
   check('сводка тегов учитывает вложенность', r.allTags.includes('сервер:1') && r.allTags.includes('сервер/доступы:1'), r.allTags.join(' '));
   check('поиск по тегу находит вложенные', r.withTag);
   check('закреплённые заметки сверху', r.pinnedFirst);
+  check('корзина: удалённое хранит текст и скрыто из списков', r.trashKept && r.trashListed, `${r.trashKept}/${r.trashListed}`);
+  check('корзина: возврат, удаление навсегда, очистка через 30 дней', r.trashBack && r.trashForgot && r.trashPruned, `${r.trashBack}/${r.trashForgot}/${r.trashPruned}`);
   check('заметки по названию: закреплённая всё равно первая', r.sortTitle);
   check('поиск по заметкам: все слова, без регистра и «ё»', r.find === 'nt3', r.find);
   check('закреплённое попадает в быстрый доступ', r.pinnedEverywhere);
