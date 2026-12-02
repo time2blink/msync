@@ -713,9 +713,15 @@ import { mdEdit, mdIndent } from './md-edit.js';
   }
 
   // ---------- сделано ----------
-  function doneTasks(doc) {
+  // Отчёт «Сделано» можно сузить до одного списка или тега (отчёт по проекту). raw — без этого фильтра.
+  let jList = '', jTag = '';
+  const taskTags = (t) => F().tagsOf(t.title + ' ' + (t.note || ''));
+  function doneTasks(doc, raw) {
     const from = period === 'week' ? Date.now() - 7 * 864e5 : period === 'month' ? Date.now() - 30 * 864e5 : 0;
-    return tasksOf(doc).filter((t) => t.done && (t.doneAt || 0) >= from).sort((a, b) => b.doneAt - a.doneAt);
+    const list = jList && doc.items[jList] && !doc.items[jList].deleted ? jList : '';
+    return tasksOf(doc).filter((t) => t.done && (t.doneAt || 0) >= from
+      && (raw || ((!list || t.listId === list) && (!jTag || taskTags(t).some((x) => x === jTag || x.startsWith(jTag + '/'))))))
+      .sort((a, b) => b.doneAt - a.doneAt);
   }
   function groupByDay(tasks) {
     const g = new Map();
@@ -727,6 +733,13 @@ import { mdEdit, mdIndent } from './md-edit.js';
   function journalView(doc) {
     const tasks = doneTasks(doc);
     const lists = Object.fromEntries(listsOf(doc).map((l) => [l.id, l.name]));
+    // Фильтры показываем, только когда есть из чего выбрать: списков больше одного, у сделанных есть теги.
+    const usedLists = [...new Set(doneTasks(doc, true).map((t) => t.listId))].filter((id) => lists[id]);
+    // Вложенный тег даёт и родителя: #сайт/вёрстка → #сайт и #сайт/вёрстка.
+    const usedTags = [...new Set(doneTasks(doc, true).flatMap(taskTags).flatMap((g) => g.split('/').map((_, i, a) => a.slice(0, i + 1).join('/'))))].sort((a, b) => a.localeCompare(b, 'ru'));
+    const filters = `
+        ${usedLists.length > 1 || jList ? `<select id="j-list" class="tpl-select" aria-label="Отчёт по списку"><option value="">Все списки</option>${usedLists.map((id) => `<option value="${esc(id)}" ${jList === id ? 'selected' : ''}>${esc(lists[id])}</option>`).join('')}</select>` : ''}
+        ${usedTags.length || jTag ? `<select id="j-tag" class="tpl-select" aria-label="Отчёт по тегу"><option value="">Все теги</option>${usedTags.map((g) => `<option value="${esc(g)}" ${jTag === g ? 'selected' : ''}>#${esc(g)}</option>`).join('')}</select>` : ''}`;
     const days = period === 'week' ? 7 : period === 'month' ? 30 : 3650;
     const spent = MS.time.totalSince(S.spaces(), days).filter((r) => r.minutes > 0);
     const timeHtml = spent.length
@@ -736,6 +749,7 @@ import { mdEdit, mdIndent } from './md-edit.js';
       ${timeHtml}
       <div class="row-actions">
         <div class="seg" role="tablist">${PERIODS.map(([id, n]) => `<button class="${period === id ? 'on' : ''}" data-period="${id}">${n}</button>`).join('')}</div>
+        ${filters}
         <span class="grow"></span>
         <button class="btn" data-act="copy-report" ${tasks.length ? '' : 'disabled'}>${icon('copy', 16)} Скопировать отчёт</button>
         <button class="btn" data-act="save-report" ${tasks.length ? '' : 'disabled'}>Скачать .md</button>
@@ -745,13 +759,14 @@ import { mdEdit, mdIndent } from './md-edit.js';
           <header class="list-head"><h3>${longDay(parseD(day))}</h3><span class="count">${items.length}</span></header>
           <ul class="tasks">${items.map((t) => taskRow(t, { plain: true, list: lists[t.listId] })).join('')}</ul>
         </section>`).join('')
-        : `<p class="empty">За этот период ничего не отмечено. Выполненные задачи попадают сюда с датой, и из них собирается отчёт.</p>`}`;
+        : `<p class="empty">${jList || jTag ? 'По этому списку или тегу за период ничего не сделано.' : 'За этот период ничего не отмечено. Выполненные задачи попадают сюда с датой, и из них собирается отчёт.'}</p>`}`;
   }
 
   function reportMd(doc) {
     const lists = Object.fromEntries(listsOf(doc).map((l) => [l.id, l.name]));
     const name = PERIODS.find((p) => p[0] === period)[1].toLowerCase();
-    let md = `# Сделано: ${doc.name} (${name})\n`;
+    const scope = [jList && lists[jList] ? `«${lists[jList]}»` : '', jTag ? `#${jTag}` : ''].filter(Boolean).join(' ');
+    let md = `# Сделано: ${doc.name}${scope ? ' — ' + scope : ''} (${name})\n`;
     for (const [day, items] of groupByDay(doneTasks(doc))) {
       md += `\n## ${longDay(parseD(day))}\n`;
       items.forEach((t) => { md += `- ${t.title}${lists[t.listId] ? ` (${lists[t.listId]})` : ''}\n`; });
@@ -2320,6 +2335,8 @@ import { mdEdit, mdIndent } from './md-edit.js';
 
     c.addEventListener('change', (e) => {
       if (e.target.id === 'notes-sort') { MS.cfg.noteSort = e.target.value; S.saveCfg(); renderMain(); return; }
+      if (e.target.id === 'j-list') { jList = e.target.value; renderMain(); return; }
+      if (e.target.id === 'j-tag') { jTag = e.target.value; renderMain(); return; }
       if (e.target.dataset.tplApply !== undefined) {
         const name = e.target.value;
         if (name) {
