@@ -418,11 +418,11 @@
    (длинный список, прокрутка, открытая панель), app.js ставит класс covered и она плавно уходит. */
 :root[data-theme='ocean'] {
   --o-gator: image-set(url(themes/ocean/task-gator.avif) type('image/avif'), url(themes/ocean/task-gator.webp) type('image/webp')); /* в панели задачи */
-  --o-trash-girl: image-set(url(themes/ocean/trash-picker.avif) type('image/avif'), url(themes/ocean/trash-picker.webp) type('image/webp'));
+  --o-trash-girl: image-set(url(themes/ocean/trash-blonde.avif) type('image/avif'), url(themes/ocean/trash-blonde.webp) type('image/webp'));
   --o-leaner: image-set(url(themes/ocean/cal-leaner.avif) type('image/avif'), url(themes/ocean/cal-leaner.webp) type('image/webp'));
   --o-gunner: image-set(url(themes/ocean/done-gunner.avif) type('image/avif'), url(themes/ocean/done-gunner.webp) type('image/webp'));
   --o-today: image-set(url(themes/ocean/today-lingerie.avif) type('image/avif'), url(themes/ocean/today-lingerie.webp) type('image/webp'));
-  --o-notes-girl: image-set(url(themes/ocean/notes-afro.avif) type('image/avif'), url(themes/ocean/notes-afro.webp) type('image/webp'));
+  --o-notes-girl: image-set(url(themes/ocean/notes-office.avif) type('image/avif'), url(themes/ocean/notes-office.webp) type('image/webp'));
   --o-wash: image-set(url(themes/ocean/board-wash.avif) type('image/avif'), url(themes/ocean/board-wash.webp) type('image/webp'));
 }
 @media (min-width: 1100px) {
@@ -452,12 +452,13 @@
     --o-want-h: calc(var(--o-head) * 9.38);
     --o-corner-h: max(0px, min(var(--o-want-h), (min(var(--win-w), 100vw - 2 * var(--gap-out)) - 16rem - var(--col) + 4.5rem) / 2 * 900 / 296));
   }
-  /* «Корзина»: секретарша поднимает с пола упавшую купюру — достаёт выброшенное. Голова 126 px на 900.
+  /* «Корзина»: кудрявая блондинка в чёрном кружеве по пояс, крупно, в правом нижнем углу; снизу срезана — срез стоит
+     на нижнем крае окна. Голова 190 px на 900, здесь в полтора раза крупнее общей мерки (так попросили).
      Как в «Сделано»: список уже на 10rem справа, девушка стоит в освободившемся месте и не прячется. */
   :root[data-theme='ocean'] .app:has(.view.on[data-view='trash']) {
     --o-trash-room: calc((min(var(--win-w), 100vw - 2 * var(--gap-out)) - 16rem - var(--col)) / 2 + 2.25rem + 10rem - 2.25rem);
-    --o-corner: var(--o-trash-girl); --o-corner-ratio: 621 / 900; --o-corner-right: 1rem; --o-want-h: calc(var(--o-head) * 7.14);
-    --o-corner-h: max(0px, min(var(--o-want-h), var(--o-trash-room) * 900 / 621, 100dvh - 2 * var(--gap-out) - 14rem));
+    --o-corner: var(--o-trash-girl); --o-corner-ratio: 597 / 900; --o-corner-right: 1rem; --o-want-h: calc(var(--o-head) * 7.06);
+    --o-corner-h: max(0px, min(var(--o-want-h), var(--o-trash-room) * 900 / 597, 100dvh - 2 * var(--gap-out) - 12rem));
   }
   :root[data-theme='ocean'] .content.view-trash > :not(.row-actions) { max-width: calc(100% - 10rem); }
   /* «Сделано»: девушка с пистолетом сидит на сумке справа от списка; картинка обрезана справа — срезом вплотную к стенке окна. */
@@ -477,16 +478,15 @@
      (--o-head), но не шире просвета: в узком окне или на крупном интерфейсе девушка становится меньше. */
   :root[data-theme='ocean'] .app:has(.view.on:is([data-view='today'], [data-view='notes'])) {
     --o-corner-left: 16.25rem; --o-corner-right: auto; --o-corner-pos: left bottom; --o-corner-w: auto;
-    --o-gap-raw: calc((min(var(--win-w), 100vw - 2 * var(--gap-out)) - 16rem - var(--col)) / 2 + 2.25rem); /* просвет + пустое поле колонки */
+    --o-gap-raw: calc((min(var(--win-w), 100vw - 2 * var(--gap-out)) - 16rem - var(--col)) / 2 + 1.75rem); /* просвет + пустое поле колонки, 0.5rem зазор до карточек */
   }
   :root[data-theme='ocean'] .app:has(.view.on[data-view='today']) {
     --o-corner: var(--o-today); --o-corner-ratio: 307 / 900;
     --o-want-h: calc(var(--o-head) * 9.18); --o-corner-h: max(0px, min(var(--o-want-h), var(--o-gap-raw) * 900 / 307)); /* голова 98 px на 900 */
   }
   :root[data-theme='ocean'] .app:has(.view.on[data-view='notes']) {
-    /* Кудрявая в чёрном кружеве по пояс: снизу срезана — срез стоит на нижнем крае окна. Голова 184 px на 900. */
-    --o-corner: var(--o-notes-girl); --o-corner-ratio: 600 / 900;
-    --o-want-h: calc(var(--o-head) * 4.89); --o-corner-h: max(0px, min(var(--o-want-h), var(--o-gap-raw) * 900 / 600));
+    --o-corner: var(--o-notes-girl); --o-corner-ratio: 288 / 900;
+    --o-want-h: calc(var(--o-head) * 9.38); --o-corner-h: max(0px, min(var(--o-want-h), var(--o-gap-raw) * 900 / 288)); /* голова 96 px на 900 */
   }
   /* «Доска»: мойка машины, вырезанная по контуру. Машина на картинке обрезана слева — ставим срезом вплотную
      к боковой панели (её правый край — 16rem), будто машина выезжает из-за неё. */
