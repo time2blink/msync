@@ -515,10 +515,10 @@
     --o-corner-left: 16rem; --o-corner-right: auto; --o-want-h: calc(var(--o-head) * 8.1); --o-corner-h: var(--o-want-h); /* головы у машины 63 px на 600 (×9.52); сцена на 15% мельче мерки — иначе прячется уже при одной карточке */
   }
   /* Открыта панель записи. «Задачи» и «Теги»: девушка переезжает к краю панели. «Доска»: картинка остаётся у боковой
-     панели. «Календарь» и «Сделано»: фигура прислонена к стенке окна или обрезана по ней, стенку закрыла
-     панель — прячем, иначе посреди экрана виден срез. */
+     панели. «Календарь», «Сделано» и «Корзина»: фигура прислонена к стенке окна или обрезана по ней, стенку закрыла
+     панель — прячем, иначе девушка лезет на панель или посреди экрана виден срез. */
   :root[data-theme='ocean'] body.panel-open .app:has(.view.on:is([data-view='tasks'], [data-view='tags'])) .corner-art { --o-corner-right: calc(clamp(22rem, 30vw, 28rem) + 2.5rem); }
-  :root[data-theme='ocean'] body.panel-open .app:has(.view.on:is([data-view='calendar'], [data-view='journal'])) .corner-art { display: none; }
+  :root[data-theme='ocean'] body.panel-open .app:has(.view.on:is([data-view='calendar'], [data-view='journal'], [data-view='trash'])) .corner-art { display: none; }
   :root[data-theme='ocean'] .corner-art.covered { opacity: 0; transform: translateY(24px); }
 }
 
