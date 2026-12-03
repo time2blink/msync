@@ -1031,16 +1031,21 @@ import { mdEdit, mdIndent } from './md-edit.js';
 
   // Картинка в углу раздела (если тема её показывает) прячется, как только на неё наезжает
   // содержимое списка: при длинном списке, прокрутке, открытой панели или узком окне.
+  // Первая проверка на новом экране (другой раздел или спейс) — без анимации: картинка, которой здесь нет места,
+  // сразу не показывается, а не мелькает и плавно уходит. Плавно — только на том же экране (список дорос, окно сузили).
+  let artShown = null;
   function cornerArt() {
-    $$('.corner-art').forEach((el) => cornerArtOne(el, null));
+    const instant = artShown !== shownView;
+    artShown = shownView;
+    $$('.corner-art').forEach((el) => cornerArtOne(el, null, instant));
     // Девушка на экране сейфа: прячется, если заходит на форму пароля.
     const g = $('#content .gp-girl'), gate = $('#content .gate');
-    if (g && gate) cornerArtOne(g, [gate]);
+    if (g && gate) cornerArtOne(g, [gate], instant);
   }
   // Картинка прячется (класс covered), если на неё наезжает содержимое — или если ей не хватает места и она
   // вышла бы заметно мельче общего масштаба темы (--o-want-h — какой она должна быть): крошечная фигура
   // смотрится хуже, чем никакой.
-  function cornerArtOne(el, obstacles) {
+  function cornerArtOne(el, obstacles, instant) {
     // Скрыта сама или внутри скрытого блока (другая тема, узкий экран): нечего проверять.
     if (!el.offsetParent || getComputedStyle(el).display === 'none') return;
     const want = parseFloat(getComputedStyle(el).getPropertyValue('--o-want-h')) || 0;
@@ -1059,7 +1064,11 @@ import { mdEdit, mdIndent } from './md-edit.js';
       const b = c.getBoundingClientRect();
       return b.width && b.height && b.right > r.left && b.left < r.right && b.bottom > r.top && b.top < r.bottom;
     });
-    el.classList.toggle('covered', hit || small);
+    const covered = hit || small;
+    if (covered === el.classList.contains('covered')) return;
+    if (instant) el.style.transition = 'none';
+    el.classList.toggle('covered', covered);
+    if (instant) { void el.offsetWidth; el.style.transition = ''; } // новое состояние применено — анимация снова включена
   }
 
   let sheetClose = null;
