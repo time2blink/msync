@@ -756,9 +756,10 @@ import { mdEdit, mdIndent } from './md-edit.js';
       <div class="row-actions">
         <div class="seg" role="tablist">${PERIODS.map(([id, n]) => `<button class="${period === id ? 'on' : ''}" data-period="${id}">${n}</button>`).join('')}</div>
         ${filters}
-        <span class="grow"></span>
-        <button class="btn" data-act="copy-report" ${tasks.length ? '' : 'disabled'}>${icon('copy', 16)} Скопировать отчёт</button>
-        <button class="btn" data-act="save-report" ${tasks.length ? '' : 'disabled'}>Скачать .md</button>
+        <span class="report-btns">
+          <button class="btn" data-act="copy-report" ${tasks.length ? '' : 'disabled'}>${icon('copy', 16)} Скопировать отчёт</button>
+          <button class="btn" data-act="save-report" ${tasks.length ? '' : 'disabled'}>Скачать .md</button>
+        </span>
       </div>
       ${tasks.length ? [...groupByDay(tasks)].map(([day, items]) => `
         <section class="list">

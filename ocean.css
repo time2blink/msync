@@ -480,7 +480,8 @@
     --o-corner: var(--o-trash-girl); --o-corner-ratio: 597 / 900; --o-corner-right: 1rem; --o-want-h: calc(var(--o-head) * 7.06);
     --o-corner-h: max(0px, min(var(--o-want-h), var(--o-trash-room) * 900 / 597, 100dvh - 2 * var(--gap-out) - 12rem));
   }
-  :root[data-theme='ocean'] .content.view-trash > :not(.row-actions) { max-width: calc(100% - 10rem); }
+  /* При открытой панели девушки нет (см. ниже) — список во всю ширину, без пустого места справа. */
+  :root[data-theme='ocean'] body:not(.panel-open) .content.view-trash > :not(.row-actions) { max-width: calc(100% - 10rem); }
   /* «Сделано»: девушка с пистолетом сидит на сумке справа от списка; картинка обрезана справа — срезом вплотную к стенке окна. */
   :root[data-theme='ocean'] .app:has(.view.on[data-view='journal']) {
     /* Место справа от колонки: просвет у стенки + поле колонки (2.25rem) + на сколько колонка сужена (10rem),
@@ -493,7 +494,7 @@
   }
   /* «Сделано» копится годами, поэтому сам список здесь уже (на 10rem справа): девушка стоит рядом с ним и
      никогда не перекрывается. Ряд кнопок периода и отчёта сверху остаётся во всю ширину — он выше девушки. */
-  :root[data-theme='ocean'] .content.view-journal > :not(.row-actions) { max-width: calc(100% - 10rem); }
+  :root[data-theme='ocean'] body:not(.panel-open) .content.view-journal > :not(.row-actions) { max-width: calc(100% - 10rem); }
   /* «Сегодня» и «Заметки»: стоящая девушка слева от колонки, в просвете у боковой панели. Высота — по мерке
      (--o-head), но не шире просвета: в узком окне или на крупном интерфейсе девушка становится меньше. */
   :root[data-theme='ocean'] .app:has(.view.on:is([data-view='today'], [data-view='notes'])) {

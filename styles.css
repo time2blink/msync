@@ -311,6 +311,8 @@ kbd {
 }
 
 .row-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 0.5rem; margin-bottom: 1.25rem; }
+/* Кнопки отчёта в «Сделано» — парой у правого края; не хватает места — переносятся вместе, а не по одной. */
+.report-btns { display: flex; flex-wrap: wrap; gap: 0.5rem; margin-left: auto; }
 
 .seg { display: inline-flex; padding: 3px; border-radius: 11px; background: var(--hover); }
 .seg button { height: 1.9rem; padding: 0 0.85rem; border-radius: 8px; color: var(--text-2); font-weight: 500; transition: background-color 180ms, color 180ms; }
@@ -737,8 +739,8 @@ body.note-wide .sheet textarea.tall, body.note-wide .sheet .md-view { flex: 1 0 
     box-shadow: 0 -0.5px 0 var(--line);
   }
   .view { flex-direction: column; gap: 0.15rem; font-size: 0.7rem; padding: 0.3rem 0.8rem; min-width: 4.2rem; align-items: center; }
-  /* Семь разделов не помещаются в ширину телефона: «Теги» и «Сделано» уходят под «Ещё». */
-  .views .view[data-view='tags'], .views .view[data-view='journal'] { display: none; }
+  /* Восемь разделов не помещаются в ширину телефона: «Теги», «Сделано» и «Корзина» уходят под «Ещё». */
+  .views .view:is([data-view='tags'], [data-view='journal'], [data-view='trash']) { display: none; }
   .views .view-more { display: flex; }
   .view { min-width: 0; flex: 1 1 0; padding: 0.3rem 0.2rem; }
   .view.on { background: none; box-shadow: none; color: var(--accent-text); }
