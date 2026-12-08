@@ -55,7 +55,8 @@ export function apply(raw, id, docId) {
   const e = clean(raw);
   if (!e) return { error: 'Запись не подходит' };
   const doc = (docId && S().doc(docId)) || space();
-  if (!doc || doc.id === MS.VAULT) return { error: 'Нет спейса для входящих' };
+  // Спейс только для чтения (общий, этап 12) записать нельзя: файл во «Входящих» ждёт.
+  if (!doc || doc.id === MS.VAULT || (MS.shared && MS.shared.readonly(doc.id))) return { error: 'Нет спейса для входящих' };
   if (id && S().spaces().some((d) => d.items[id])) return { skip: true };
   const nid = id || MS.uid();
   if (e.kind === 'link') {

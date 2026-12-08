@@ -54,18 +54,20 @@ async function unseal(k, data) {
 }
 
 // ---------- хранилища ----------
-async function putRaw(s, id, data) {
+// r — репозиторий общего спейса (этап 12): файлы общего спейса лежат там, чтобы их видели все участники.
+const srcR = (r) => (r && MS.shared ? MS.shared.src(r) : undefined);
+async function putRaw(s, id, data, r) {
   if (s === 's3') return S3().put(s3cfg(), pathOf(s, id), data);
-  return MS.sync.putBinary(pathOf(s, id), data);
+  return MS.sync.putBinary(pathOf(s, id), data, srcR(r));
 }
-async function getRaw(s, id) {
+async function getRaw(s, id, r) {
   if (s === 's3') { if (!s3cfg()) throw new Error('Файл лежит в своём хранилище: настройте его на этом устройстве (Настройки → Файлы)'); return S3().get(s3cfg(), pathOf(s, id)); }
   if (!MS.sync.configured()) throw new Error('Файл лежит на GitHub: настройте синхронизацию на этом устройстве');
-  return MS.sync.getBinary(pathOf(s, id));
+  return MS.sync.getBinary(pathOf(s, id), srcR(r));
 }
-async function delRaw(s, id) {
+async function delRaw(s, id, r) {
   if (s === 's3') return s3cfg() ? S3().del(s3cfg(), pathOf(s, id)) : false;
-  return MS.sync.configured() ? MS.sync.delBinary(pathOf(s, id)) : false;
+  return MS.sync.configured() ? MS.sync.delBinary(pathOf(s, id), srcR(r)) : false;
 }
 
 // ---------- файлы записи ----------
@@ -76,20 +78,23 @@ export const sanitizeList = (list) => S().cleanFiles(list);
 export const listOf = (it) => (it && Array.isArray(it.files) ? it.files : []);
 const live = (doc, id) => { const d = S().doc(doc.id) || doc; return { d, it: d.items[id] }; };
 
-// Прикрепить файл к записи. Возвращает запись о файле. Хранилище — то, что выбрано сейчас.
+// Прикрепить файл к записи. Возвращает запись о файле. Хранилище — то, что выбрано сейчас; у общего спейса —
+// его репозиторий (своё S3 другим участникам не видно).
 export async function attach(doc, itemId, file) {
-  const s = kind();
+  const repo = MS.shared ? MS.shared.repoOf(doc.id) : '';
+  if (repo && MS.shared.readonly(doc.id)) throw new Error('Этот спейс только для чтения');
+  const s = repo ? 'gh' : kind();
   if (!ready(s)) throw new Error('Для файлов нужна синхронизация с GitHub или своё хранилище (Настройки → Файлы)');
   if (!file || typeof file.arrayBuffer !== 'function') throw new Error('Это не файл');
   if (file.size > MAX[s]) throw new Error(`Файл больше ${MAX[s] / 1024 / 1024} МБ${s === 'gh' ? ': в GitHub крупные файлы не кладём, подключите своё хранилище' : ''}`);
   if (listOf(doc.items[itemId]).length >= PER_ITEM) throw new Error(`У записи уже ${PER_ITEM} файлов`);
   const { k, data } = await seal(new Uint8Array(await file.arrayBuffer()));
   const id = MS.uid();
-  await putRaw(s, id, data);
-  const entry = { id, name: cleanName(file.name), size: file.size, type: cleanType(file.type), k, s, at: Date.now() };
+  await putRaw(s, id, data, repo);
+  const entry = { id, name: cleanName(file.name), size: file.size, type: cleanType(file.type), k, s, at: Date.now(), ...(repo ? { r: repo } : {}) };
   // Пока файл грузился, запись могли поправить или синхронизировать: дописываем в свежую.
   const { d, it } = live(doc, itemId);
-  if (!it || it.deleted) { delRaw(s, id).catch(() => {}); throw new Error('Запись удалена, файл не прикреплён'); }
+  if (!it || it.deleted) { delRaw(s, id, repo).catch(() => {}); throw new Error('Запись удалена, файл не прикреплён'); }
   it.files = [...listOf(it), entry];
   S().put(d, it);
   return entry;
@@ -115,7 +120,7 @@ export function reattach(doc, itemId, entry) {
 // Удалить файл из хранилища, если на него больше не ссылается ни одна запись.
 export async function purge(entry) {
   if (refs().has(entry.id)) return false;
-  await delRaw(entry.s, entry.id);
+  await delRaw(entry.s, entry.id, entry.r);
   return true;
 }
 
@@ -123,7 +128,7 @@ export async function purge(entry) {
 const cache = new Map();
 export async function bytes(entry) {
   if (cache.has(entry.id)) return cache.get(entry.id);
-  const data = await getRaw(entry.s, entry.id);
+  const data = await getRaw(entry.s, entry.id, entry.r);
   if (!data) throw new Error('Файла нет в хранилище');
   const out = await unseal(entry.k, data);
   cache.set(entry.id, out);

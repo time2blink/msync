@@ -1930,3 +1930,34 @@ button.chip { cursor: pointer; }
 .in-kinds button { flex: 1; }
 .in-fields { grid-template-columns: minmax(0, 1fr); }
 .in-space-row { display: grid; gap: 0.35rem; max-width: 22rem; }
+
+/* ---------- Общие спейсы (этап 12) ---------- */
+.space-tag { display: inline-flex; margin-left: auto; padding-left: 0.35rem; color: var(--text-2); }
+.space.on .space-tag { color: inherit; opacity: 0.85; }
+.ro-note { display: flex; gap: 0.5rem; align-items: flex-start; margin: 0 0 1rem; padding: 0.7rem 0.9rem; border-radius: 12px; background: var(--tint-strong); color: var(--text); font-size: 0.92rem; }
+.ro-note svg { flex: none; margin-top: 0.15rem; color: var(--text-2); }
+.ro-space .content form.add { display: none; }
+.ro-space #fab { display: none !important; }
+.au-line { display: flex; gap: 0.45rem; align-items: center; margin: 0.25rem 0 0.5rem; color: var(--text-2); font-size: 0.85rem; }
+.au-line b { color: var(--text); font-weight: 600; }
+.sp-shared { display: flex; gap: 0.5rem; align-items: flex-start; }
+.sp-shared svg { flex: none; margin-top: 0.2rem; }
+.sh-list, .sh-found { list-style: none; margin: 0 0 0.75rem; padding: 0; display: grid; gap: 0.6rem; }
+.sh-list > li { padding: 0.6rem 0.75rem; border: 1px solid var(--line); border-radius: 12px; display: grid; gap: 0.4rem; }
+.sh-repo { display: flex; flex-wrap: wrap; gap: 0.25rem 0.6rem; align-items: baseline; }
+.sh-repo code { font-size: 0.88rem; overflow-wrap: anywhere; }
+.sh-role { color: var(--text-2); font-size: 0.85rem; }
+.sh-err { color: var(--danger, #d70015); font-size: 0.88rem; }
+.sh-space { display: flex; gap: 0.55rem; align-items: center; min-width: 0; }
+.sh-space .grow { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sh-space .dot { width: 0.6rem; height: 0.6rem; border-radius: 50%; background: var(--c); flex: none; }
+.sh-form { margin-bottom: 0.5rem; }
+.sh-actions { display: flex; align-items: end; }
+.sh-status { display: flex; gap: 0.45rem; align-items: center; margin: 0.25rem 0 0.6rem; }
+.sh-share { margin-top: 0.25rem; }
+.sh-btn { min-height: 2.1rem; padding: 0 0.75rem; font-size: 0.86rem; }
+.ro-space .content .tasks { border-radius: var(--r-lg); }
+.ro-space .content .row-actions, .ro-space .content .grip, .ro-space .content [data-act="pin"] { display: none; }
+.ro-space .content .handoff:has(textarea:placeholder-shown) { display: none; }
+.ro-space .content .handoff textarea { pointer-events: none; }
+.ro-space .content .tasks > :last-child { border-bottom-left-radius: var(--r-lg); border-bottom-right-radius: var(--r-lg); }

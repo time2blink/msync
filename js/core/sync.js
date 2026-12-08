@@ -17,8 +17,9 @@ import './history.js';
   }
 
   // Запрос к репозиторию данных. sub — путь после /repos/<репозиторий>/ (пустой — сам репозиторий).
-  async function req(sub, opts = {}, accept = 'application/vnd.github+json') {
-    const c = MS.cfg.gh;
+  // src — другой репозиторий ({ repo, token }: общий спейс, этап 12); без него — репозиторий данных.
+  async function req(sub, opts = {}, accept = 'application/vnd.github+json', src) {
+    const c = src || MS.cfg.gh;
     const res = await fetch(`https://api.github.com/repos/${c.repo}${sub ? '/' + sub : ''}`, {
       cache: 'no-store',
       ...opts,
@@ -44,52 +45,64 @@ import './history.js';
     }
     return res.json();
   }
-  const api = (path, opts = {}, accept) => req('contents/' + path, opts, accept);
+  const api = (path, opts = {}, accept, src) => req('contents/' + path, opts, accept, src);
 
   // Содержимое файла в base64 и его sha. Обычный ответ GitHub несёт содержимое только у файлов до 1 МБ:
   // на файл крупнее он отвечает ошибкой, и раньше это останавливало синхронизацию всех спейсов.
   // Поэтому просим ответ «object»: у большого файла он приходит без содержимого (encoding: none),
   // и тогда берём содержимое через Git Blobs API — там до 100 МБ.
-  async function readContent(path) {
-    const r = await api(path, {}, 'application/vnd.github.object+json');
+  async function readContent(path, src) {
+    const r = await api(path, {}, 'application/vnd.github.object+json', src);
     if (!r || Array.isArray(r) || r.type === 'dir' || typeof r.sha !== 'string') return null;
     let content = r.content;
     if (!content && r.encoding === 'none') {
-      const blob = await req('git/blobs/' + r.sha);
+      const blob = await req('git/blobs/' + r.sha, {}, undefined, src);
       content = blob && blob.encoding === 'base64' ? blob.content : '';
     }
     return content ? { content, sha: r.sha } : null;
   }
 
-  async function getFile(path) {
-    const r = await readContent(path);
+  async function getFile(path, src) {
+    const r = await readContent(path, src);
     return r ? { json: JSON.parse(dec.decode(MS.unb64(r.content))), sha: r.sha } : null;
   }
 
-  async function putFile(path, obj, sha) {
+  async function putFile(path, obj, sha, src) {
     const body = { message: 'MSync: ' + path, content: MS.b64(enc.encode(JSON.stringify(obj, null, 2) + '\n')) };
     if (sha) body.sha = sha;
-    const r = await api(path, { method: 'PUT', body: JSON.stringify(body) });
+    const r = await api(path, { method: 'PUT', body: JSON.stringify(body) }, undefined, src);
     return r && r.content ? r.content.sha : null;
   }
 
   // Документ в формате спейса (спейс или общий файл настроек): слить с GitHub и записать обратно.
   // listedSha: sha из списка папки; null — файла на GitHub нет; undefined — неизвестно, читаем сам файл.
-  async function syncDoc(id, path, listedSha, getLocal, setLocal) {
+  // src — репозиторий общего спейса (этап 12): sha запоминаем под ключом «репозиторий:путь».
+  async function syncDoc(id, path, listedSha, getLocal, setLocal, src) {
+    const key = src ? src.repo + ':' + path : path;
     const dirtyBefore = MS.meta.dirty[id] || 0;
-    if (listedSha && listedSha === MS.meta.shas[path] && !dirtyBefore) return false;
-    const remote = listedSha !== null ? await getFile(path) : null;
-    if (remote && remote.sha === MS.meta.shas[path] && !dirtyBefore) return false;
+    if (listedSha && listedSha === MS.meta.shas[key] && !dirtyBefore) return false;
+    const remote = listedSha !== null ? await getFile(path, src) : null;
+    if (remote && remote.sha === MS.meta.shas[key] && !dirtyBefore) return false;
     if (remote) {
       MS.store.checkFormat(remote.json); // файл новой версии не перезаписываем
       MS.store.sanitize(remote.json, id); // id, даты и цвет из файла попадают в страницу
+    }
+    // Только чтение: берём файл как есть и ничего не пишем.
+    if (src && src.ro) {
+      if (!remote) return false;
+      const was = getLocal();
+      setLocal(remote.json);
+      delete MS.meta.dirty[id];
+      MS.meta.shas[key] = remote.sha;
+      MS.shared.keep(id);
+      return !was || canon(was) !== canon(remote.json);
     }
     const local = getLocal();
     // Нетронутые настройки не отправляем: иначе каждое новое устройство делало бы пустой коммит.
     if (!remote && id === MS.SETTINGS && local && !local.updatedAt && !Object.keys(local.items).length) return false;
     const merged = merge(local, remote && remote.json);
     let sha = remote ? remote.sha : null;
-    if (!remote || canon(merged) !== canon(remote.json)) sha = await putFile(path, merged, sha);
+    if (!remote || canon(merged) !== canon(remote.json)) sha = await putFile(path, merged, sha, src);
     const changed = !local || canon(merged) !== canon(local);
     // Если за время запроса пользователь что-то поменял, не затираем его правку.
     if ((MS.meta.dirty[id] || 0) === dirtyBefore) {
@@ -98,7 +111,7 @@ import './history.js';
     } else {
       setLocal(merge(getLocal(), merged));
     }
-    MS.meta.shas[path] = sha;
+    MS.meta.shas[key] = sha;
     return changed;
   }
 
@@ -182,24 +195,25 @@ import './history.js';
   }
 
   // Двоичные файлы (картинки) в приватном репозитории: байты туда и обратно, в base64.
-  async function putBinary(path, bytes) {
+  // src — репозиторий общего спейса (этап 12), без него — репозиторий данных.
+  async function putBinary(path, bytes, src) {
     let bin = '';
     for (let i = 0; i < bytes.length; i += 0x8000) bin += String.fromCharCode.apply(null, bytes.subarray(i, i + 0x8000));
-    const existing = await api(path);
+    const existing = await api(path, {}, undefined, src);
     const body = { message: 'MSync: ' + path, content: btoa(bin) };
     if (existing && existing.sha) body.sha = existing.sha;
-    await api(path, { method: 'PUT', body: JSON.stringify(body) });
+    await api(path, { method: 'PUT', body: JSON.stringify(body) }, undefined, src);
     return true;
   }
-  async function getBinary(path) {
-    const r = await readContent(path);
+  async function getBinary(path, src) {
+    const r = await readContent(path, src);
     return r ? MS.unb64(r.content) : null;
   }
   // Удалить файл (этап 10, файлы у записей). sha берём ответом «object»: он приходит и у файлов больше 1 МБ.
-  async function delBinary(path) {
-    const r = await api(path, {}, 'application/vnd.github.object+json');
+  async function delBinary(path, src) {
+    const r = await api(path, {}, 'application/vnd.github.object+json', src);
     if (!r || typeof r.sha !== 'string') return false;
-    await api(path, { method: 'DELETE', body: JSON.stringify({ message: 'MSync: удалить ' + path, sha: r.sha }) });
+    await api(path, { method: 'DELETE', body: JSON.stringify({ message: 'MSync: удалить ' + path, sha: r.sha }) }, undefined, src);
     return true;
   }
   // Файлы папки: [{ key: 'папка/имя', size }]. Нет папки — пустой список.
@@ -209,12 +223,36 @@ import './history.js';
   }
 
   // История спейса: файл history/<спейс>.json. Сейф пока хранит историю только на этом компьютере.
-  async function syncHistory(id) {
+  async function syncHistory(id, src) {
     const path = `history/${id}.json`;
-    const remote = await getFile(path);
+    const remote = await getFile(path, src);
     MS.history.mergeSpace(id, remote && remote.json);
+    if (src && src.ro) return;
     const body = MS.history.exportSpace(id);
-    if (!remote || canon(body) !== canon(remote.json)) await putFile(path, body, remote ? remote.sha : null);
+    if (!remote || canon(body) !== canon(remote.json)) await putFile(path, body, remote ? remote.sha : null, src);
+  }
+
+  // Общие спейсы одного репозитория (этап 12). Права и логин проверяем раз в 10 минут.
+  // inRepo — спейсы, у которых файл уже есть в общем репозитории: их копию в репозитории данных можно удалить.
+  async function syncSource(repo, ids, inRepo) {
+    const src = MS.shared.src(repo);
+    if (!src.token) throw new Error('Нет токена: укажите его в настройках, раздел «Общие спейсы»');
+    const st = MS.shared.stateOf(repo);
+    if (!st.checked || Date.now() - st.checked > 600000 || st.err) {
+      const a = await MS.shared.access(repo, src.token);
+      MS.shared.setState(repo, { ro: a.ro, login: a.login || st.login || '', checked: Date.now(), err: '' });
+      src.ro = a.ro;
+    }
+    const list = (await api('spaces', {}, undefined, src)) || [];
+    const shas = {};
+    if (Array.isArray(list)) for (const f of list) { const id = f.name.endsWith('.json') ? f.name.slice(0, -5) : ''; if (MS.store.ID.test(id)) shas[id] = f.sha; }
+    let changed = false;
+    for (const id of ids) {
+      if (await syncDoc(id, `spaces/${id}.json`, shas[id] || null, () => MS.data.spaces[id], (d) => { MS.data.spaces[id] = d; }, src)) changed = true;
+      if (MS.meta.shas[repo + ':spaces/' + id + '.json']) inRepo.add(id);
+      if (MS.data.spaces[id] && !MS.data.spaces[id].deleted) await syncHistory(id, src);
+    }
+    return changed;
   }
 
   // Входящие (этап 11): файлы inbox/*.json от расширения браузера. Запись создаётся с постоянным id
@@ -252,13 +290,31 @@ import './history.js';
       }
     }
     let changed = got > 0;
+    // Настройки — первыми: в них список общих спейсов, а их нельзя писать в репозиторий данных.
+    if (await syncSettings()) changed = true;
+    const bound = MS.shared ? MS.shared.bindings() : new Map();
+    if (MS.shared && MS.shared.dropLeft()) changed = true;
+    const inRepo = new Set();
+    if (MS.shared) {
+      for (const [repo, ids] of MS.shared.byRepo()) {
+        try { if (await syncSource(repo, ids, inRepo)) changed = true; }
+        catch (e) { if (e.transient) throw e; MS.shared.setState(repo, { err: e.message || 'Ошибка' }); }
+      }
+    }
     for (const id of new Set([...Object.keys(MS.data.spaces), ...Object.keys(remoteShas)])) {
+      if (bound.has(id)) {
+        // Спейс стал общим: копию в репозитории данных удаляем, когда он уже лежит в общем репозитории.
+        if (remoteShas[id] && inRepo.has(id)) {
+          try { await api(`spaces/${id}.json`, { method: 'DELETE', body: JSON.stringify({ message: 'MSync: спейс стал общим', sha: remoteShas[id] }) }); } catch (e) { if (e.transient) throw e; }
+          delete MS.meta.shas[`spaces/${id}.json`];
+        }
+        continue;
+      }
       if (await syncSpace(id, remoteShas[id])) changed = true;
     }
-    if (await syncSettings()) changed = true;
     if (await syncVault()) changed = true;
     for (const id of Object.keys(MS.data.spaces)) {
-      if (!MS.data.spaces[id].deleted) await syncHistory(id);
+      if (!MS.data.spaces[id].deleted && !bound.has(id)) await syncHistory(id);
     }
     MS.store.saveData();
     MS.store.saveMeta();

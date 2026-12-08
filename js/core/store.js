@@ -53,6 +53,8 @@ function sanitize(doc, expectId) {
   for (const [k, it] of Object.entries(doc.items)) {
     if (!ID.test(k) || !isObj(it) || it.id !== k || typeof it.type !== 'string' || !ID.test(it.type)) { delete doc.items[k]; continue; }
     it.updatedAt = num(it.updatedAt);
+    // Автор правки в общем спейсе (этап 12): логин GitHub, попадает в страницу.
+    if ('au' in it && !/^[\w-]{1,39}$/.test(String(it.au))) delete it.au;
     for (const f of ['due', 'date']) if (f in it && it[f] !== '' && it[f] != null && !DATE.test(String(it[f]))) delete it[f];
     if ('listId' in it && !ID.test(String(it.listId))) it.listId = 'inbox';
     if ('order' in it) it.order = num(it.order);
@@ -81,7 +83,9 @@ function cleanFiles(list) {
   if (!Array.isArray(list)) return [];
   return list.filter((f) => isObj(f) && ID.test(String(f.id)) && B64K.test(String(f.k)) && (f.s === 'gh' || f.s === 's3'))
     .slice(0, 50)
-    .map((f) => ({ id: f.id, name: fileName(f.name), size: Math.max(0, Math.min(num(f.size), 100 * 1024 * 1024)), type: fileType(f.type), k: f.k, s: f.s, at: num(f.at) }));
+    .map((f) => ({ id: f.id, name: fileName(f.name), size: Math.max(0, Math.min(num(f.size), 100 * 1024 * 1024)), type: fileType(f.type), k: f.k, s: f.s, at: num(f.at),
+      // r: файл лежит в репозитории общего спейса (этап 12), а не в вашем.
+      ...(f.s === 'gh' && /^[\w.-]{1,100}\/[\w.-]{1,100}$/.test(String(f.r || '')) ? { r: f.r } : {}) }));
 }
 // Значения полей своего типа: только строки, числа, флажки и списки строк, с ограничением длины.
 function cleanFields(f) {
@@ -202,6 +206,10 @@ function migrate(doc) {
   return doc;
 }
 
+// Можно ли править документ: общий спейс только для чтения — нельзя (MS.guard задаёт js/core/shared.js).
+// Там же правке общего спейса ставится автор.
+const allowed = (doc, item) => !MS.guard || MS.guard(doc, item) !== false;
+
 // Каноническая строка: порядок ключей не влияет на сравнение.
 function canon(v) {
   if (Array.isArray(v)) return '[' + v.map(canon).join(',') + ']';
@@ -270,6 +278,7 @@ const store = {
   },
 
   put(doc, item) {
+    if (!allowed(doc, item)) return item;
     Object.assign(item, stamp());
     doc.items[item.id] = item;
     history.record(doc.id, item);
@@ -291,6 +300,7 @@ const store = {
   // в корзину не кладём.
   remove(doc, id, purge = false, trash = true) {
     const prev = doc.items[id];
+    if (!allowed(doc)) return prev;
     const keep = trash && !purge && prev && !prev.deleted && (prev.type === 'task' || prev.type === 'note' || prev.type === 'record') ? prev : {};
     doc.items[id] = { ...keep, id, type: prev ? prev.type : 'task', deleted: true, ...(purge ? { purged: true } : {}), ...stamp() };
     store.save(doc.id);
@@ -298,6 +308,7 @@ const store = {
   },
 
   touchDoc(doc) {
+    if (!allowed(doc)) return;
     Object.assign(doc, stamp());
     store.save(doc.id);
   },

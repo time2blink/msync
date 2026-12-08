@@ -18,6 +18,7 @@ import '../core/report.js';
 import '../core/s3.js';
 import '../core/files.js';
 import '../core/inbox.js';
+import '../core/shared.js';
 import './ripple.js';
 import { mdEdit, mdIndent } from './md-edit.js';
 import { makeFields } from './fields.js';
@@ -66,6 +67,7 @@ import { makeFields } from './fields.js';
     code: '<path d="M7 8l-4 4l4 4"/><path d="M17 8l4 4l-4 4"/><path d="M14 4l-4 16"/>', // code
     play: '<path d="M7 4v16l13 -8z"/>', // player-play
     clock: '<path d="M3 12a9 9 0 1 0 18 0a9 9 0 0 0 -18 0"/><path d="M12 7v5l3 3"/>', // clock
+    users: '<path d="M5 7a4 4 0 1 0 8 0a4 4 0 1 0 -8 0"/><path d="M3 21v-2a4 4 0 0 1 4 -4h4a4 4 0 0 1 4 4v2"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/><path d="M21 21v-2a4 4 0 0 0 -3 -3.85"/>', // users
     eye: '<path d="M10 12a2 2 0 1 0 4 0a2 2 0 0 0 -4 0"/><path d="M21 12c-2.4 4 -5.4 6 -9 6c-3.6 0 -6.6 -2 -9 -6c2.4 -4 5.4 -6 9 -6c3.6 0 6.6 2 9 6"/>', // eye
     eyeoff: '<path d="M10.585 10.587a2 2 0 0 0 2.829 2.828"/><path d="M16.681 16.673a8.717 8.717 0 0 1 -4.681 1.327c-3.6 0 -6.6 -2 -9 -6c1.272 -2.12 2.712 -3.678 4.32 -4.674m2.86 -1.146a9.055 9.055 0 0 1 1.82 -.18c3.6 0 6.6 2 9 6c-.666 1.11 -1.379 2.067 -2.138 2.87"/><path d="M3 3l18 18"/>', // eye-off
     external: '<path d="M12 6h-6a2 2 0 0 0 -2 2v10a2 2 0 0 0 2 2h10a2 2 0 0 0 2 -2v-6"/><path d="M11 13l9 -9"/><path d="M15 4h5v5"/>', // external-link
@@ -171,7 +173,7 @@ import { makeFields } from './fields.js';
     $('#spaces').innerHTML =
       sp.map((d) => `
         <div class="space-row"><button class="space ${d.id === MS.cfg.space ? 'on' : ''}" data-space="${esc(d.id)}" style="--c:${esc(d.color)}">
-          <span class="dot"></span><span class="space-name">${esc(d.name)}</span>
+          <span class="dot"></span><span class="space-name">${esc(d.name)}</span>${spaceTag(d)}
         </button>${d.id === MS.cfg.space ? `<button class="space-edit" data-edit-space="${esc(d.id)}" aria-label="Изменить спейс «${esc(d.name)}»" title="Изменить спейс">${icon('edit', 15)}</button>` : ''}</div>`).join('') +
       (hidden('vault') && !isVault() ? '' : `<button class="space ${isVault() ? 'on' : ''}" data-space="${MS.VAULT}" style="--c:${MS.VAULT_COLOR}">
           <span class="dot lockdot">${icon(MS.vault ? 'unlock' : 'lock', 14)}</span><span class="space-name">Сейф</span>
@@ -263,6 +265,9 @@ import { makeFields } from './fields.js';
           : view === 'trash' ? trashView(doc)
             : tasksView(doc);
     if (isVault() && MS.vault && MS.sync.state.vaultConflict) c.insertAdjacentHTML('afterbegin', vaultConflictBanner());
+    const ro = !isVault() && SH$().readonly(doc.id);
+    $('.main').classList.toggle('ro-space', ro);
+    if (ro) c.insertAdjacentHTML('afterbegin', `<p class="ro-note" role="note">${icon('eye', 16)}<span>Только чтение: у вашего токена нет права менять этот общий спейс. Правки здесь не сохраняются.</span></p>`);
     shownConflict = MS.sync.state.vaultConflict;
     hydrateImgs(c);
     if (view === 'today' && !query) bindPlanView(c);
@@ -2232,13 +2237,99 @@ import { makeFields } from './fields.js';
     return md;
   }
 
+  // ---------- общие спейсы (этап 12) ----------
+  const SH$ = () => MS.shared;
+  // Спейсы, куда можно писать: общий спейс только для чтения в выборе «куда перенести» и «куда сохранить» не стоит.
+  const writableSpaces = () => S.spaces().filter((d) => !SH$().readonly(d.id));
+  const RO_MSG = 'Этот спейс только для чтения: правка не сохранена';
+  let roAt = 0;
+  MS.onReadonly = () => { roAt = Date.now(); toast(RO_MSG); };
+  function spaceTag(d) {
+    if (!SH$().isShared(d.id)) return '';
+    const ro = SH$().readonly(d.id), t = ro ? 'Общий спейс, только чтение' : 'Общий спейс';
+    return `<span class="space-tag" role="img" aria-label="${t}" title="${t}">${icon(ro ? 'eye' : 'users', 13)}</span>`;
+  }
+  // Автор последней правки записи в общем спейсе.
+  function authorHtml(doc, it) {
+    if (!doc || !it || !it.au || !SH$().isShared(doc.id)) return '';
+    const when = new Date(it.updatedAt || 0).toLocaleString('ru-RU', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+    return `<p class="au-line">${icon('users', 14)}<span>Последняя правка: <b>${esc(it.au)}</b>, ${esc(when)}</span></p>`;
+  }
+  function sharedListHtml() {
+    const groups = [...SH$().byRepo()];
+    if (!groups.length) return '';
+    return `<ul class="sh-list">${groups.map(([repo, ids]) => {
+      const st = SH$().stateOf(repo);
+      const role = st.err ? `<span class="sh-err">${esc(st.err)}</span>` : st.checked ? (st.ro ? 'только чтение' : 'правка') : 'ещё не проверен';
+      return `<li><div class="sh-repo"><code>${esc(repo)}</code><span class="sh-role">${role}${st.login && !st.err ? ` · вы — ${esc(st.login)}` : ''}</span></div>
+        ${ids.map((id) => { const d = S.doc(id); return `<div class="sh-space"><span class="dot" style="--c:${esc(d ? d.color : MS.COLORS[0])}"></span><span class="grow">${esc(d ? d.name : 'Ждёт синхронизации')}</span>
+          <button type="button" class="btn sh-btn" data-sh-leave="${esc(id)}">Отключить</button></div>`; }).join('')}</li>`;
+    }).join('')}</ul>`;
+  }
+  function sharedSettingsHtml() {
+    return `
+      <h3>Общие спейсы</h3>
+      <p class="hint">Общий спейс лежит в отдельном приватном репозитории — обычно в организации GitHub, куда вы приглашаете участников. Каждый подключает его своим токеном (fine-grained, владелец — организация, доступ — этот репозиторий): с правом Contents: Read and write — правит, с правом только Read — видит, но не меняет. Кто последним менял запись, видно в её окне. Файлы записей общего спейса лежат в его репозитории.</p>
+      <div id="sh-list">${sharedListHtml()}</div>
+      <form id="sh-form" class="fields sh-form">
+        <label>Репозиторий<input name="repo" placeholder="организация/репозиторий" autocomplete="off" spellcheck="false" required></label>
+        <label>Токен<input name="token" type="password" placeholder="Пусто — токен синхронизации" autocomplete="off"></label>
+        <div class="sh-actions"><button class="btn" id="sh-check">Проверить доступ</button></div>
+      </form>
+      <div id="sh-found" aria-live="polite"></div>`;
+  }
+  function bindSharedSettings(sh) {
+    const form = $('#sh-form', sh), found = $('#sh-found', sh);
+    let info = null;
+    const refresh = () => { $('#sh-list', sh).innerHTML = sharedListHtml(); };
+    const paintFound = () => {
+      if (!info) { found.innerHTML = ''; return; }
+      const bound = SH$().bindings();
+      const mine = S.spaces().filter((d) => !SH$().isShared(d.id));
+      found.innerHTML = `<p class="sh-status">${icon('done', 15)}<span>Доступ: ${info.ro ? 'только чтение' : 'правка'}${info.login ? ` · вы — ${esc(info.login)}` : ''}</span></p>
+        ${info.spaces.length ? `<ul class="sh-found">${info.spaces.map((s) => `<li class="sh-space"><span class="dot" style="--c:${esc(s.color)}"></span><span class="grow">${esc(s.name)}</span>
+          ${bound.get(s.id) === info.repo ? '<span class="sh-role">подключён</span>' : `<button type="button" class="btn primary sh-btn" data-sh-join="${esc(s.id)}">Подключить</button>`}</li>`).join('')}</ul>`
+          : `<p class="hint">В репозитории пока нет спейсов.${info.ro ? ' Записать в него свой спейс нельзя: у токена только чтение.' : ''}</p>`}
+        ${!info.ro && mine.length ? `<div class="move-row sh-share"><label>Сделать общим свой спейс<select id="sh-mine">${mine.map((d) => `<option value="${esc(d.id)}">${esc(d.name)}</option>`).join('')}</select></label>
+          <button type="button" class="btn" id="sh-share">Перенести в репозиторий</button></div>` : ''}`;
+    };
+    const after = (msg) => {
+      refresh(); paintFound(); render(); toast(msg);
+      MS.sync.now().then(() => { refresh(); paintFound(); });
+    };
+    form.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const btn = $('#sh-check', sh);
+      btn.disabled = true; info = null;
+      found.innerHTML = '<p class="hint">Проверяю доступ…</p>';
+      try { info = await SH$().inspect(form.elements.repo.value, form.elements.token.value); form.elements.repo.value = info.repo; paintFound(); }
+      catch (err) { found.innerHTML = `<p class="sh-err">${esc(err.message || 'Не удалось проверить')}</p>`; }
+      finally { btn.disabled = false; }
+    });
+    sh.addEventListener('click', (e) => {
+      const j = e.target.closest('[data-sh-join]'), l = e.target.closest('[data-sh-leave]');
+      if (j && info) {
+        try { SH$().join(info, [j.dataset.shJoin]); after('Спейс подключён'); } catch (err) { toast(err.message); }
+      } else if (l) {
+        const d = S.doc(l.dataset.shLeave);
+        if (!confirm(`Отключить общий спейс «${d ? d.name : ''}» на всех ваших устройствах? У остальных участников он останется.`)) return;
+        SH$().leave(l.dataset.shLeave);
+        refresh(); paintFound(); render(); toast('Общий спейс отключён');
+      } else if (e.target.closest('#sh-share') && info) {
+        const id = $('#sh-mine', sh).value, d = S.doc(id);
+        if (!confirm(`Спейс «${d.name}» переедет в репозиторий ${info.repo} и станет общим: его увидят все, у кого есть доступ к репозиторию. Продолжить?`)) return;
+        try { SH$().share(info, id); after(`«${d.name}» теперь общий`); } catch (err) { toast(err.message); }
+      }
+    });
+  }
+
   // ---------- «Поделиться» на телефоне (этап 11) ----------
   // Установленный MSync стоит в списке «Поделиться» (share_target в manifest.webmanifest): страница
   // открывается с ?title=&text=&url=. Показываем окно «Сохранить в MSync»: ссылка, задача или заметка, спейс.
   function inboxSheet(got) {
     const e0 = MS.inbox.clean({ v: 1, kind: 'note', ...got }) || { title: got.title || '', text: got.text || '', url: '' };
     let kind = e0.url ? 'link' : 'note';
-    const sp = MS.inbox.space(), spaces = S.spaces();
+    const sp = MS.inbox.space(), spaces = writableSpaces();
     openSheet(`
       <h2>Сохранить в MSync</h2>
       <div class="seg in-kinds" role="radiogroup" aria-label="Что сохранить" id="in-kinds"></div>
@@ -3081,6 +3172,7 @@ import { makeFields } from './fields.js';
       ${!isVault() && (!hidden('timer') || MS.time.minutesByTask(doc)[t.id]) ? `<div class="ts-timebox" id="ts-timebox">${taskTimeHtml(doc, t)}</div>` : ''}
       ${moveTargets().length ? `<div class="move-row"><label>Перенести в<select id="ts-move">${moveTargets().map(([sid, name]) => `<option value="${esc(sid)}">${esc(name)}</option>`).join('')}</select></label>
         <button class="btn" id="ts-move-go">Перенести</button></div>` : ''}
+      ${authorHtml(doc, t)}
       <details class="hist"><summary>История версий</summary><div id="ts-hist">${histHtml(doc, id)}</div></details>
       <div class="sheet-foot">
         <button class="btn danger" id="ts-del">${icon('trash', 16)} Удалить задачу</button>
@@ -3267,8 +3359,8 @@ import { makeFields } from './fields.js';
     // Существующая заметка открывается на «Читать», новая — сразу на «Править».
     const startRead = !fresh;
     const save = () => { const d = cur(); if (d) { S.put(d, n); panelLive(); } };
-    const others = S.spaces().filter((d) => d.id !== MS.cfg.space);
-    const moveOpts = [...others.map((d) => `<option value="${esc(d.id)}">${esc(d.name)}</option>`),
+    const others = SH$().readonly(MS.cfg.space) ? [] : writableSpaces().filter((d) => d.id !== MS.cfg.space);
+    const moveOpts = SH$().readonly(MS.cfg.space) ? '' : [...others.map((d) => `<option value="${esc(d.id)}">${esc(d.name)}</option>`),
       MS.cfg.space !== MS.VAULT ? `<option value="${MS.VAULT}">Сейф</option>` : ''].join('');
     openSheet(`
       ${noteWideBtn()}
@@ -3286,6 +3378,7 @@ import { makeFields } from './fields.js';
       ${fresh ? '' : '<section class="files" id="ns-files" aria-label="Файлы"></section>'}
       ${fresh || !moveOpts ? '' : `<div class="move-row"><label>Перенести в<select id="ns-move">${moveOpts}</select></label>
         <button class="btn" id="ns-move-go">Перенести</button></div>`}
+      ${fresh ? '' : authorHtml(doc, n)}
       <details class="hist"><summary>История версий</summary><div id="ns-hist">${fresh ? '' : histHtml(doc, n.id)}</div></details>
       <div class="sheet-foot">
         ${fresh ? '' : `<button class="btn danger" id="ns-del">${icon('trash', 16)} Удалить</button>`}
@@ -3448,15 +3541,17 @@ import { makeFields } from './fields.js';
   function spaceSheet(id) {
     const doc = id ? MS.data.spaces[id] : null;
     let color = doc ? doc.color : MS.COLORS[S.spaces().length % MS.COLORS.length];
+    const shRepo = doc ? SH$().repoOf(doc.id) : '', shRo = !!doc && SH$().readonly(doc.id), shLogin = doc ? SH$().loginOf(doc.id) : '';
     openSheet(`
-      <h2>${doc ? 'Спейс' : 'Новый спейс'}</h2>
+      <h2>${doc ? (shRepo ? 'Общий спейс' : 'Спейс') : 'Новый спейс'}</h2>
+      ${shRepo ? `<p class="hint sp-shared">${icon(shRo ? 'eye' : 'users', 15)}<span>Лежит в репозитории <code>${esc(shRepo)}</code>${shLogin ? `, вы — ${esc(shLogin)}` : ''}. ${shRo ? 'Только чтение: менять его нельзя.' : 'Название и цвет меняются у всех участников.'}</span></p>` : ''}
       <form id="sp-form">
-        <input name="name" value="${esc(doc ? doc.name : '')}" placeholder="Название, например «Работа 1»" required autofocus aria-label="Название спейса">
-        <div class="swatches" id="sp-colors">${MS.COLORS.map((c) => `<button type="button" class="swatch ${c === color ? 'on' : ''}" data-color="${c}" style="--c:${c}" aria-label="Цвет ${c}"></button>`).join('')}</div>
+        <input name="name" value="${esc(doc ? doc.name : '')}" placeholder="Название, например «Работа 1»" required ${shRo ? 'disabled' : 'autofocus'} aria-label="Название спейса">
+        <div class="swatches" id="sp-colors">${MS.COLORS.map((c) => `<button type="button" class="swatch ${c === color ? 'on' : ''}" data-color="${c}" style="--c:${c}" aria-label="Цвет ${c}" ${shRo ? 'disabled' : ''}></button>`).join('')}</div>
         <div class="sheet-foot">
-          ${doc && S.spaces().length > 1 ? `<button type="button" class="btn danger" id="sp-del">${icon('trash', 16)} Удалить спейс</button>` : ''}
+          ${doc && S.spaces().length > 1 ? (shRepo ? `<button type="button" class="btn danger" id="sp-leave">Отключить общий спейс</button>` : `<button type="button" class="btn danger" id="sp-del">${icon('trash', 16)} Удалить спейс</button>`) : ''}
           <span class="grow"></span>
-          <button class="btn primary">${doc ? 'Сохранить' : 'Создать спейс'}</button>
+          ${shRo ? '' : `<button class="btn primary">${doc ? 'Сохранить' : 'Создать спейс'}</button>`}
         </div>
       </form>`,
     (sh) => {
@@ -3473,6 +3568,14 @@ import { makeFields } from './fields.js';
         if (doc) { doc.name = name; doc.color = color; S.touchDoc(doc); }
         else { MS.cfg.space = S.addSpace(name, color).id; S.saveCfg(); }
         closeSheet();
+      });
+      const leave = $('#sp-leave', sh);
+      if (leave) leave.addEventListener('click', () => {
+        if (!confirm(`Отключить общий спейс «${doc.name}» на всех ваших устройствах? У остальных участников он останется.`)) return;
+        SH$().leave(doc.id);
+        closeSheet();
+        render();
+        toast('Общий спейс отключён');
       });
       const del = $('#sp-del', sh);
       if (del) del.addEventListener('click', () => {
@@ -3751,7 +3854,8 @@ import { makeFields } from './fields.js';
       ${filesSettingsHtml()}
       <h3>Входящие</h3>
       <p class="hint">Сюда попадает то, что вы сохраняете расширением MSync для Chrome и кнопкой «Поделиться» на телефоне, когда MSync установлен как приложение. Ссылки идут в «Ссылки», задачи — в первый список, заметки — в «Заметки». Расширение лежит в папке <code>extension</code> кода MSync: в Chrome откройте chrome://extensions, включите «Режим разработчика», нажмите «Загрузить распакованное расширение» и укажите в его настройках репозиторий данных и токен.</p>
-      <label class="in-space-row">Спейс для входящих<select id="inbox-space">${S.spaces().map((d) => `<option value="${esc(d.id)}" ${MS.inbox.space() && MS.inbox.space().id === d.id ? 'selected' : ''}>${esc(d.name)}</option>`).join('')}</select></label>
+      <label class="in-space-row">Спейс для входящих<select id="inbox-space">${writableSpaces().map((d) => `<option value="${esc(d.id)}" ${MS.inbox.space() && MS.inbox.space().id === d.id ? 'selected' : ''}>${esc(d.name)}</option>`).join('')}</select></label>
+      ${sharedSettingsHtml()}
       <h3>Общие ссылки</h3>
       <p class="hint">Заметки, которыми вы поделились. Просроченные удаляются сами. Ссылки идут через сервер ссылок, если он подключён (файл share.json в репозитории данных), иначе через gist — тогда токену нужно право Gists: Read and write.</p>
       <div id="shares"><button type="button" class="btn" id="shares-load">Показать мои ссылки</button></div>
@@ -3794,6 +3898,7 @@ import { makeFields } from './fields.js';
 
       $('#open-trash', sh).addEventListener('click', () => { closeSheet(); view = 'trash'; query = ''; $('#search').value = ''; render(); });
       bindFilesSettings(sh);
+      bindSharedSettings(sh);
       $('#inbox-space', sh).addEventListener('change', (e) => { MS.inbox.setSpace(e.target.value); toast(`Входящие — в «${S.doc(e.target.value).name}»`); });
       $('#remind-on', sh).addEventListener('change', async (e) => {
         MS.cfg.remind = e.target.checked; S.saveCfg();
@@ -3956,8 +4061,8 @@ import { makeFields } from './fields.js';
     S.put(doc, t); render();
   }
   // Куда можно перенести запись: другие спейсы и сейф (из сейфа — только в спейсы).
-  const moveTargets = () => [...S.spaces().filter((d) => d.id !== MS.cfg.space).map((d) => [d.id, d.name]),
-    ...(isVault() ? [] : [[MS.VAULT, 'Сейф']])];
+  const moveTargets = () => (!isVault() && SH$().readonly(MS.cfg.space) ? [] : [...writableSpaces().filter((d) => d.id !== MS.cfg.space).map((d) => [d.id, d.name]),
+    ...(isVault() ? [] : [[MS.VAULT, 'Сейф']])]);
   // Перенести задачи в другой спейс (в его первый список). Возвращает число перенесённых; отмена возвращает их
   // в прежние списки. Перенос в сейф не отменяется: открытые версии в спейсе стираются.
   function moveTasksTo(ids, to) {
@@ -4395,6 +4500,7 @@ import { makeFields } from './fields.js';
   }
 
   function toast(msg, undo, label = 'Отменить') {
+    if (msg !== RO_MSG && Date.now() - roAt < 500) return; // правку только что не пустил режим чтения: «Удалено» не показываем
     const el = $('#toast');
     el.innerHTML = `<span>${esc(msg)}</span>${undo ? `<button data-undo>${esc(label)}</button>` : ''}`;
     el.classList.add('on');
@@ -5093,6 +5199,7 @@ import { makeFields } from './fields.js';
 
   // ---------- запуск ----------
   S.init();
+  SH$().keepAll(); // чистые копии общих спейсов только для чтения
   F().migrateTemplates();
   MS.time.init();
   MS.money.chargeAll(today());

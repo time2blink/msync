@@ -42,7 +42,7 @@ server.on('error', (e) => {
 
 server.listen(PORT, '127.0.0.1', async () => {
   let failed = false;
-  const all = ['test.js', 'test2.js', 'test3.js', 'test4.js', 'test5.js', 'test6.js', 'test7.js', 'test8.js', 'test9.js', 'test10.js', 'test11.js', 'test12.js', 'test13.js', 'test14.mjs', 'test15.js', 'test16.js', 'test17.js', 'test18.js', 'test19.js', 'test20.js', 'test21.js', 'test22.js', 'test23.js', 'test24.js', 'test25.js', 'test26.js', 'test27.js', 'test28.js', 'test29.js', 'test30.js', 'test31.js', 'test32.js', 'test33.js', 'test34.js'];
+  const all = ['test.js', 'test2.js', 'test3.js', 'test4.js', 'test5.js', 'test6.js', 'test7.js', 'test8.js', 'test9.js', 'test10.js', 'test11.js', 'test12.js', 'test13.js', 'test14.mjs', 'test15.js', 'test16.js', 'test17.js', 'test18.js', 'test19.js', 'test20.js', 'test21.js', 'test22.js', 'test23.js', 'test24.js', 'test25.js', 'test26.js', 'test27.js', 'test28.js', 'test29.js', 'test30.js', 'test31.js', 'test32.js', 'test33.js', 'test34.js', 'test35.js'];
   // node run.js test24.js — только названные наборы (при работе над этапом); без аргументов — все.
   const only = process.argv.slice(2);
   for (const suite of only.length ? only : all) {
