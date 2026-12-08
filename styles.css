@@ -410,6 +410,31 @@ kbd {
 .check.small { width: 1.9rem; height: 1.9rem; }
 .check.small::before { inset: 0.42rem; }
 
+/* Вид списка «Нумерованный»: номер внутри кольца отметки; при наведении номер уступает место галочке.
+   «Маркеры»: вместо кольца точка, при наведении — обычное кольцо (видно, что пункт можно отметить). */
+.check .n { position: absolute; font-size: 0.74rem; font-weight: 600; color: var(--text-2); font-variant-numeric: tabular-nums; transition: opacity 150ms; }
+.check .dotm { display: none; }
+.task > .check.st-bullet:not(:hover)::before { inset: calc(50% - 0.2rem); background: var(--text-3); box-shadow: none; transform: none; }
+@media (hover: hover) {
+  .check.st-num:hover .n { opacity: 0; }
+  .check.st-num:hover, .check.st-bullet:hover { color: var(--accent); }
+  .check.st-num:hover .ico, .check.st-bullet:hover .ico { stroke-dashoffset: 0; }
+}
+
+/* Плотность задач. Компактно: строка ниже, без шагов и пометок, кольцо отметки того же размера. */
+.task.d-compact .check { height: 1.9rem; }
+.task.d-compact .check::before { inset: 0.3rem 0.5rem; }
+.task.d-compact .t-body { padding: 0.32rem 0.35rem; }
+.task.d-compact .t-title { font-size: 0.95rem; }
+.task.d-compact .t-main .t-meta { padding-bottom: 0.35rem; }
+/* Подробно: под названием начало заметки к задаче, две строки. */
+.t-note {
+  margin: -0.3rem 0 0; padding: 0 0.35rem 0.45rem; font-size: 0.86rem; line-height: 1.45; color: var(--text-2);
+  white-space: pre-line; overflow-wrap: anywhere;
+  display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden;
+}
+.t-note + .t-meta { margin-top: 0; }
+
 .t-main { flex: 1; min-width: 0; }
 .t-body { display: block; width: 100%; padding: 0.55rem 0.35rem; border-radius: 8px; }
 .t-main .t-meta { margin: -0.15rem 0 0; padding: 0 0.35rem 0.55rem; }
@@ -976,11 +1001,46 @@ body.board-dragging, body.board-dragging * { cursor: grabbing !important; }
 .hist-row { display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; padding: 0.35rem 0; font-size: 0.9rem; color: var(--text-2); }
 /* Маленькая кнопка в строке истории: тема может задать свой размер (--btn-sm-h, --btn-sm-pad). */
 .hist-row .btn { height: var(--btn-sm-h, 1.9rem); padding: var(--btn-sm-pad, 0 0.6rem); }
+/* Настройки → «Разделы»: флажки в две-три колонки. */
+.check-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(9.5rem, 1fr)); gap: 0.45rem 1rem; }
+
+/* Идущий учёт времени: пилюля в шапке, точка цвета спейса пульсирует. Больше 8 часов — цвет опасности. */
+.timer-pill {
+  --tc: var(--sc, var(--accent)); /* --sc — цвет спейса, ставит app.js; у «долгого» таймера его перебивает --danger */
+  flex: none; display: inline-flex; align-items: center; gap: 0.45rem;
+  height: 2.1rem; padding: 0 0.3rem 0 0.75rem; border-radius: 999px;
+  background: color-mix(in srgb, var(--tc) 13%, var(--surface)); color: var(--text);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--tc) 38%, transparent);
+  font-size: 0.95rem; font-weight: 600; font-variant-numeric: tabular-nums; cursor: pointer;
+}
+.timer-pill[hidden] { display: none; }
+.timer-pill.long { --tc: var(--danger); }
+.tp-dot { width: 0.55rem; height: 0.55rem; border-radius: 50%; background: var(--tc); animation: tp-pulse 1.8s ease-out infinite; }
+@keyframes tp-pulse {
+  from { box-shadow: 0 0 0 0 color-mix(in srgb, var(--tc) 55%, transparent); }
+  to { box-shadow: 0 0 0 0.5rem transparent; }
+}
+@media (prefers-reduced-motion: reduce) { .tp-dot { animation: none; } }
+.tp-time { min-width: 3.2em; }
+.tp-space { max-width: 10rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 500; color: var(--text-2); }
+.tp-space:empty { display: none; }
+.tp-stop-t { display: none; }
+.tp-stop { display: grid; place-items: center; width: 1.55rem; height: 1.55rem; border-radius: 50%; color: var(--text-2); transition: background-color 150ms, color 150ms; }
+@media (hover: hover) { .timer-pill:hover .tp-stop { background: var(--danger); color: #fff; } }
+.timer-pill:focus-visible { outline: 2px solid var(--tc); outline-offset: 2px; }
+/* Телефон: рядом с заголовком и поиском места нет — пилюля встаёт второй строкой шапки, во всю ширину. */
+@media (max-width: 760px) {
+  .toolbar:has(> .timer-pill:not([hidden])) { flex-wrap: wrap; row-gap: 0.55rem; }
+  .timer-pill { order: 3; flex: 1 0 100%; height: 2.3rem; }
+  .tp-stop { margin-left: auto; display: flex; gap: 0.3rem; width: auto; padding: 0 0.6rem; border-radius: 999px; font-size: 0.85rem; }
+  .tp-stop-t { display: inline; }
+}
+
 /* Полоска занятого места (Настройки → «Место»): цвет спейса, при 80% и больше — цвет опасности. */
 .meter { height: 0.5rem; border-radius: 999px; background: var(--hover); overflow: hidden; margin: 0.35rem 0 0.15rem; }
 .meter > i { display: block; height: 100%; border-radius: inherit; background: var(--accent); }
 .meter.warn > i { background: var(--danger); }
-.hist-row .num { color: var(--text-2); white-space: nowrap; }
+.hist-row .size-val { color: var(--text-2); white-space: nowrap; font-variant-numeric: tabular-nums; }
 .links { display: flex; flex-wrap: wrap; gap: 0.4rem 0.7rem; font-size: 0.88rem; }
 .links a { color: var(--accent-text); text-decoration: underline; text-underline-offset: 2px; overflow-wrap: anywhere; }
 .move-row { display: flex; align-items: flex-end; gap: 0.5rem; flex-wrap: wrap; }
@@ -1002,6 +1062,17 @@ body.board-dragging, body.board-dragging * { cursor: grabbing !important; }
 .md-view li.check-li.done { color: var(--text-2); }
 .md-view blockquote { margin: 0; padding: 0.15rem 0 0.15rem 0.9rem; border-left: 3px solid var(--line); color: var(--text-2); }
 .md-view hr { border: 0; border-top: 1px solid var(--line); margin: 1rem 0; }
+/* Таблица в заметке: тонкая сетка, шапка на подложке; широкая таблица прокручивается вбок, а не ломает окно. */
+.md-view .md-table { overflow-x: auto; margin: 0.6rem 0; border-radius: var(--r-sm); box-shadow: inset 0 0 0 1px var(--line); }
+.md-view table { width: 100%; border-collapse: collapse; font-size: 0.92rem; line-height: 1.45; font-variant-numeric: tabular-nums; }
+.md-view th, .md-view td { padding: 0.4rem 0.7rem; text-align: left; vertical-align: top; border-bottom: 1px solid var(--line); }
+/* В ячейке слова не рвутся по буквам (у заметки overflow-wrap: anywhere): узкая панель прокручивает таблицу вбок. */
+.md-view .md-table :is(th, td) { overflow-wrap: break-word; }
+.md-view th { font-weight: 600; background: var(--hover); }
+.md-view :is(th, td) + :is(th, td) { border-left: 1px solid var(--line); }
+.md-view tr:last-child > td { border-bottom: 0; }
+.md-view .al-c { text-align: center; }
+.md-view .al-r { text-align: right; }
 .md-view > :is(p, ul, ol, pre, blockquote) + :is(p, ul, ol, pre, blockquote) { margin-top: 0.6rem; }
 /* Курсив, зачёркнутый и маркер. Зачёркнутое приглушено, но --text-2 держит 4.5:1 и выше.
    У маркера подкраска разрывается по строкам вместе с текстом (box-decoration-break). */

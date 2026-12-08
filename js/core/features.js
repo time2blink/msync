@@ -355,6 +355,17 @@ const MD_INLINE = new RegExp([
   '==(?!\\s)([^=\\n]+?)(?<!\\s)==', // 11 маркер; «a == b == c» не маркер: после == пробел
 ].join('|'), 'gu'); // u — чтобы \p{L} узнавал кириллицу: \w знает только латиницу
 
+// Таблица Markdown. Разделитель: только |, -, : и пробелы, хотя бы одна | и в каждой колонке хотя бы один -.
+const TABLE_SEP = /^\s*\|?\s*:?-+:?\s*(\|\s*:?-+:?\s*)*\|?\s*$/;
+// Ячейки строки: крайние | срезаются, \| внутри ячейки — обычная черта.
+function tableCells(line) {
+  let t = line.trim();
+  if (t.startsWith('|')) t = t.slice(1);
+  if (t.endsWith('|') && !t.endsWith('\\|')) t = t.slice(0, -1);
+  return t.split(/(?<!\\)\|/).map((c) => c.trim().replace(/\\\|/g, '|'));
+}
+const alignOf = (c) => (/^:-+:$/.test(c) ? 'c' : /^-+:$/.test(c) ? 'r' : '');
+
 export function mdToHtml(src) {
   const esc = (s) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
   const link = (href, inner) => `<a href="${esc(href)}" target="_blank" rel="noopener">${inner}</a>`;
@@ -394,7 +405,9 @@ export function mdToHtml(src) {
   };
   const flushAll = () => { flushPara(); flushQuote(); closeList(); };
   const openList = (kind, n) => (kind === 'ol' ? `<ol${n !== 1 ? ` start="${n}"` : ''}>` : '<ul>');
-  for (const line of String(src || '').split('\n')) {
+  const lines = String(src || '').split('\n');
+  for (let li = 0; li < lines.length; li++) {
+    const line = lines[li];
     if (line.trim().startsWith('```')) {
       flushAll();
       // Блок кода собирается целиком: без пустых строк в начале и в конце.
@@ -402,6 +415,25 @@ export function mdToHtml(src) {
       continue;
     }
     if (code) { code.push(line); continue; }
+    // Таблица: строка с | и под ней строка-разделитель (| --- | :---: |), число колонок совпадает.
+    // Дальше строки таблицы — пока в строке есть |. Выравнивание колонки — по двоеточиям разделителя.
+    if (line.includes('|') && li + 1 < lines.length && lines[li + 1].includes('|') && TABLE_SEP.test(lines[li + 1])) {
+      const head = tableCells(line), aligns = tableCells(lines[li + 1]).map(alignOf);
+      if (head.length === aligns.length) {
+        flushAll();
+        const cell = (tag, text, i) => `<${tag}${aligns[i] ? ` class="al-${aligns[i]}"` : ''}>${inline(text)}</${tag}>`;
+        const body = [];
+        li += 2;
+        for (; li < lines.length && lines[li].includes('|') && lines[li].trim(); li++) {
+          const row = tableCells(lines[li]);
+          body.push('<tr>' + head.map((_, i) => cell('td', row[i] || '', i)).join('') + '</tr>');
+        }
+        li--;
+        out.push(`<div class="md-table"><table><thead><tr>${head.map((t, i) => cell('th', t, i)).join('')}</tr></thead>`
+          + (body.length ? `<tbody>${body.join('')}</tbody>` : '') + '</table></div>');
+        continue;
+      }
+    }
     const h = line.match(/^(#{1,3})\s+(.*)$/);
     if (h) {
       flushAll();
@@ -447,6 +479,9 @@ export function mdToHtml(src) {
 // Превью заметки в карточке: текст без разметки (раньше там были видны **, [[ ]] и обратные кавычки).
 export function mdToText(src) {
   return String(src || '')
+    // Таблица: разделитель убираем, строки — «ячейка · ячейка». [ \t], а не \s: \s съел бы перевод строки.
+    .replace(/^[ \t]*\|?[ \t]*:?-+:?[ \t]*(\|[ \t]*:?-+:?[ \t]*)+\|?[ \t]*$/gm, '')
+    .replace(/^[ \t]*\|(.*)\|[ \t]*$/gm, (m, inner) => inner.split(/(?<!\\)\|/).map((c) => c.trim().replace(/\\\|/g, '|')).filter(Boolean).join(' · '))
     .replace(/!\[([^\]]*)\]\(img:[\w-]+\)/g, '$1')
     .replace(/\[\[([^\]\n]+)\]\]/g, '$1')
     .replace(/\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)/g, '$1')
@@ -714,6 +749,44 @@ export function importCopy(j) {
   return { spaces: ok.length, skipped, vault };
 }
 
+// ---------- CSV ----------
+// Для Excel с русскими настройками: разделитель «;», в начале BOM (без него кириллица превращается
+// в кракозябры), строки через CRLF. Ячейка в кавычках, если в ней ; " или перевод строки.
+// Ячейка, которая начинается с = + @, в Excel стала бы формулой: перед ней ставим апостроф.
+export function toCsv(rows) {
+  const cell = (v) => {
+    let s = v == null ? '' : String(v);
+    // Excel считает формулой всё, что начинается с = + - @ (и табуляции): «-купить» превратится в #ИМЯ?.
+    // Апостроф в начале Excel не показывает, а ячейку оставляет текстом. Отрицательные числа не трогаем.
+    if (/^([=+@\t\r]|-(?!\d+(?:[.,]\d+)?$))/.test(s)) s = "'" + s;
+    return /[;"\r\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s;
+  };
+  return '\uFEFF' + rows.map((r) => r.map(cell).join(';')).join('\r\n') + '\r\n';
+}
+const pad2 = (n) => String(n).padStart(2, '0');
+const isoDay = (ts) => { const d = new Date(ts); return `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}`; };
+// Все задачи спейса, и открытые, и сделанные: по спискам, в порядке списка.
+export function tasksCsv(doc) {
+  const lists = new Map(S().items(doc, 'list').map((l) => [l.id, l]));
+  const lo = (t) => (lists.get(t.listId) || {}).order || 0;
+  const rows = [['Название', 'Список', 'Статус', 'Срок', 'Время', 'Выполнена', 'Дата выполнения', 'Теги', 'Шаги', 'Заметка']];
+  for (const t of S().items(doc, 'task').sort((a, b) => lo(a) - lo(b) || (a.order || 0) - (b.order || 0))) {
+    const subs = t.subs || [];
+    const st = (STATUSES.find(([k]) => k === statusOf(t)) || [, ''])[1];
+    rows.push([t.title || '', (lists.get(t.listId) || {}).name || '', st, t.due || '', t.time || '', t.done ? 'да' : 'нет',
+      t.done && t.doneAt ? isoDay(t.doneAt) : '', tagsOf((t.title || '') + ' ' + (t.note || '')).map((x) => '#' + x).join(' '),
+      subs.length ? `${subs.filter((x) => x.d).length}/${subs.length}` : '', t.note || '']);
+  }
+  return toCsv(rows);
+}
+// Записи учёта времени по спейсам, по датам. Часы — с запятой, как ждёт русский Excel.
+export function timeCsv(docs) {
+  const all = [];
+  for (const d of docs) for (const it of S().items(d, 'time')) all.push([it.date || '', d.name, Math.round(it.minutes || 0)]);
+  all.sort((a, b) => (a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : a[1].localeCompare(b[1], 'ru')));
+  return toCsv([['Дата', 'Спейс', 'Минуты', 'Часы'], ...all.map(([date, name, m]) => [date, name, m, (m / 60).toFixed(2).replace('.', ',')])]);
+}
+
 // ---------- место ----------
 // Сколько занимает MSync в памяти браузера (localStorage). Браузер считает строки, около 5 млн символов
 // на сайт; символ кириллицы и латиницы — один, поэтому показываем символы как байты: так понятнее.
@@ -740,6 +813,6 @@ export const features = {
   STATUSES, statusOf, setStatus, REPEATS, nextDue, completeTask, parseQuick, moveItem, togglePlan, filterNotes,
   noteToMd, spaceToMd, mdToHtml, mdToText, todayAcrossSpaces,
   templates, saveTemplate, removeTemplate, migrateTemplates, applyTemplate, backupIfDue, backupList, restoreBackup, importCopy,
-  scrubPurgedBackups, localUsage, STORAGE_LIMIT,
+  scrubPurgedBackups, localUsage, STORAGE_LIMIT, toCsv, tasksCsv, timeCsv,
 };
 MS.features = features;

@@ -36,7 +36,7 @@ const check = (n, ok, x = '') => res.push((ok ? 'PASS  ' : 'FAIL  ') + n + '  ' 
     };
   });
   check('заметка открыта в правой панели', tb.panel);
-  check('панель оформления: 4 группы и все кнопки', tb.groups === 4 && tb.kinds === 'bold,italic,strike,mark,code,h1,h2,h3,ul,ol,check,quote,link,wiki,hr,fence', tb.kinds);
+  check('панель оформления: 4 группы и все кнопки', tb.groups === 4 && tb.kinds === 'bold,italic,strike,mark,code,h1,h2,h3,ul,ol,check,quote,link,wiki,table,hr,fence', tb.kinds);
   check('у кнопок есть aria-label и title, у жирного — клавиша', tb.labelled && tb.boldTitle.includes('Ctrl+B'), tb.boldTitle);
   check('в порядке Tab одна кнопка панели', tb.tabbable === 1, String(tb.tabbable));
 

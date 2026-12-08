@@ -53,6 +53,9 @@ import { mdEdit, mdIndent } from './md-edit.js';
     quote: '<path d="M10 11h-4a1 1 0 0 1 -1 -1v-3a1 1 0 0 1 1 -1h3a1 1 0 0 1 1 1v6c0 2.667 -1.333 4.333 -4 5"/><path d="M19 11h-4a1 1 0 0 1 -1 -1v-3a1 1 0 0 1 1 -1h3a1 1 0 0 1 1 1v6c0 2.667 -1.333 4.333 -4 5"/>', // quote
     hr: '<path d="M3 12l0 .01"/><path d="M7 12l10 0"/><path d="M21 12l0 .01"/>', // separator
     code: '<path d="M7 8l-4 4l4 4"/><path d="M17 8l4 4l-4 4"/><path d="M14 4l-4 16"/>', // code
+    table: '<path d="M3 5a2 2 0 0 1 2 -2h14a2 2 0 0 1 2 2v14a2 2 0 0 1 -2 2h-14a2 2 0 0 1 -2 -2v-14z"/><path d="M3 10h18"/><path d="M10 3v18"/>', // table
+    listview: '<path d="M13 5h8"/><path d="M13 9h5"/><path d="M13 15h8"/><path d="M13 19h5"/><path d="M3 4m0 1a1 1 0 0 1 1 -1h4a1 1 0 0 1 1 1v4a1 1 0 0 1 -1 1h-4a1 1 0 0 1 -1 -1z"/><path d="M3 14m0 1a1 1 0 0 1 1 -1h4a1 1 0 0 1 1 1v4a1 1 0 0 1 -1 1h-4a1 1 0 0 1 -1 -1z"/>', // list-details
+    stop: '<path d="M5 5m0 2a2 2 0 0 1 2 -2h10a2 2 0 0 1 2 2v10a2 2 0 0 1 -2 2h-10a2 2 0 0 1 -2 -2z"/>', // player-stop
     codeblock: '<path d="M14.5 4h2.5a3 3 0 0 1 3 3v10a3 3 0 0 1 -3 3h-10a3 3 0 0 1 -3 -3v-5"/><path d="M6 5l-2 2l2 2"/><path d="M10 9l2 -2l-2 -2"/>', // source-code
   };
   const icon = (n, size = 20) =>
@@ -106,6 +109,15 @@ import { mdEdit, mdIndent } from './md-edit.js';
     ['trash', 'Корзина', 'trash'],
   ];
   const MORE_VIEWS = ['tags', 'journal', 'trash'];
+  // Вид списка: отметка кружком (по умолчанию), номер или маркер. Хранится в записи списка (поле style).
+  const LIST_STYLES = [['', 'Чек-лист'], ['num', 'Нумерованный'], ['bullet', 'Маркеры']];
+  // Плотность задач: на этом устройстве (cfg.density), у отдельного списка — своя (поле density списка).
+  const DENSITIES = [['compact', 'Компактно'], ['normal', 'Обычно'], ['detailed', 'Подробно']];
+  const density = () => (DENSITIES.some(([k]) => k === MS.cfg.density) ? MS.cfg.density : 'normal');
+  // Разделы, которые можно убрать из меню (Настройки → «Разделы»), на этом устройстве. «Задачи» убрать нельзя.
+  const HIDEABLE = () => [...VIEWS.filter(([id]) => id !== 'tasks').map(([id, name]) => [id, name]), ['vault', 'Сейф'], ['timer', 'Учёт времени']];
+  const hidden = (id) => Array.isArray(MS.cfg.hidden) && MS.cfg.hidden.includes(id);
+  const shownViews = () => VIEWS.filter(([id]) => !hidden(id));
   let tagFilter = '';
   const F = () => MS.features;
 
@@ -127,15 +139,16 @@ import { mdEdit, mdIndent } from './md-edit.js';
         <div class="space-row"><button class="space ${d.id === MS.cfg.space ? 'on' : ''}" data-space="${esc(d.id)}" style="--c:${esc(d.color)}">
           <span class="dot"></span><span class="space-name">${esc(d.name)}</span>
         </button>${d.id === MS.cfg.space ? `<button class="space-edit" data-edit-space="${esc(d.id)}" aria-label="Изменить спейс «${esc(d.name)}»" title="Изменить спейс">${icon('edit', 15)}</button>` : ''}</div>`).join('') +
-      `<button class="space ${isVault() ? 'on' : ''}" data-space="${MS.VAULT}" style="--c:${MS.VAULT_COLOR}">
+      (hidden('vault') && !isVault() ? '' : `<button class="space ${isVault() ? 'on' : ''}" data-space="${MS.VAULT}" style="--c:${MS.VAULT_COLOR}">
           <span class="dot lockdot">${icon(MS.vault ? 'unlock' : 'lock', 14)}</span><span class="space-name">Сейф</span>
-        </button>
+        </button>`) + `
         <button class="space add-space" data-act="new-space">${icon('plus', 16)}<span class="space-name">Новый спейс</span></button>`;
 
-    $('#views').innerHTML = VIEWS.map(([id, name, ic]) =>
+    $('#views').innerHTML = shownViews().map(([id, name, ic]) =>
       `<button class="view ${view === id && !query ? 'on' : ''}" data-view="${id}">${icon(ic)}<span>${name}</span></button>`).join('') +
       // Телефон: в нижнем меню помещаются пять разделов, «Теги» и «Сделано» — под кнопкой «Ещё».
-      `<button class="view view-more ${MORE_VIEWS.includes(view) && !query ? 'on' : ''}" data-act="more-views" aria-haspopup="menu">${icon('dots')}<span>Ещё</span></button>`;
+      (shownViews().some(([id]) => MORE_VIEWS.includes(id))
+        ? `<button class="view view-more ${MORE_VIEWS.includes(view) && !query ? 'on' : ''}" data-act="more-views" aria-haspopup="menu">${icon('dots')}<span>Ещё</span></button>` : '');
 
     // Быстрый доступ: закреплённое по всем работам.
     const quick = F().pinnedEverywhere();
@@ -155,7 +168,7 @@ import { mdEdit, mdIndent } from './md-edit.js';
         ${icon('sync', 18)}<span class="foot-label">${esc(label)}</span>
       </button>
       ${MS.vault ? `<button class="foot-btn" data-act="lock" title="Заблокировать сейф">${icon('lock', 18)}<span class="foot-label">Заблокировать сейф</span></button>` : ''}
-      <button class="foot-btn timer-btn ${MS.time.running() ? 'on' : ''}" data-act="timer" title="Учёт времени по работе">${icon('cal', 18)}<span class="foot-label">${MS.time.running() ? 'Идёт учёт времени · стоп' : 'Учёт времени: старт'}</span></button>
+      ${hidden('timer') && !MS.time.running() ? '' : `<button class="foot-btn timer-btn ${MS.time.running() ? 'on' : ''}" data-act="timer" title="Учёт времени по работе">${icon('cal', 18)}<span class="foot-label">${MS.time.running() ? 'Идёт учёт времени · стоп' : 'Учёт времени: старт'}</span></button>`}
       <button class="foot-btn" data-act="settings" title="Настройки">${icon('gear', 18)}<span class="foot-label">Настройки</span></button>`;
   }
 
@@ -231,21 +244,30 @@ import { mdEdit, mdIndent } from './md-edit.js';
   }
 
   // ---------- задачи ----------
+  // opts: list — название списка чипом; plain — без закрепления и перетаскивания;
+  // style и n — вид списка и номер строки; density — плотность (по умолчанию — настройка устройства).
   function taskRow(t, opts = {}) {
     const subs = t.subs || [];
     const meta = [];
+    const dens = opts.density || density();
     if (t.due) meta.push(`<span class="chip ${isLate(t) ? 'late' : dayDiff(t.due) === 0 ? 'now' : ''}">${dueText(t)}</span>`);
     else if (t.plan && !t.done && t.plan <= today()) meta.push('<span class="chip now">на сегодня</span>');
-    const open = expanded.has(t.id);
-    if (subs.length) meta.push(`<button class="chip chip-btn ${open ? 'open' : ''}" data-act="expand" aria-expanded="${open}" aria-label="${open ? 'Скрыть шаги' : 'Показать шаги'}">${icon('right', 12)}${subs.filter((s) => s.d).length}/${subs.length}</button>`);
-    if (t.repeat && !t.done) meta.push(`<span class="chip quiet" title="Повтор">↻ ${esc((F().REPEATS.find(([v]) => v === t.repeat) || [, ''])[1])}</span>`);
-    if (t.note) meta.push(`<span class="chip quiet">заметка</span>`);
-    if (opts.list) meta.push(`<span class="chip quiet">${esc(opts.list)}</span>`);
+    const open = expanded.has(t.id) && dens !== 'compact';
+    if (dens !== 'compact') {
+      if (subs.length) meta.push(`<button class="chip chip-btn ${open ? 'open' : ''}" data-act="expand" aria-expanded="${open}" aria-label="${open ? 'Скрыть шаги' : 'Показать шаги'}">${icon('right', 12)}${subs.filter((s) => s.d).length}/${subs.length}</button>`);
+      if (t.repeat && !t.done) meta.push(`<span class="chip quiet" title="Повтор">↻ ${esc((F().REPEATS.find(([v]) => v === t.repeat) || [, ''])[1])}</span>`);
+      if (t.note && dens !== 'detailed') meta.push(`<span class="chip quiet">заметка</span>`);
+      if (opts.list) meta.push(`<span class="chip quiet">${esc(opts.list)}</span>`);
+      if (dens === 'detailed') F().tagsOf((t.title || '') + ' ' + (t.note || '')).forEach((g) => meta.push(`<span class="chip quiet">#${esc(g)}</span>`));
+    }
+    const notePeek = dens === 'detailed' && t.note ? `<p class="t-note">${esc(F().mdToText(t.note).slice(0, 220))}</p>` : '';
+    const mark = opts.style === 'num' ? `<span class="n">${opts.n || ''}</span>` : opts.style === 'bullet' ? '<span class="dotm"></span>' : '';
     return `
-      <li class="task ${t.done ? 'is-done' : ''} ${t.pinned ? 'is-pinned' : ''}" data-id="${esc(t.id)}">
-        <button class="check" data-act="toggle" aria-label="${t.done ? 'Вернуть в работу' : 'Отметить выполненной'}">${icon('done', 14)}</button>
+      <li class="task d-${dens} ${t.done ? 'is-done' : ''} ${t.pinned ? 'is-pinned' : ''}" data-id="${esc(t.id)}">
+        <button class="check ${opts.style ? 'st-' + opts.style : ''}" data-act="toggle" aria-label="${t.done ? 'Вернуть в работу' : 'Отметить выполненной'}">${mark}${icon('done', 14)}</button>
         <div class="t-main">
           <button class="t-body" data-act="open"><span class="t-title">${esc(t.title)}</span></button>
+          ${notePeek}
           ${meta.length ? `<div class="t-meta">${meta.join('')}</div>` : ''}
         </div>
         ${opts.plain ? '' : `
@@ -274,6 +296,8 @@ import { mdEdit, mdIndent } from './md-edit.js';
   // Список целиком: шапка с названием и датой, задачи, поле добавления.
   function listSection(doc, l, canDelete) {
     const rows = openIn(doc, l.id);
+    const style = LIST_STYLES.some(([k]) => k && k === l.style) ? l.style : '';
+    const dens = DENSITIES.some(([k]) => k === l.density) ? l.density : '';
     const late = l.date && l.date < today() && rows.length;
     return `
       <section class="list" data-list="${esc(l.id)}">
@@ -284,9 +308,10 @@ import { mdEdit, mdIndent } from './md-edit.js';
             ${icon('cal', 15)}<span>${l.date ? dueLabel(l.date) : 'Дата'}</span>
             <input type="date" data-list-date="${esc(l.id)}" value="${esc(l.date || '')}" aria-label="Дата списка ${esc(l.name)}">
           </label>
+          <button class="icon-btn" data-act="list-view" data-id="${esc(l.id)}" aria-haspopup="menu" aria-label="Вид списка «${esc(l.name)}»" title="Вид списка">${icon('listview', 16)}</button>
           ${canDelete ? `<button class="icon-btn" data-act="del-list" data-id="${esc(l.id)}" aria-label="Удалить список" title="Удалить список">${icon('trash', 16)}</button>` : ''}
         </header>
-        <ul class="tasks">${rows.map((t) => taskRow(t)).join('')}</ul>
+        <ul class="tasks ${style ? 'style-' + style : ''}">${rows.map((t, i) => taskRow(t, { style, n: i + 1, density: dens })).join('')}</ul>
         <form class="add" data-add="${esc(l.id)}">
           <span class="add-plus">${icon('plus', 16)}</span>
           <input name="title" placeholder="Новая задача" autocomplete="off" aria-label="Новая задача в списке ${esc(l.name)}">
@@ -1279,6 +1304,7 @@ import { mdEdit, mdIndent } from './md-edit.js';
     ['Вставка', [
       ['link', 'Ссылка', '', icon('link', 18)],
       ['wiki', 'Ссылка на заметку', '[[название]]', '<span class="md-wiki">[[ ]]</span>'],
+      ['table', 'Таблица', 'выделенные строки из Excel станут таблицей', icon('table', 18)],
       ['hr', 'Разделитель', '', icon('hr', 18)],
       ['fence', 'Блок кода', '', icon('codeblock', 18)],
     ]],
@@ -1581,11 +1607,11 @@ import { mdEdit, mdIndent } from './md-edit.js';
     const pct = Math.min(100, Math.round((u.total / u.limit) * 100));
     return `<div class="meter ${pct >= 80 ? 'warn' : ''}" role="meter" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${pct}" aria-label="Занято памяти браузера"><i style="width:${pct}%"></i></div>
       <p class="hint">Занято ${fmtSize(u.total)} из примерно ${fmtSize(u.limit)} (${pct}%).</p>
-      ${u.rows.filter((r) => r.size).map((r) => `<div class="hist-row"><span>${esc(r.name)}</span><span class="num">${fmtSize(r.size)}</span></div>`).join('')}`;
+      ${u.rows.filter((r) => r.size).map((r) => `<div class="hist-row"><span>${esc(r.name)}</span><span class="size-val">${fmtSize(r.size)}</span></div>`).join('')}`;
   }
   function ghSizesHtml(r) {
     const big = r.files.some((f) => f.size >= 1048576);
-    return r.files.map((f) => `<div class="hist-row"><span>${esc(f.path)}</span><span class="num">${fmtSize(f.size)}</span></div>`).join('')
+    return r.files.map((f) => `<div class="hist-row"><span>${esc(f.path)}</span><span class="size-val">${fmtSize(f.size)}</span></div>`).join('')
       + (big ? '<p class="hint">Файлы больше 1 МБ синхронизируются, но каждый раз скачиваются целиком: чем меньше файл, тем быстрее синхронизация.</p>' : '')
       + (r.repoKb != null ? `<p class="hint">Весь репозиторий вместе с историей коммитов и картинками: ${fmtSize(r.repoKb * 1024)}.</p>` : '');
   }
@@ -1732,6 +1758,16 @@ import { mdEdit, mdIndent } from './md-edit.js';
       <div class="seg size-seg" id="size-seg" role="group" aria-label="Размер интерфейса">
         ${SIZES.map(([id, n]) => `<button type="button" class="${readSize() === id ? 'on' : ''}" data-size-set="${id}" aria-pressed="${readSize() === id}">${n}</button>`).join('')}
       </div>
+      <h3>Задачи в списке</h3>
+      <p class="hint">Компактно — одна строка без шагов и пометок. Подробно — ещё начало заметки к задаче и теги. У отдельного списка можно выбрать своё в его меню «Вид списка».</p>
+      <div class="seg size-seg" id="dens-seg" role="group" aria-label="Плотность задач">
+        ${DENSITIES.map(([id, n]) => `<button type="button" class="${density() === id ? 'on' : ''}" data-dens-set="${id}" aria-pressed="${density() === id}">${n}</button>`).join('')}
+      </div>
+      <h3>Разделы</h3>
+      <p class="hint">Снимите отметку с того, чем не пользуетесь на этом устройстве: раздел пропадёт из меню и палитры. Данные остаются, раздел можно вернуть.</p>
+      <div class="check-grid" id="hide-views">
+        ${HIDEABLE().map(([id, n]) => `<label class="check-row"><input type="checkbox" data-hide="${id}" ${hidden(id) ? '' : 'checked'}> ${n}</label>`).join('')}
+      </div>
       <h3>Картинки разделов</h3>
       <p class="hint">В теме «Оушен-драйв» у выбранного раздела в боковой панели — картинка: предмет (небоскрёбы, пепельница, блокнот…) или лицо девушки с этой страницы.</p>
       <div class="seg size-seg" id="plates-seg" role="group" aria-label="Картинки разделов">
@@ -1777,8 +1813,10 @@ import { mdEdit, mdIndent } from './md-edit.js';
       </form>
       <div id="tpl-list">${templateRows()}</div>
       <h3>Экспорт работы</h3>
-      <p class="hint">Текущая работа в файл .md: задачи по спискам и заметки.</p>
-      <div class="sheet-foot"><button class="btn" id="md-space">Скачать работу в .md</button></div>`,
+      <p class="hint">Текущая работа в файл .md: задачи по спискам и заметки. В CSV для Excel и Google Таблиц: все задачи текущей работы, время — по всем работам.</p>
+      <div class="sheet-foot"><button class="btn" id="md-space">Скачать работу в .md</button>
+        <button class="btn" id="csv-tasks">Задачи в CSV</button>
+        <button class="btn" id="csv-time">Время в CSV</button></div>`,
     (sh) => {
 
 
@@ -1797,6 +1835,26 @@ import { mdEdit, mdIndent } from './md-edit.js';
         if (!b) return;
         setPlates(b.dataset.platesSet);
         $$('[data-plates-set]', sh).forEach((x) => { const on = x === b; x.classList.toggle('on', on); x.setAttribute('aria-pressed', String(on)); });
+      });
+      $('#dens-seg', sh).addEventListener('click', (e) => {
+        const b = e.target.closest('[data-dens-set]');
+        if (!b) return;
+        if (b.dataset.densSet === 'normal') delete MS.cfg.density; else MS.cfg.density = b.dataset.densSet;
+        S.saveCfg();
+        $$('[data-dens-set]', sh).forEach((x) => { const on = x === b; x.classList.toggle('on', on); x.setAttribute('aria-pressed', String(on)); });
+        renderMain();
+      });
+      $('#hide-views', sh).addEventListener('change', (e) => {
+        const box = e.target.closest('[data-hide]');
+        if (!box) return;
+        const set = new Set(Array.isArray(MS.cfg.hidden) ? MS.cfg.hidden : []);
+        if (box.checked) set.delete(box.dataset.hide); else set.add(box.dataset.hide);
+        if (set.size) MS.cfg.hidden = [...set]; else delete MS.cfg.hidden;
+        S.saveCfg();
+        // Открытый сейчас раздел убрали — возвращаемся к задачам; убрали сейф, когда он открыт, — к первому спейсу.
+        if (hidden(view)) view = 'tasks';
+        if (hidden('vault') && isVault() && S.spaces()[0]) { lockVault(); MS.cfg.space = S.spaces()[0].id; S.saveCfg(); }
+        render();
       });
       $('#size-seg', sh).addEventListener('click', (e) => {
         const b = e.target.closest('[data-size-set]');
@@ -1873,6 +1931,12 @@ import { mdEdit, mdIndent } from './md-edit.js';
         toast('Шаблон сохранён');
         settingsSheet();
       });
+      $('#csv-tasks', sh).addEventListener('click', () => {
+        const doc = cur();
+        if (!doc || isVault()) { toast('Откройте работу: задачи сейфа в CSV не выгружаются'); return; }
+        download(`${doc.name} — задачи.csv`, F().tasksCsv(doc), 'text/csv;charset=utf-8');
+      });
+      $('#csv-time', sh).addEventListener('click', () => download('MSync — время.csv', F().timeCsv(S.spaces()), 'text/csv;charset=utf-8'));
       $('#md-space', sh).addEventListener('click', () => {
         const doc = cur();
         if (!doc) { toast('Откройте работу'); return; }
@@ -2100,6 +2164,19 @@ import { mdEdit, mdIndent } from './md-edit.js';
       ['Удалить', () => removeItem(id, 'Задача удалена'), 'danger'],
     ].filter(Boolean);
   }
+  // Меню «Вид списка»: стиль отметок и плотность только этого списка. Текущий выбор отмечен галочкой.
+  function listViewItems(doc, id) {
+    const l = doc && doc.items[id];
+    if (!l || l.type !== 'list') return null;
+    const set = (k, v, msg) => () => { if (v) l[k] = v; else delete l[k]; S.put(doc, l); render(); toast(msg); };
+    const on = (yes, name) => (yes ? '✓ ' : '') + name;
+    return [
+      ...LIST_STYLES.map(([k, n]) => [on((l.style || '') === k, n), set('style', k, 'Вид списка: ' + n.toLowerCase())]),
+      '-',
+      [on(!l.density, 'Плотность как в настройках'), set('density', '', 'Плотность списка как в настройках')],
+      ...DENSITIES.map(([k, n]) => [on(l.density === k, n), set('density', k, 'Плотность списка: ' + n.toLowerCase())]),
+    ];
+  }
   let ctxList = null, ctxFrom = null;
   const ctxOpen = () => !$('#ctx').hidden;
   function openCtx(x, y, items, from) {
@@ -2165,7 +2242,13 @@ import { mdEdit, mdIndent } from './md-edit.js';
     // Список меняет размер и после отрисовки (тема сужает колонку, подгружаются обложки, переносятся строки):
     // перепроверяем картинку в углу при каждом изменении размера содержимого.
     if ('ResizeObserver' in window) new ResizeObserver(() => cornerArt()).observe($('#content'));
-    document.addEventListener('scroll', () => closeCtx(false), true);
+    // Меню закрывается, когда прокрутка сдвигает то, откуда его открыли. Прокрутка в другом месте
+    // (например, в окне настроек, которое очищается после закрытия) меню не трогает.
+    document.addEventListener('scroll', (e) => {
+      if (!ctxOpen()) return;
+      const t = e.target;
+      if (t === document || !ctxFrom || !t.contains || t.contains(ctxFrom)) closeCtx(false);
+    }, true);
   }
 
   // ---------- стрелки: следующая и предыдущая запись ----------
@@ -2224,13 +2307,13 @@ import { mdEdit, mdIndent } from './md-edit.js';
     add('Действия', 'Новая задача', newTask, 'N');
     add('Действия', 'Новая заметка', () => { if (view !== 'notes') { view = 'notes'; render(); } noteSheet(); });
     add('Действия', 'Синхронизировать', () => $('[data-act="sync"]').click());
-    add('Действия', MS.time.running() ? 'Остановить учёт времени' : 'Начать учёт времени', () => $('[data-act="timer"]').click());
+    if (!hidden('timer') || MS.time.running()) add('Действия', MS.time.running() ? 'Остановить учёт времени' : 'Начать учёт времени', toggleTimer);
     add('Действия', 'Новый спейс', () => $('[data-act="new-space"]').click());
     add('Действия', 'Настройки', () => $('[data-act="settings"]').click());
     add('Действия', 'Горячие клавиши', keysSheet, '?');
-    VIEWS.forEach(([id, name]) => add('Разделы', name, () => { query = ''; $('#search').value = ''; view = id; render(); }));
+    shownViews().forEach(([id, name]) => add('Разделы', name, () => { query = ''; $('#search').value = ''; view = id; render(); }));
     S.spaces().forEach((d) => add('Спейсы', d.name, () => $(`[data-space="${CSS.escape(d.id)}"]`).click()));
-    add('Спейсы', 'Сейф', () => $(`[data-space="${MS.VAULT}"]`).click());
+    if (!hidden('vault')) add('Спейсы', 'Сейф', () => $(`[data-space="${MS.VAULT}"]`).click());
     THEMES.forEach(([id, name]) => add('Темы', 'Тема: ' + name, () => { setTheme(id); toast('Тема: ' + name); }));
     // Записи текущего спейса появляются, когда начинаешь печатать.
     const doc = cur();
@@ -2343,10 +2426,67 @@ import { mdEdit, mdIndent } from './md-edit.js';
     setTimeout(() => URL.revokeObjectURL(a.href), 1000);
   }
 
+  // ---------- учёт времени ----------
+  function toggleTimer() {
+    if (MS.time.running()) {
+      const done = MS.time.stop();
+      toast(done ? `Записано: ${done.minutes} мин` : 'Слишком коротко, не записано');
+    } else if (isVault()) {
+      toast('Учёт времени не ведётся в сейфе');
+    } else {
+      MS.time.start(MS.cfg.space);
+      toast('Учёт времени запущен');
+    }
+    renderSide();
+    showTimer();
+  }
+  // Идущий таймер виден всегда: пилюля в шапке с живым временем и точкой цвета спейса,
+  // время в заголовке вкладки. Нажатие на пилюлю останавливает учёт и записывает время.
+  // Больше 8 часов — пилюля краснеет и один раз спрашивает, не забыли ли остановить.
+  const LONG_MS = 8 * 3600e3;
+  let timerTick = 0, longWarned = false;
+  const clock = (ms, secs) => {
+    const s = Math.max(0, Math.floor(ms / 1000)), h = Math.floor(s / 3600), m = Math.floor(s / 60) % 60;
+    return secs ? `${h ? h + ':' + pad(m) : m}:${pad(s % 60)}` : `${h}:${pad(m)}`;
+  };
+  function showTimer() {
+    const r = MS.time.running();
+    const pill = $('#timer-pill');
+    if (!r) {
+      pill.hidden = true; pill.replaceChildren();
+      document.title = 'MSync';
+      clearInterval(timerTick); timerTick = 0; longWarned = false;
+      return;
+    }
+    const d = S.doc(r.space);
+    if (!pill.firstChild) pill.innerHTML = `<span class="tp-dot" aria-hidden="true"></span><span class="tp-time"></span><span class="tp-space"></span><span class="tp-stop" aria-hidden="true">${icon('stop', 14)}<span class="tp-stop-t">Стоп</span></span>`;
+    pill.hidden = false;
+    pill.style.setProperty('--sc', d ? d.color : MS.COLORS[0]);
+    $('.tp-space', pill).textContent = d && d.id !== MS.cfg.space ? d.name : '';
+    tickTimer();
+    if (!timerTick) timerTick = setInterval(tickTimer, 1000);
+  }
+  function tickTimer() {
+    const r = MS.time.running();
+    const pill = $('#timer-pill');
+    if (!r || pill.hidden) return;
+    const ms = Date.now() - r.start, d = S.doc(r.space);
+    const long = ms > LONG_MS;
+    $('.tp-time', pill).textContent = clock(ms, true);
+    pill.classList.toggle('long', long);
+    const label = `Идёт учёт времени${d ? ` в «${d.name}»` : ''}: ${clock(ms, true)}. Нажмите, чтобы остановить и записать`;
+    pill.title = label; pill.setAttribute('aria-label', label);
+    document.title = `● ${clock(ms)} — MSync`;
+    if (long && !longWarned) { longWarned = true; toast('Учёт времени идёт больше 8 часов. Не забыли остановить?'); }
+  }
+
   // ---------- события ----------
   function bind() {
     $('#search-ico').innerHTML = icon('search', 16);
 
+    $('#timer-pill').addEventListener('click', toggleTimer);
+    // Таймер запустили или остановили в другой вкладке: показываем сразу, без перезагрузки.
+    window.addEventListener('storage', (e) => { if (e.key === 'ms:timer') { renderSide(); showTimer(); } });
     $('.sidebar').addEventListener('click', (e) => {
       const ed = e.target.closest('[data-edit-space]');
       if (ed) { spaceSheet(ed.dataset.editSpace); return; }
@@ -2374,7 +2514,7 @@ import { mdEdit, mdIndent } from './md-edit.js';
       if (act.dataset.act === 'new-space') spaceSheet();
       if (act.dataset.act === 'more-views') {
         const r = act.getBoundingClientRect();
-        openCtx(r.left, r.top - 8, VIEWS.filter(([id]) => MORE_VIEWS.includes(id))
+        openCtx(r.left, r.top - 8, shownViews().filter(([id]) => MORE_VIEWS.includes(id))
           .map(([id, name]) => [name, () => { if (noteWide()) setNoteWide(false); view = id; query = ''; $('#search').value = ''; render(); }]), act);
       }
       if (act.dataset.act === 'sync') { if (MS.sync.configured()) MS.sync.now(); else settingsSheet(); }
@@ -2383,18 +2523,7 @@ import { mdEdit, mdIndent } from './md-edit.js';
       if (act.dataset.act === 'vault-overwrite') {
         if (confirm('Записать сейф этого устройства на GitHub поверх? Записи сейфа с GitHub пропадут, если их нет здесь.')) fixVault(act.closest('form'), null);
       }
-      if (act.dataset.act === 'timer') {
-        if (MS.time.running()) {
-          const done = MS.time.stop();
-          toast(done ? `Записано: ${done.minutes} мин` : 'Слишком коротко, не записано');
-        } else if (isVault()) {
-          toast('Учёт времени не ведётся в сейфе');
-        } else {
-          MS.time.start(MS.cfg.space);
-          toast('Учёт времени запущен');
-        }
-        renderSide();
-      }
+      if (act.dataset.act === 'timer') toggleTimer();
     });
 
     // Поиск перерисовывает колонку не на каждую букву, а через 150 мс после последней.
@@ -2505,6 +2634,10 @@ import { mdEdit, mdIndent } from './md-edit.js';
         } else if (a === 'go-cal') {
           view = 'calendar';
           render();
+        } else if (a === 'list-view') {
+          const items = listViewItems(doc, act.dataset.id);
+          const r = act.getBoundingClientRect();
+          if (items) openCtx(r.left, r.bottom + 4, items, act);
         } else if (a === 'del-list') {
           const id = act.dataset.id;
           const inside = tasksOf(doc).filter((t) => t.listId === id);
@@ -2780,6 +2913,7 @@ import { mdEdit, mdIndent } from './md-edit.js';
   F().scrubPurgedBackups();
   bind();
   render();
+  showTimer();
   MS.sync.now();
   if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
     navigator.serviceWorker.register('sw.js').catch(() => {});

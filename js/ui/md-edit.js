@@ -185,12 +185,37 @@ function applyFence(v, s, e) {
   return { from, to, text: '```\n' + body + '\n```', sel: [from + 4, from + 4 + body.length] };
 }
 
+// Таблица. Выделены строки с табуляцией (скопировали из Excel или Google Таблиц) — они становятся таблицей,
+// первая строка — шапкой. Иначе под текущей строкой встаёт заготовка, «Колонка 1» выделена: можно сразу печатать.
+const TABLE_TPL = '| Колонка 1 | Колонка 2 | Колонка 3 |\n| --- | --- | --- |\n|  |  |  |';
+function applyTable(v, s, e) {
+  if (s !== e) {
+    const [from, to] = lineRange(v, s, e);
+    const rows = v.slice(from, to).split('\n').filter((l) => l.trim());
+    if (rows.length && rows.every((l) => l.includes('\t'))) {
+      const cells = rows.map((l) => l.split('\t').map((c) => c.trim().replace(/\|/g, '\\|')));
+      const n = Math.max(...cells.map((r) => r.length));
+      const line = (r) => '| ' + Array.from({ length: n }, (_, i) => r[i] || '').join(' | ') + ' |';
+      const text = [line(cells[0]), '|' + ' --- |'.repeat(n), ...cells.slice(1).map(line)].join('\n');
+      return { from, to, text, sel: [from, from + text.length] };
+    }
+  }
+  const ls = lineStart(v, e), le = lineEnd(v, e);
+  const filled = v.slice(ls, le).trim() !== '';
+  const lead = filled ? '\n\n' : '';
+  const from = filled ? le : ls;
+  const text = lead + TABLE_TPL + (le === v.length ? '\n' : '');
+  const start = from + lead.length + 2;
+  return { from, to: le, text, sel: [start, start + 'Колонка 1'.length] };
+}
+
 // Правка для кнопки панели: { from, to, text, sel } или null, если менять нечего.
 export function mdEdit(kind, v, s, e) {
   if (LINE[kind]) return applyLine(kind, v, s, e);
   if (WRAP[kind]) return applyWrap(kind, v, s, e);
   if (kind === 'hr') return applyHr(v, s, e);
   if (kind === 'fence') return applyFence(v, s, e);
+  if (kind === 'table') return applyTable(v, s, e);
   return null;
 }
 
