@@ -53,6 +53,9 @@ import { mdEdit, mdIndent } from './md-edit.js';
     quote: '<path d="M10 11h-4a1 1 0 0 1 -1 -1v-3a1 1 0 0 1 1 -1h3a1 1 0 0 1 1 1v6c0 2.667 -1.333 4.333 -4 5"/><path d="M19 11h-4a1 1 0 0 1 -1 -1v-3a1 1 0 0 1 1 -1h3a1 1 0 0 1 1 1v6c0 2.667 -1.333 4.333 -4 5"/>', // quote
     hr: '<path d="M3 12l0 .01"/><path d="M7 12l10 0"/><path d="M21 12l0 .01"/>', // separator
     code: '<path d="M7 8l-4 4l4 4"/><path d="M17 8l4 4l-4 4"/><path d="M14 4l-4 16"/>', // code
+    filter: '<path d="M4 4h16v2.172a2 2 0 0 1 -.586 1.414l-4.414 4.414v7l-6 2v-8.5l-4.48 -4.928a2 2 0 0 1 -.52 -1.345v-2.227z"/>', // filter
+    up: '<path d="M6 15l6 -6l6 6"/>', // chevron-up
+    down: '<path d="M6 9l6 6l6 -6"/>', // chevron-down
     table: '<path d="M3 5a2 2 0 0 1 2 -2h14a2 2 0 0 1 2 2v14a2 2 0 0 1 -2 2h-14a2 2 0 0 1 -2 -2v-14z"/><path d="M3 10h18"/><path d="M10 3v18"/>', // table
     listview: '<path d="M13 5h8"/><path d="M13 9h5"/><path d="M13 15h8"/><path d="M13 19h5"/><path d="M3 4m0 1a1 1 0 0 1 1 -1h4a1 1 0 0 1 1 1v4a1 1 0 0 1 -1 1h-4a1 1 0 0 1 -1 -1z"/><path d="M3 14m0 1a1 1 0 0 1 1 -1h4a1 1 0 0 1 1 1v4a1 1 0 0 1 -1 1h-4a1 1 0 0 1 -1 -1z"/>', // list-details
     stop: '<path d="M5 5m0 2a2 2 0 0 1 2 -2h10a2 2 0 0 1 2 2v10a2 2 0 0 1 -2 2h-10a2 2 0 0 1 -2 -2z"/>', // player-stop
@@ -190,6 +193,10 @@ import { mdEdit, mdIndent } from './md-edit.js';
     const sk = (query ? 'search' : view) + '|' + MS.cfg.space;
     if (selKey !== sk) { sel.clear(); selAnchor = null; selKey = sk; }
     c.className = 'content view-' + (query ? 'search' : view);
+    // Доска с четырьмя и больше колонками шире обычной колонки контента (шапка раздвигается вместе с ней).
+    const boardN = view === 'board' && !query && doc && !isVault() ? F().boardCols(doc).length : 0;
+    $('.main').classList.toggle('board-wide', boardN > 3);
+    if (boardN > 3) $('.main').style.setProperty('--board-cols', boardN); else $('.main').style.removeProperty('--board-cols');
     // Смена раздела или спейса: новый экран проявляется (стили есть только у тем «Пастель» и «Графит», material*).
     const vkey = (query ? 'search' : view) + '|' + MS.cfg.space;
     if (shownView !== null && shownView !== vkey) {
@@ -254,6 +261,8 @@ import { mdEdit, mdIndent } from './md-edit.js';
     else if (t.plan && !t.done && t.plan <= today()) meta.push('<span class="chip now">на сегодня</span>');
     const open = expanded.has(t.id) && dens !== 'compact';
     if (dens !== 'compact') {
+      // Задача в колонке доски вида «в работе» — чип с названием колонки (цвет колонки, если задан).
+      if (opts.col) meta.push(`<span class="chip doing" ${opts.col.color ? `style="--cc:${opts.col.color}"` : ''}>${esc(opts.col.name)}</span>`);
       if (subs.length) meta.push(`<button class="chip chip-btn ${open ? 'open' : ''}" data-act="expand" aria-expanded="${open}" aria-label="${open ? 'Скрыть шаги' : 'Показать шаги'}">${icon('right', 12)}${subs.filter((s) => s.d).length}/${subs.length}</button>`);
       if (t.repeat && !t.done) meta.push(`<span class="chip quiet" title="Повтор">↻ ${esc((F().REPEATS.find(([v]) => v === t.repeat) || [, ''])[1])}</span>`);
       if (t.note && dens !== 'detailed') meta.push(`<span class="chip quiet">заметка</span>`);
@@ -298,6 +307,8 @@ import { mdEdit, mdIndent } from './md-edit.js';
     const rows = openIn(doc, l.id);
     const style = LIST_STYLES.some(([k]) => k && k === l.style) ? l.style : '';
     const dens = DENSITIES.some(([k]) => k === l.density) ? l.density : '';
+    const cols = F().boardCols(doc);
+    const doingCol = (t) => { const c = cols.find((x) => x.id === F().statusOf(t, cols)); return c && c.kind === 'doing' ? c : null; };
     const late = l.date && l.date < today() && rows.length;
     return `
       <section class="list" data-list="${esc(l.id)}">
@@ -311,7 +322,7 @@ import { mdEdit, mdIndent } from './md-edit.js';
           <button class="icon-btn" data-act="list-view" data-id="${esc(l.id)}" aria-haspopup="menu" aria-label="Вид списка «${esc(l.name)}»" title="Вид списка">${icon('listview', 16)}</button>
           ${canDelete ? `<button class="icon-btn" data-act="del-list" data-id="${esc(l.id)}" aria-label="Удалить список" title="Удалить список">${icon('trash', 16)}</button>` : ''}
         </header>
-        <ul class="tasks ${style ? 'style-' + style : ''}">${rows.map((t, i) => taskRow(t, { style, n: i + 1, density: dens })).join('')}</ul>
+        <ul class="tasks ${style ? 'style-' + style : ''}">${rows.map((t, i) => taskRow(t, { style, n: i + 1, density: dens, col: doingCol(t) })).join('')}</ul>
         <form class="add" data-add="${esc(l.id)}">
           <span class="add-plus">${icon('plus', 16)}</span>
           <input name="title" placeholder="Новая задача" autocomplete="off" aria-label="Новая задача в списке ${esc(l.name)}">
@@ -447,7 +458,7 @@ import { mdEdit, mdIndent } from './md-edit.js';
       const doc = cur();
       const t = doc && doc.items[card.dataset.id];
       if (!t) { render(); return; }
-      if (F().statusOf(t) !== to) {
+      if (F().statusOf(t, F().boardCols(doc)) !== to) {
         if (to === 'done') { F().completeTask(doc, t); toast('Готово. Завтра задача уйдёт с доски в «Сделано»'); }
         else F().setStatus(doc, t, to);
       }
@@ -551,13 +562,44 @@ import { mdEdit, mdIndent } from './md-edit.js';
 
   // Доска — то, что в работе сейчас. В «Готово» только закрытое сегодня: на следующий день задачи уходят
   // с доски, а все закрытые хранятся в «Сделано» (туда ведёт ссылка под колонкой).
-  // Сколько задач «В работе» ещё нормально; больше — колонка подсвечивается: лучше закончить начатое.
-  const WIP_LIMIT = 3;
+  // Лимит задач у каждой колонки свой (у стандартной «В работе» — 3): больше — колонка подсвечивается.
+  // Фильтр доски этого спейса на этом устройстве: '' — все задачи, 'list:<id>' — один список, 'tag:<имя>' — тег.
+  function boardScope(doc) {
+    const s = (MS.cfg.boardScope || {})[doc.id] || '';
+    if (s.startsWith('list:') && !listsOf(doc).some((l) => 'list:' + l.id === s)) return '';
+    return s;
+  }
+  function scopeLabel(doc, s) {
+    if (s.startsWith('list:')) return (listsOf(doc).find((l) => 'list:' + l.id === s) || {}).name || 'Все задачи';
+    if (s.startsWith('tag:')) return '#' + s.slice(4);
+    return 'Все задачи';
+  }
+  function setBoardScope(doc, s) {
+    const m = { ...(MS.cfg.boardScope || {}) };
+    if (s) m[doc.id] = s; else delete m[doc.id];
+    if (Object.keys(m).length) MS.cfg.boardScope = m; else delete MS.cfg.boardScope;
+    S.saveCfg();
+    render();
+  }
+  function scopeItems(doc) {
+    const cur0 = boardScope(doc);
+    const on = (s, name) => (cur0 === s ? '✓ ' : '') + name;
+    const tags = [...new Set(tasksOf(doc).flatMap((t) => F().tagsOf((t.title || '') + ' ' + (t.note || ''))))].sort((a, b) => a.localeCompare(b, 'ru'));
+    return [
+      [on('', 'Все задачи'), () => setBoardScope(doc, '')],
+      ...(listsOf(doc).length > 1 ? ['-', ...listsOf(doc).map((l) => [on('list:' + l.id, 'Список «' + l.name + '»'), () => setBoardScope(doc, 'list:' + l.id)])] : []),
+      ...(tags.length ? ['-', ...tags.slice(0, 30).map((g) => [on('tag:' + g, '#' + g), () => setBoardScope(doc, 'tag:' + g)])] : []),
+    ];
+  }
+
   function boardView(doc) {
-    const all = tasksOf(doc);
+    const cols = F().boardCols(doc);
+    const scope = boardScope(doc);
+    const all = F().boardTasks(doc, scope);
+    const stOf = (t) => F().statusOf(t, cols);
     const dayStart = new Date().setHours(0, 0, 0, 0);
     const doneToday = (t) => (t.doneAt || 0) >= dayStart;
-    const olderDone = all.filter((t) => F().statusOf(t) === 'done' && !doneToday(t)).length;
+    const olderDone = all.filter((t) => stOf(t) === 'done' && !doneToday(t)).length;
     const lists = listsOf(doc), listName = Object.fromEntries(lists.map((l) => [l.id, l.name]));
     // Порядок на доске свой (boardOrder, задаётся перетаскиванием); у ещё не переставленных — порядок списка.
     const bo = (t) => (t.boardOrder != null ? t.boardOrder : 1e6 + (t.order || 0));
@@ -570,23 +612,176 @@ import { mdEdit, mdIndent } from './md-edit.js';
       if (lists.length > 1 && listName[t.listId]) m.push(`<span class="chip quiet">${esc(listName[t.listId])}</span>`);
       return m.length ? `<div class="t-meta">${m.join('')}</div>` : '';
     };
-    return `<div class="board">${F().STATUSES.map(([st, name]) => {
-      const S = F().STATUSES, i = S.findIndex(([s]) => s === st);
-      const isDone = st === 'done';
-      const rows = all.filter((t) => F().statusOf(t) === st && (!isDone || doneToday(t)))
+    // Куда перенести карточку. До трёх колонок — переключатель со всеми колонками. Больше — «‹ колонка ›»:
+    // стрелки переносят в соседнюю, нажатие на название открывает список всех колонок.
+    const mover = (i) => {
+      if (cols.length <= 3) {
+        return `<div class="status-seg" role="group" aria-label="Колонка задачи">
+          ${cols.map((c, j) => `<button type="button" data-act="move-status" data-to="${esc(c.id)}" class="${j === i ? 'on' : ''}" aria-pressed="${j === i}" ${j === i ? 'disabled' : ''}>${esc(c.name)}</button>`).join('')}
+        </div>`;
+      }
+      const prev = cols[i - 1], next = cols[i + 1];
+      return `<div class="status-seg stepper" role="group" aria-label="Колонка задачи">
+          <button type="button" data-act="move-status" data-to="${prev ? esc(prev.id) : ''}" ${prev ? `aria-label="В «${esc(prev.name)}»" title="В «${esc(prev.name)}»"` : 'disabled aria-label="Первая колонка"'}>${icon('left', 14)}</button>
+          <button type="button" class="on" data-act="move-menu" aria-haspopup="menu" aria-label="Колонка «${esc(cols[i].name)}». Перенести в другую" title="Перенести в другую колонку">${esc(cols[i].name)}</button>
+          <button type="button" data-act="move-status" data-to="${next ? esc(next.id) : ''}" ${next ? `aria-label="В «${esc(next.name)}»" title="В «${esc(next.name)}»"` : 'disabled aria-label="Последняя колонка"'}>${icon('right', 14)}</button>
+        </div>`;
+    };
+    const bar = `<div class="board-bar">
+        <button type="button" class="board-scope ${scope ? 'on' : ''}" data-act="board-scope" aria-haspopup="menu" title="Какие задачи показывать на доске">${icon('filter', 15)}<span>${esc(scopeLabel(doc, scope))}</span>${icon('down', 14)}</button>
+        <button type="button" class="board-setup" data-act="board-setup" title="Колонки доски, лимиты, шаблоны">${icon('gear', 15)}<span>Колонки</span></button>
+      </div>`;
+    return bar + `<div class="board" style="--cols:${cols.length}">${cols.map((c, i) => {
+      const isDone = c.kind === 'done';
+      const rows = all.filter((t) => stOf(t) === c.id && (!isDone || doneToday(t)))
         .sort((a, b) => (isDone ? (b.doneAt || 0) - (a.doneAt || 0) : bo(a) - bo(b)));
-      const over = st === 'doing' && rows.length > WIP_LIMIT;
-      return `<section class="col ${over ? 'over' : ''}" data-status="${st}"><header class="list-head"><h3>${isDone ? 'Готово сегодня' : name}</h3><span class="count">${rows.length}</span></header>
-        ${over ? `<p class="wip-note">Больше ${WIP_LIMIT} в работе — закончи начатое</p>` : ''}
+      const over = c.limit > 0 && rows.length > c.limit;
+      const head = isDone && c.name === 'Готово' ? 'Готово сегодня' : c.name;
+      return `<section class="col ${over ? 'over' : ''}" data-status="${esc(c.id)}"${c.color ? ` style="--cc:${c.color}"` : ''}><header class="list-head">${c.color ? '<span class="col-dot" aria-hidden="true"></span>' : ''}<h3${isDone ? ' title="Выполненные сегодня. Остальные — в «Сделано»"' : ''}>${esc(head)}</h3><span class="count">${rows.length}${c.limit ? `<span class="lim" title="Лимит колонки">/${c.limit}</span>` : ''}</span></header>
+        ${over ? `<p class="wip-note">${c.kind === 'doing' ? `Больше ${c.limit} в работе — закончи начатое` : `Больше ${c.limit} в колонке`}</p>` : ''}
         <ul class="cards">${rows.map((t) => `
           <li class="card" data-id="${esc(t.id)}">
             <button class="t-body" data-act="open">${esc(t.title)}</button>
             ${cardMeta(t)}
-            <div class="status-seg" role="group" aria-label="Статус задачи">
-              ${S.map(([to, name]) => `<button type="button" data-act="move-status" data-to="${to}" class="${to === st ? 'on' : ''}" aria-pressed="${to === st}" ${to === st ? 'disabled' : ''}>${name}</button>`).join('')}
-            </div>
+            ${mover(i)}
           </li>`).join('')}</ul>${isDone && olderDone ? `<button type="button" class="board-more" data-act="open-journal">Ещё ${olderDone} в «Сделано»</button>` : ''}</section>`;
     }).join('')}</div>`;
+  }
+
+  // ---------- колонки доски: окно настройки ----------
+  // Правки идут в черновик и применяются по «Сохранить». map — куда переходят задачи из колонок,
+  // которых больше нет (после шаблона — по месту колонки); без записи в map — в первую колонку.
+  const COLOR_NAMES = ['синий', 'бирюзовый', 'оранжевый', 'малиновый', 'зелёный', 'фиолетовый', 'голубой'];
+  const colorName = (c) => (c ? COLOR_NAMES[MS.COLORS.indexOf(c)] || c : 'без цвета');
+  function boardSheet(doc) {
+    if (!doc || isVault()) return;
+    const saved = F().boardCols(doc);
+    let draft = saved.map((c) => ({ ...c }));
+    let map = Object.fromEntries(saved.map((c) => [c.id, c.id]));
+    const counts = {};
+    tasksOf(doc).forEach((t) => { if (!t.done) { const st = F().statusOf(t, saved); counts[st] = (counts[st] || 0) + 1; } });
+    // Сколько открытых задач сейчас в колонке черновика: из всех сохранённых колонок, что ведут в неё.
+    const countOf = (id) => Object.entries(map).reduce((n, [from, to]) => n + (to === id ? counts[from] || 0 : 0), 0);
+    const rowHtml = (c, i) => {
+      const done = c.kind === 'done';
+      const n = done ? 0 : countOf(c.id);
+      return `<li class="ce-row ${done ? 'ce-done' : ''}" data-i="${i}" style="${c.color ? `--cc:${c.color}` : ''}">
+        <button type="button" class="ce-dot ${c.color ? '' : 'none'}" data-ce="color" aria-expanded="false" aria-label="Цвет колонки «${esc(c.name)}»: ${colorName(c.color)}. Сменить"></button>
+        <input class="ce-name" data-ce="name" value="${esc(c.name)}" maxlength="40" aria-label="Название колонки ${i + 1}">
+        ${done ? '<span class="ce-note">сюда — выполненные</span>' : `
+        <select class="ce-kind" data-ce="kind" aria-label="Вид колонки «${esc(c.name)}»"><option value="todo"${c.kind === 'todo' ? ' selected' : ''}>Обычная</option><option value="doing"${c.kind === 'doing' ? ' selected' : ''}>В работе</option></select>
+        <input class="ce-limit" data-ce="limit" type="number" min="0" max="99" inputmode="numeric" value="${c.limit || ''}" placeholder="—" aria-label="Лимит задач в колонке «${esc(c.name)}», пусто — без лимита" title="Лимит задач, пусто — без лимита">
+        <span class="ce-btns">
+          <button type="button" class="icon-btn" data-ce="up" ${i === 0 ? 'disabled' : ''} aria-label="Левее на доске">${icon('up', 16)}</button>
+          <button type="button" class="icon-btn" data-ce="down" ${i >= draft.length - 2 ? 'disabled' : ''} aria-label="Правее на доске">${icon('down', 16)}</button>
+          <button type="button" class="icon-btn" data-ce="del" ${draft.length <= 2 ? 'disabled' : ''} aria-label="Удалить колонку «${esc(c.name)}»${n ? `: задачи (${n}) перейдут в первую` : ''}">${icon('trash', 16)}</button>
+        </span>`}
+        ${n ? `<span class="ce-count">задач: ${n}</span>` : ''}
+        <div class="swatches ce-swatches" hidden>${['', ...MS.COLORS].map((col) => `<button type="button" class="swatch ${col ? '' : 'none'} ${col === c.color ? 'on' : ''}" data-ce-color="${col}" style="--c:${col || 'transparent'}" aria-label="${col ? colorName(col) : 'Без цвета'}" aria-pressed="${col === c.color}"></button>`).join('')}</div>
+      </li>`;
+    };
+    const tplsHtml = () => F().boardTemplates().map((t) => `
+      <div class="be-tpl">
+        <button type="button" class="be-tpl-use" data-tpl="${esc(t.name)}"><b>${esc(t.name)}</b><span>${t.cols.map((c) => esc(c.name)).join(' → ')}</span></button>
+        ${t.builtin ? '' : `<button type="button" class="icon-btn be-tpl-x" data-tpl-x="${esc(t.name)}" aria-label="Удалить шаблон «${esc(t.name)}»">${icon('x', 14)}</button>`}
+      </div>`).join('');
+    openSheet(`
+      <h2>Колонки доски</h2>
+      <p class="hint">Колонки — слева направо. «В работе» — задача видна с названием колонки и в списках; лимит подсвечивает колонку, когда задач больше. «${esc(draft[draft.length - 1].name)}» всегда последняя: туда уходят выполненные задачи.</p>
+      <ol class="ce-list" id="ce-list"></ol>
+      <button type="button" class="btn" id="ce-add">${icon('plus', 16)} Колонка</button>
+      <h3>Шаблоны</h3>
+      <p class="hint">Шаблон заменяет колонки, задачи встают по порядку: из второй колонки — во вторую. Применится по «Сохранить».</p>
+      <div class="be-tpls" id="be-tpls">${tplsHtml()}</div>
+      <div class="be-save">
+        <input id="be-tpl-name" placeholder="Название шаблона" maxlength="40" aria-label="Название шаблона">
+        <button type="button" class="btn" id="be-tpl-save">Сохранить как шаблон</button>
+      </div>
+      <div class="sheet-foot">
+        <button type="button" class="btn" id="ce-reset">Три колонки, как было</button>
+        <span class="grow"></span>
+        <button type="button" class="btn primary" id="ce-ok">Сохранить</button>
+      </div>`,
+    (sh) => {
+      const list = $('#ce-list', sh);
+      const paint = (focus) => {
+        list.innerHTML = draft.map(rowHtml).join('');
+        if (focus) { const [i, sel] = focus; const el = $(`[data-i="${i}"] ${sel}`, list); if (el) { el.focus(); if (el.select && sel === '.ce-name') el.select(); } }
+      };
+      paint();
+      const useCols = ({ cols, map: m }) => {
+        for (const k of Object.keys(map)) map[k] = m[map[k]] || cols[0].id;
+        draft = cols.map((c) => ({ ...c }));
+        paint();
+      };
+      list.addEventListener('input', (e) => {
+        const row = e.target.closest('[data-i]'); if (!row) return;
+        const c = draft[+row.dataset.i];
+        if (e.target.dataset.ce === 'name') c.name = e.target.value;
+        if (e.target.dataset.ce === 'limit') c.limit = Math.max(0, Math.min(99, Math.floor(+e.target.value || 0)));
+      });
+      list.addEventListener('change', (e) => {
+        const row = e.target.closest('[data-i]'); if (!row) return;
+        if (e.target.dataset.ce === 'kind') draft[+row.dataset.i].kind = e.target.value;
+      });
+      list.addEventListener('click', (e) => {
+        const row = e.target.closest('[data-i]'); if (!row) return;
+        const i = +row.dataset.i;
+        const sw = e.target.closest('[data-ce-color]');
+        if (sw) { draft[i].color = sw.dataset.ceColor; paint([i, '.ce-dot']); return; }
+        const b = e.target.closest('[data-ce]'); if (!b || b.disabled) return;
+        const k = b.dataset.ce;
+        if (k === 'color') {
+          const box = $('.ce-swatches', row);
+          box.hidden = !box.hidden;
+          b.setAttribute('aria-expanded', String(!box.hidden));
+          if (!box.hidden) $('.swatch.on', box)?.focus();
+        } else if (k === 'up' || k === 'down') {
+          const j = k === 'up' ? i - 1 : i + 1;
+          [draft[i], draft[j]] = [draft[j], draft[i]];
+          const dis = k === 'up' ? j === 0 : j >= draft.length - 2;
+          paint([j, `[data-ce="${dis ? (k === 'up' ? 'down' : 'up') : k}"]`]);
+        } else if (k === 'del') {
+          const gone = draft[i].id;
+          for (const key of Object.keys(map)) if (map[key] === gone) delete map[key];
+          draft.splice(i, 1);
+          paint([Math.min(i, draft.length - 2), '.ce-name']);
+        }
+      });
+      $('#ce-add', sh).addEventListener('click', () => {
+        draft.splice(draft.length - 1, 0, { id: 'c-' + MS.uid(), name: 'Новая колонка', kind: 'todo', color: '', limit: 0 });
+        paint([draft.length - 2, '.ce-name']);
+      });
+      $('#be-tpls', sh).addEventListener('click', (e) => {
+        const x = e.target.closest('[data-tpl-x]');
+        if (x) {
+          if (!confirm(`Удалить шаблон «${x.dataset.tplX}»? Он пропадёт на всех устройствах.`)) return;
+          F().removeBoardTemplate(x.dataset.tplX);
+          $('#be-tpls', sh).innerHTML = tplsHtml();
+          toast('Шаблон удалён');
+          return;
+        }
+        const b = e.target.closest('[data-tpl]'); if (!b) return;
+        const tpl = F().boardTemplates().find((t) => t.name === b.dataset.tpl);
+        if (!tpl) return;
+        useCols(F().templateCols(draft, tpl));
+        toast(`Шаблон «${tpl.name}»: проверьте и сохраните`);
+      });
+      $('#be-tpl-save', sh).addEventListener('click', () => {
+        const inp = $('#be-tpl-name', sh), name = inp.value.trim();
+        if (!name) { inp.focus(); toast('Назовите шаблон'); return; }
+        F().saveBoardTemplate(name, draft);
+        inp.value = '';
+        $('#be-tpls', sh).innerHTML = tplsHtml();
+        toast(`Шаблон «${name}» сохранён на всех устройствах`);
+      });
+      $('#ce-reset', sh).addEventListener('click', () => useCols(F().templateCols(draft, { cols: F().BOARD_DEFAULT })));
+      $('#ce-ok', sh).addEventListener('click', () => {
+        const moved = F().setBoardCols(doc, draft, map);
+        closeSheet();
+        toast(moved ? `Колонки сохранены. Задач перенесено: ${moved}` : 'Колонки сохранены');
+      });
+    }, render);
   }
 
   function tagsView(doc) {
@@ -2307,6 +2502,7 @@ import { mdEdit, mdIndent } from './md-edit.js';
     add('Действия', 'Новая задача', newTask, 'N');
     add('Действия', 'Новая заметка', () => { if (view !== 'notes') { view = 'notes'; render(); } noteSheet(); });
     add('Действия', 'Синхронизировать', () => $('[data-act="sync"]').click());
+    if (!isVault() && !hidden('board')) add('Действия', 'Колонки доски', () => boardSheet(cur()));
     if (!hidden('timer') || MS.time.running()) add('Действия', MS.time.running() ? 'Остановить учёт времени' : 'Начать учёт времени', toggleTimer);
     add('Действия', 'Новый спейс', () => $('[data-act="new-space"]').click());
     add('Действия', 'Настройки', () => $('[data-act="settings"]').click());
@@ -2562,6 +2758,12 @@ import { mdEdit, mdIndent } from './md-edit.js';
         const doc = cur();
         const li = act.closest('[data-id]');
         const a = act.dataset.act;
+        if (a === 'board-scope') {
+          const r = act.getBoundingClientRect();
+          openCtx(r.left, r.bottom + 4, scopeItems(doc), act);
+          return;
+        }
+        if (a === 'board-setup') { boardSheet(doc); return; }
         if (a === 'today-unplan') {
           const tdoc = S.doc(li.dataset.space), t = tdoc && tdoc.items[li.dataset.id];
           if (t) { F().togglePlan(tdoc, t, today()); render(); toast('Убрано из «Сегодня»', () => { F().togglePlan(tdoc, t, today()); render(); }); }
@@ -2579,7 +2781,20 @@ import { mdEdit, mdIndent } from './md-edit.js';
           }
           return;
         }
+        if (a === 'move-menu') {
+          const t = doc.items[li.dataset.id];
+          const cols = F().boardCols(doc), here = F().statusOf(t, cols);
+          const r = act.getBoundingClientRect();
+          openCtx(r.left, r.bottom + 4, cols.map((c) => [(c.id === here ? '✓ ' : '') + c.name, () => {
+            if (c.id === here) return;
+            if (c.id === 'done') { F().completeTask(doc, t); toast('Готово. Завтра задача уйдёт с доски в «Сделано»'); }
+            else F().setStatus(doc, t, c.id);
+            render();
+          }]), act);
+          return;
+        }
         if (a === 'move-status') {
+          if (!act.dataset.to) return;
           const t = doc.items[li.dataset.id];
           // В «Готово» — как отметить выполненной: у повторяющейся задачи появляется следующая.
           if (act.dataset.to === 'done') { F().completeTask(doc, t); render(); toast('Готово. Завтра задача уйдёт с доски в «Сделано»'); }

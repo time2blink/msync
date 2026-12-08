@@ -113,9 +113,125 @@ export function pinnedEverywhere() {
 
 // ---------- статусы (доска) ----------
 export const STATUSES = [['todo', 'Сделать'], ['doing', 'В работе'], ['done', 'Готово']];
-export function statusOf(t) {
-  if (t.done) return 'done'; // отмеченная задача всегда «готово», что бы ни стояло в статусе
-  return t.status && t.status !== 'done' ? t.status : 'todo';
+// Статус задачи — id колонки доски. Отмеченная задача всегда в «готово» ('done').
+// С колонками (cols) статус, которого на доске нет (колонку удалили), — первая колонка.
+export function statusOf(t, cols) {
+  if (t.done) return 'done';
+  const s = t.status && t.status !== 'done' ? t.status : 'todo';
+  if (!cols) return s;
+  return cols.some((c) => c.id === s && c.kind !== 'done') ? s : cols[0].id;
+}
+
+// ---------- колонки доски ----------
+// Колонки спейса — запись {id: 'board', type: 'board', cols: [...]} (записью, а не полем файла: см. store.js).
+// Колонка: id, name, color ('' — без цвета), limit (0 — без лимита), kind: 'todo' | 'doing' | 'done'.
+// «Готово» одна и всегда последняя, её id 'done': туда попадают отмеченные задачи. Без записи — три колонки.
+export const BOARD_ID = 'board';
+const DONE_COL = { id: 'done', name: 'Готово', kind: 'done', color: '', limit: 0 };
+export const BOARD_DEFAULT = [
+  { id: 'todo', name: 'Сделать', kind: 'todo', color: '', limit: 0 },
+  { id: 'doing', name: 'В работе', kind: 'doing', color: '', limit: 3 },
+  DONE_COL,
+];
+const COL_COLOR = /^#[0-9a-f]{6}$/i;
+function cleanCol(c, done) {
+  const name = String((c && c.name) || '').trim().slice(0, 40) || (done ? DONE_COL.name : 'Колонка');
+  const limit = Math.max(0, Math.min(99, Math.floor(+(c && c.limit) || 0)));
+  return {
+    id: done ? 'done' : String(c.id), name, kind: done ? 'done' : c.kind === 'doing' ? 'doing' : 'todo',
+    color: COL_COLOR.test(String(c && c.color)) ? c.color : '', limit: done ? 0 : limit,
+  };
+}
+// Колонки в рабочем виде: открытые по порядку (без повторов id, хотя бы одна) и «готово» в конце.
+export function normCols(cols) {
+  const seen = new Set();
+  const open = (Array.isArray(cols) ? cols : [])
+    .filter((c) => c && typeof c === 'object' && c.id && c.id !== 'done' && c.kind !== 'done' && !seen.has(String(c.id)) && seen.add(String(c.id)))
+    .map((c) => cleanCol(c, false));
+  const done = (Array.isArray(cols) ? cols : []).find((c) => c && (c.id === 'done' || c.kind === 'done'));
+  return [...(open.length ? open : BOARD_DEFAULT.slice(0, 2).map((c) => ({ ...c }))), cleanCol(done || DONE_COL, true)];
+}
+export function boardCols(doc) {
+  const b = doc && doc.items[BOARD_ID];
+  return normCols(b && b.type === 'board' && !b.deleted ? b.cols : BOARD_DEFAULT);
+}
+// Новые колонки доски. Задачи из колонок, которых больше нет, переходят:
+// map[старый id] → новый id (так переносит шаблон: по месту колонки), иначе в первую колонку.
+// Возвращает, сколько задач перенесено.
+export function setBoardCols(doc, cols, map = {}) {
+  const next = normCols(cols);
+  const ids = new Set(next.map((c) => c.id));
+  const prev = boardCols(doc);
+  let moved = 0;
+  for (const t of S().items(doc, 'task')) {
+    if (t.done) continue;
+    const s = statusOf(t, prev);
+    const to = ids.has(s) ? s : (map[s] && ids.has(map[s]) ? map[s] : next[0].id);
+    if (to !== (t.status || 'todo')) { t.status = to; S().put(doc, t); moved++; }
+  }
+  const same = JSON.stringify(next) === JSON.stringify(normCols(BOARD_DEFAULT));
+  const had = doc.items[BOARD_ID] && !doc.items[BOARD_ID].deleted;
+  // Три стандартные колонки — это и есть «без записи»: запись не заводим, а заведённую убираем.
+  if (same) { if (had) S().remove(doc, BOARD_ID, false, false); }
+  else S().put(doc, { id: BOARD_ID, type: 'board', cols: next });
+  return moved;
+}
+// Шаблон на доску: колонки получают новые id, задачи переходят по месту колонки
+// (вторая колонка → во вторую; если новых колонок меньше — в последнюю открытую).
+// prev — колонки, на место которых встаёт шаблон (в окне настройки — черновик). Возвращает {cols, map} для setBoardCols.
+export function templateCols(prev, tpl) {
+  const t = normCols((tpl.cols || []).map((c, i) => ({ ...c, id: 'tpl' + i }))); // у колонок шаблона нет id
+  const open = t.filter((c) => c.kind !== 'done').map((c, i) => ({ ...c, id: i === 0 ? 'todo' : i === 1 && c.kind === 'doing' ? 'doing' : 'c-' + MS.uid() }));
+  const map = {};
+  normCols(prev).filter((c) => c.kind !== 'done').forEach((c, i) => { map[c.id] = open[Math.min(i, open.length - 1)].id; });
+  return { cols: [...open, t[t.length - 1]], map };
+}
+export function applyBoardTemplate(doc, tpl) {
+  const { cols, map } = templateCols(boardCols(doc), tpl);
+  return setBoardCols(doc, cols, map);
+}
+// Шаблоны досок: встроенные и свои (записи {type: 'board-tpl'} в settings.json, общие для всех устройств).
+const tc = (name, kind = 'todo', limit = 0) => ({ name, kind, limit, color: '' });
+export const BOARD_TEMPLATES = [
+  { name: 'Простая', builtin: true, cols: [tc('Сделать'), tc('В работе', 'doing', 3), { ...tc('Готово', 'done') }] },
+  { name: 'Статьи', builtin: true, cols: [tc('Идеи'), tc('Пишу', 'doing', 2), tc('Редактура', 'doing'), { ...tc('Опубликовано', 'done') }] },
+  { name: 'Разработка', builtin: true, cols: [tc('Бэклог'), tc('В работе', 'doing', 3), tc('Проверка', 'doing'), { ...tc('Готово', 'done') }] },
+  { name: 'Продажи', builtin: true, cols: [tc('Лиды'), tc('Переговоры', 'doing'), tc('Счёт выставлен', 'doing'), { ...tc('Закрыто', 'done') }] },
+];
+export function boardTemplates() {
+  const byName = new Map();
+  for (const t of S().items(S().settings(), 'board-tpl')) {
+    const name = typeof t.name === 'string' ? t.name.trim() : '';
+    if (!name || !Array.isArray(t.cols)) continue;
+    const prev = byName.get(name);
+    if (prev && !S().newer(t, prev)) continue;
+    byName.set(name, t);
+  }
+  const own = [...byName.values()].sort((a, b) => a.name.localeCompare(b.name, 'ru'))
+    .map((t) => ({ name: t.name.trim(), cols: normCols(t.cols.map((c, i) => ({ ...c, id: 'tpl' + i }))) }));
+  return [...BOARD_TEMPLATES.filter((b) => !byName.has(b.name)), ...own];
+}
+export function saveBoardTemplate(name, cols) {
+  const doc = S().settings();
+  const same = S().items(doc, 'board-tpl').filter((t) => String(t.name || '').trim() === name);
+  same.slice(1).forEach((t) => S().remove(doc, t.id));
+  // В шаблоне без id: у каждой доски свои.
+  return S().put(doc, { id: same.length ? same[0].id : MS.uid(), type: 'board-tpl', name,
+    cols: normCols(cols).map(({ name: n, kind, color, limit }) => ({ name: n, kind, color, limit })) });
+}
+export function removeBoardTemplate(name) {
+  const doc = S().settings();
+  const gone = S().items(doc, 'board-tpl').filter((t) => String(t.name || '').trim() === name);
+  gone.forEach((t) => S().remove(doc, t.id));
+  return gone.length > 0;
+}
+// Задачи на доске: все или только одного списка ('list:<id>') или тега ('tag:<имя>').
+export function boardTasks(doc, scope) {
+  const all = S().items(doc, 'task');
+  if (!scope) return all;
+  if (scope.startsWith('list:')) { const id = scope.slice(5); return all.filter((t) => t.listId === id); }
+  if (scope.startsWith('tag:')) { const tag = scope.slice(4); return all.filter((t) => tagsOf((t.title || '') + ' ' + (t.note || '')).includes(tag)); }
+  return all;
 }
 export function setStatus(doc, task, status) {
   task.status = status;
@@ -770,9 +886,10 @@ export function tasksCsv(doc) {
   const lists = new Map(S().items(doc, 'list').map((l) => [l.id, l]));
   const lo = (t) => (lists.get(t.listId) || {}).order || 0;
   const rows = [['Название', 'Список', 'Статус', 'Срок', 'Время', 'Выполнена', 'Дата выполнения', 'Теги', 'Шаги', 'Заметка']];
+  const cols = boardCols(doc); // статус — название колонки доски этого спейса
   for (const t of S().items(doc, 'task').sort((a, b) => lo(a) - lo(b) || (a.order || 0) - (b.order || 0))) {
     const subs = t.subs || [];
-    const st = (STATUSES.find(([k]) => k === statusOf(t)) || [, ''])[1];
+    const st = (cols.find((c) => c.id === statusOf(t, cols)) || {}).name || '';
     rows.push([t.title || '', (lists.get(t.listId) || {}).name || '', st, t.due || '', t.time || '', t.done ? 'да' : 'нет',
       t.done && t.doneAt ? isoDay(t.doneAt) : '', tagsOf((t.title || '') + ' ' + (t.note || '')).map((x) => '#' + x).join(' '),
       subs.length ? `${subs.filter((x) => x.d).length}/${subs.length}` : '', t.note || '']);
@@ -810,7 +927,8 @@ export const features = {
   tagsOf, allTags, itemsWithTag, linksOf, togglePin,
   wikiLinksOf, findByTitle, backlinksOf, headingsOf, sortNotes, pinnedEverywhere,
   trashOf, restoreFromTrash, forget, pruneTrash, TRASH_DAYS,
-  STATUSES, statusOf, setStatus, REPEATS, nextDue, completeTask, parseQuick, moveItem, togglePlan, filterNotes,
+  STATUSES, statusOf, setStatus, BOARD_ID, BOARD_DEFAULT, BOARD_TEMPLATES, normCols, boardCols, setBoardCols, templateCols, applyBoardTemplate,
+  boardTemplates, saveBoardTemplate, removeBoardTemplate, boardTasks, REPEATS, nextDue, completeTask, parseQuick, moveItem, togglePlan, filterNotes,
   noteToMd, spaceToMd, mdToHtml, mdToText, todayAcrossSpaces,
   templates, saveTemplate, removeTemplate, migrateTemplates, applyTemplate, backupIfDue, backupList, restoreBackup, importCopy,
   scrubPurgedBackups, localUsage, STORAGE_LIMIT, toCsv, tasksCsv, timeCsv,
