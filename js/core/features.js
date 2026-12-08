@@ -419,7 +419,8 @@ export function moveItem(fromDoc, toDoc, id) {
     scrubBackups(fromDoc.id, id);
   }
   S().remove(fromDoc, id, intoVault, false); // переехала — в корзину старого спейса не попадает
-  return moved;
+  if (MS.rels) MS.rels.moved(fromDoc, toDoc, id); // связи с ней — на новое место (этап 8)
+  return toDoc.items[id] || moved;
 }
 
 // ---------- Markdown ----------

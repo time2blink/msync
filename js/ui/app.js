@@ -12,6 +12,8 @@ import '../core/money.js';
 import '../core/secrets.js';
 import '../core/share.js';
 import '../core/links.js';
+import '../core/rels.js';
+import '../core/plan.js';
 import './ripple.js';
 import { mdEdit, mdIndent } from './md-edit.js';
 import { makeFields } from './fields.js';
@@ -118,7 +120,7 @@ import { makeFields } from './fields.js';
 
   const VIEWS = [
     ['tasks', 'Задачи', 'list'],
-    ['today', 'Сегодня', 'today'],
+    ['today', 'План дня', 'today'],
     ['board', 'Доска', 'board'],
     ['notes', 'Заметки', 'note'],
     ['coll', 'Коллекции', 'table'],
@@ -197,6 +199,7 @@ import { makeFields } from './fields.js';
   }
 
   function renderMain() {
+    relIdxCache = null;
     const doc = cur();
     const color = isVault() ? MS.VAULT_COLOR : (doc ? doc.color : MS.COLORS[0]);
     document.documentElement.style.setProperty('--accent', color);
@@ -253,6 +256,7 @@ import { makeFields } from './fields.js';
     if (isVault() && MS.vault && MS.sync.state.vaultConflict) c.insertAdjacentHTML('afterbegin', vaultConflictBanner());
     shownConflict = MS.sync.state.vaultConflict;
     hydrateImgs(c);
+    if (view === 'today' && !query) bindPlanView(c);
     if (focusAfter) { const el = $(focusAfter, c); if (el) el.focus(); focusAfter = null; }
     else if (keepIds.length && !c.contains(document.activeElement)) {
       const now = openers();
@@ -293,6 +297,7 @@ import { makeFields } from './fields.js';
     if (dens !== 'compact') {
       // Задача в колонке доски вида «в работе» — чип с названием колонки (цвет колонки, если задан).
       if (opts.col) meta.push(`<span class="chip doing" ${opts.col.color ? `style="--cc:${opts.col.color}"` : ''}>${esc(opts.col.name)}</span>`);
+      relChips(relIdx(), MS.cfg.space, t).forEach((x) => meta.push(x));
       if (subs.length) meta.push(`<button class="chip chip-btn ${open ? 'open' : ''}" data-act="expand" aria-expanded="${open}" aria-label="${open ? 'Скрыть шаги' : 'Показать шаги'}">${icon('right', 12)}${subs.filter((s) => s.d).length}/${subs.length}</button>`);
       if (t.repeat && !t.done) meta.push(`<span class="chip quiet" title="Повтор">↻ ${esc((F().REPEATS.find(([v]) => v === t.repeat) || [, ''])[1])}</span>`);
       if (t.note && dens !== 'detailed') meta.push(`<span class="chip quiet">заметка</span>`);
@@ -424,7 +429,7 @@ import { makeFields } from './fields.js';
       // Повторяющаяся задача создаёт следующую; отмена убирает и её.
       const next = F().completeTask(doc, t);
       render();
-      toast('Перенесено в «Сделано»', () => {
+      toast('Перенесено в «Сделано».' + doneHint(doc, t), () => {
         if (next) S.remove(doc, next.id);
         t.done = false; t.doneAt = 0; t.status = 'todo'; S.put(doc, t); render();
       });
@@ -559,13 +564,9 @@ import { makeFields } from './fields.js';
         if (b.t > a.t) v = ((b.y - a.y) / (b.t - a.t)) * 1000;
       }
       const commit = () => {
-        const doc = cur();
-        const ids = rows.map((r) => r.dataset.id);
-        ids.splice(idx, 0, ids.splice(i, 1)[0]);
-        ids.forEach((id, n) => {
-          const t = doc.items[id];
-          if (t && t.order !== n + 1) { t.order = n + 1; S.put(doc, t); }
-        });
+        const order = rows.slice();
+        order.splice(idx, 0, order.splice(i, 1)[0]);
+        saveRowOrder(li.parentElement, order);
         render();
       };
       li.classList.remove('dragging');
@@ -583,19 +584,241 @@ import { makeFields } from './fields.js';
     grip.addEventListener('pointercancel', up);
   }
 
+  // Новый порядок строк: у плана дня — в записи дня, у списка задач — поле order у задач.
+  function saveRowOrder(ul, lis) {
+    if (ul && ul.dataset.plan) { MS.plan.setOrder(ul.dataset.plan, lis.map((r) => r.dataset.key)); return; }
+    const doc = cur();
+    lis.map((r) => r.dataset.id).forEach((id, n) => {
+      const t = doc.items[id];
+      if (t && t.order !== n + 1) { t.order = n + 1; S.put(doc, t); }
+    });
+  }
+
   // ---------- сегодня, доска, теги ----------
-  function todayView() {
-    const rows = F().todayAcrossSpaces(today());
-    if (!rows.length) return '<p class="empty">На сегодня пусто. Возьми задачу в план: в её меню «На сегодня» или клавиша T на выделенной задаче.</p>';
-    return `<section class="list"><ul class="tasks">${rows.map((r) => `
-      <li class="task" data-id="${esc(r.item.id)}" data-space="${esc(r.space)}">
+  // ---------- связи (этап 8) ----------
+  let relIdxCache = null;
+  const relIdx = () => relIdxCache || (relIdxCache = MS.rels.index(MS.rels.docsFor(isVault())));
+  const clip = (t, n = 40) => { const x = String(t || 'Без названия'); return x.length > n ? x.slice(0, n - 1) + '…' : x; };
+  const relTitle = (it) => it.title || (it.type === 'note' ? F().mdToText(it.body || '').slice(0, 80) : '') || 'Без названия';
+  // Чипы строки задачи: ждёт незакрытую задачу, подзадачи (сделано/всего), часть большой задачи.
+  function relChips(idx, s, t) {
+    const R = MS.rels, out = [];
+    if (!t.done) {
+      const b = R.blockers(idx, s, t.id);
+      if (b.length) out.push(`<span class="chip wait" title="Ждёт: ${esc(b.map((x) => `«${relTitle(x.item)}»`).join(', '))}">${icon('lock', 11)}ждёт «${esc(clip(relTitle(b[0].item), 28))}»${b.length > 1 ? ` +${b.length - 1}` : ''}</span>`);
+    }
+    const ch = R.children(idx, s, t.id);
+    if (ch.length) out.push(`<span class="chip quiet" title="Подзадачи: сделано ${ch.filter((x) => x.item.done).length} из ${ch.length}">${icon('listview', 11)}${ch.filter((x) => x.item.done).length}/${ch.length}</span>`);
+    const pa = R.parents(idx, s, t.id);
+    if (pa.length) out.push(`<span class="chip quiet" title="Часть задачи «${esc(relTitle(pa[0].item))}»">↑ ${esc(clip(relTitle(pa[0].item), 28))}</span>`);
+    return out;
+  }
+  // После закрытия задачи: кого она держала и кого сама ждала.
+  function doneHint(doc, t) {
+    const R = MS.rels, idx = R.index(R.docsFor(doc.id === MS.VAULT));
+    const free = R.freed(idx, doc.id, t.id), wait = R.blockers(idx, doc.id, t.id);
+    if (free.length) return ` Можно браться: «${clip(relTitle(free[0].item))}»${free.length > 1 ? ` и ещё ${free.length - 1}` : ''}`;
+    if (wait.length) return ` Она ждала «${clip(relTitle(wait[0].item))}» — та ещё не сделана`;
+    return '';
+  }
+  // Поиск задачи или заметки во всех спейсах (связи, план дня). В сейфе — только записи сейфа.
+  // opts.only() === 'task' — только задачи; opts.skip(it, doc) — не показывать.
+  function pickerHtml(id, ph) {
+    return `<div class="picker" data-picker="${id}">
+      <label class="search picker-q">${icon('search', 16)}<input type="search" placeholder="${esc(ph)}" autocomplete="off" aria-label="${esc(ph)}" role="combobox" aria-expanded="false" aria-controls="${id}-list" aria-autocomplete="list"></label>
+      <ul class="picker-list" id="${id}-list" role="listbox" aria-label="Найдено" hidden></ul>
+    </div>`;
+  }
+  function pickerFind(q, opts) {
+    const words = q.toLowerCase().split(/\s+/).filter(Boolean);
+    if (!words.length) return [];
+    const only = opts.only ? opts.only() : '';
+    const out = [];
+    for (const d of MS.rels.docsFor(isVault())) {
+      for (const it of Object.values(d.items)) {
+        if (it.deleted || !(it.type === 'task' || (it.type === 'note' && only !== 'task'))) continue;
+        if (opts.skip && opts.skip(it, d)) continue;
+        const title = relTitle(it), l = title.toLowerCase();
+        if (!words.every((w) => l.includes(w))) continue;
+        out.push({ d, it, title, score: (l.startsWith(words[0]) ? 0 : 1) + (it.done ? 2 : 0) + (d.id === MS.cfg.space ? 0 : 0.5) });
+      }
+    }
+    return out.sort((a, b) => a.score - b.score || a.title.localeCompare(b.title, 'ru')).slice(0, 8);
+  }
+  function bindPicker(box, opts) {
+    const inp = $('input', box), list = $('.picker-list', box);
+    let found = [], sel = 0;
+    const paint = () => {
+      const q = inp.value.trim();
+      found = pickerFind(q, opts);
+      sel = Math.min(sel, Math.max(0, found.length - 1));
+      list.hidden = !q;
+      inp.setAttribute('aria-expanded', String(!!q));
+      list.innerHTML = !q ? '' : found.length ? found.map((f, i) => `<li role="option" id="${list.id}-${i}" class="${i === sel ? 'on' : ''}" aria-selected="${i === sel}" data-i="${i}">${icon(f.it.type === 'note' ? 'note' : 'done', 15)}<span class="pk-title${f.it.done ? ' is-done' : ''}">${esc(f.title)}</span><span class="chip quiet">${esc(f.d.id === MS.VAULT ? 'Сейф' : f.d.name)}</span></li>`).join('')
+        : '<li class="picker-none" role="presentation">Ничего не нашлось</li>';
+      if (found.length) inp.setAttribute('aria-activedescendant', `${list.id}-${sel}`); else inp.removeAttribute('aria-activedescendant');
+    };
+    const pick = (i) => { const f = found[i]; if (!f) return; inp.value = ''; paint(); opts.onPick(f.d, f.it); };
+    inp.addEventListener('input', () => { sel = 0; paint(); });
+    inp.addEventListener('keydown', (e) => {
+      if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { if (!found.length) return; e.preventDefault(); sel = (sel + (e.key === 'ArrowDown' ? 1 : -1) + found.length) % found.length; paint(); }
+      else if (e.key === 'Enter') { e.preventDefault(); pick(sel); }
+      else if (e.key === 'Escape' && inp.value) { e.preventDefault(); e.stopPropagation(); inp.value = ''; paint(); }
+    });
+    list.addEventListener('pointerdown', (e) => e.preventDefault()); // фокус остаётся в поле поиска
+    list.addEventListener('click', (e) => { const o = e.target.closest('[data-i]'); if (o) pick(+o.dataset.i); });
+    inp.addEventListener('blur', () => setTimeout(() => { if (!box.contains(document.activeElement)) { list.hidden = true; inp.setAttribute('aria-expanded', 'false'); } }, 150));
+    return { paint };
+  }
+  // Связи в окне задачи или заметки: вид связи, название, спейс; «Связать» — вид и поиск во всех спейсах.
+  const REL_ORDER = { waits: 0, part: 1, sub: 2, blocks: 3, rel: 4 };
+  function relBoxHtml(doc, it) {
+    const R = MS.rels, list = R.of(relIdx(), doc.id, it.id).slice()
+      .sort((a, b) => REL_ORDER[a.k] - REL_ORDER[b.k] || (a.item.done ? 1 : 0) - (b.item.done ? 1 : 0) || relTitle(a.item).localeCompare(relTitle(b.item), 'ru'));
+    const kinds = it.type === 'task' ? R.KINDS : R.KINDS.filter(([k]) => k === 'rel');
+    const ch = list.filter((r) => r.k === 'sub' && r.item.type === 'task');
+    return `<header class="rels-head"><h3>Связи</h3>${ch.length ? `<span class="chip quiet">подзадачи ${ch.filter((r) => r.item.done).length}/${ch.length}</span>` : ''}</header>
+      ${list.length ? `<ul class="rel-list">${list.map((r) => `<li data-s="${esc(r.s)}" data-id="${esc(r.id)}" data-k="${esc(r.k)}" class="${r.item.done ? 'is-done' : ''}">
+          <span class="rel-k k-${esc(r.k)}">${esc(R.kindName(r.k))}</span>
+          <button type="button" class="rel-open" data-rel-open>${icon(r.item.type === 'note' ? 'note' : 'done', 14)}<span>${esc(relTitle(r.item))}</span></button>
+          ${r.s !== doc.id ? `<span class="chip quiet">${esc(r.doc.id === MS.VAULT ? 'Сейф' : r.doc.name)}</span>` : ''}
+          <button type="button" class="icon-btn" data-rel-del aria-label="Убрать связь с «${esc(relTitle(r.item))}»" title="Убрать связь">${icon('x', 14)}</button>
+        </li>`).join('')}</ul>` : ''}
+      <div class="rel-add">${kinds.length > 1 ? `<select class="rel-kind" aria-label="Вид связи">${kinds.map(([k, n]) => `<option value="${k}">${n}</option>`).join('')}</select>` : ''}
+        ${pickerHtml('rel-pick', 'Найти задачу или заметку')}</div>`;
+  }
+  function bindRelBox(box, get) {
+    if (!box) return;
+    let kind = 'rel';
+    const paint = () => {
+      relIdxCache = null;
+      box.innerHTML = relBoxHtml(cur(), get());
+      const ks = $('.rel-kind', box);
+      if (ks) { ks.value = kind; ks.addEventListener('change', () => { kind = ks.value; }); }
+      bindPicker($('[data-picker]', box), {
+        only: () => (kind === 'rel' ? '' : 'task'),
+        skip: (it, d) => d.id === cur().id && it.id === get().id,
+        onPick: (d, o) => {
+          const res = MS.rels.link(cur(), get(), d.id, o.id, kind);
+          if (res !== true) { toast(res); return; }
+          paint();
+          panelLive();
+          toast(`${MS.rels.kindName(kind)}: «${clip(relTitle(o))}»`);
+          const i = $('[data-picker] input', box);
+          if (i) i.focus();
+        },
+      });
+    };
+    paint();
+    box.addEventListener('click', (e) => {
+      const li = e.target.closest('.rel-list li');
+      if (!li) return;
+      const s = li.dataset.s, id = li.dataset.id, k = li.dataset.k;
+      if (e.target.closest('[data-rel-open]')) {
+        if (s !== MS.cfg.space) moneyGo(s);
+        openItem(id);
+        return;
+      }
+      if (e.target.closest('[data-rel-del]')) {
+        const from = cur().id;
+        MS.rels.unlink(cur(), get(), s, id);
+        paint();
+        panelLive();
+        toast('Связь убрана', () => { const d = cur(); if (d && d.id === from) { MS.rels.link(d, get(), s, id, k); if (box.isConnected) paint(); panelLive(); } });
+      }
+    });
+  }
+
+  // ---------- план дня (этап 8) ----------
+  // Задачи всех спейсов на день: со сроком (и просроченные) и взятые в план. Порядок, время начала
+  // и заметка дня — в записи дня (core/plan.js). «Завтра» — заранее собрать план на следующий день.
+  let planDay = 'today';
+  const planDate = () => (planDay === 'tomorrow' ? MS.plan.shift(today(), 1) : today());
+  function planRow(r, idx, grip) {
+    const t = r.item, meta = [];
+    if (t.due) meta.push(`<span class="chip ${isLate(t) ? 'late' : dayDiff(t.due) === 0 ? 'now' : ''}">${dueText(t)}</span>`);
+    else meta.push('<span class="chip quiet">в плане</span>');
+    meta.push(`<span class="chip quiet">${esc(r.spaceName)}</span>`);
+    relChips(idx, r.space, t).forEach((x) => meta.push(x));
+    return `
+      <li class="task plan-row" data-id="${esc(t.id)}" data-space="${esc(r.space)}" data-key="${esc(r.key)}">
         <button class="check" data-act="today-done" aria-label="Отметить выполненной">${icon('done', 14)}</button>
         <div class="t-main">
-          <button class="t-body" data-act="today-open"><span class="t-title">${esc(r.item.title)}</span></button>
-          <div class="t-meta"><span class="chip ${r.late || (!r.planned && isLate(r.item)) ? 'late' : r.planned ? 'quiet' : 'now'}">${r.late ? 'просрочено' : r.planned ? 'в плане' : 'сегодня' + (r.item.time ? ', ' + r.item.time : '')}</span><span class="chip quiet">${esc(r.spaceName)}</span></div>
+          <button class="t-body" data-act="today-open"><span class="t-title">${esc(t.title)}</span></button>
+          <div class="t-meta">${meta.join('')}</div>
         </div>
-        ${r.item.plan ? `<button class="pin unplan" data-act="today-unplan" aria-label="Убрать из «Сегодня»" title="Убрать из «Сегодня»">${icon('x', 16)}</button>` : ''}
-      </li>`).join('')}</ul></section>`;
+        <button type="button" class="plan-time${r.time ? ' on' : ''}" data-act="plan-time" aria-label="${r.time ? `Время начала ${r.time}. Изменить` : 'Время начала'}" title="Время начала">${r.time ? esc(r.time) : icon('clock', 16)}</button>
+        ${t.plan ? `<button class="pin unplan" data-act="today-unplan" aria-label="Убрать из плана" title="Убрать из плана">${icon('x', 16)}</button>` : ''}
+        ${grip ? `<span class="grip" data-grip role="button" tabindex="0" aria-label="Переставить задачу. Стрелки вверх и вниз" title="Перетащить или переставить стрелками">${icon('grip', 16)}</span>` : ''}
+      </li>`;
+  }
+  function todayView() {
+    const P = MS.plan, date = planDate(), tom = planDay === 'tomorrow';
+    const rows = P.rows(date), rec = P.day(date), idx = relIdx();
+    const timed = rows.filter((r) => r.time), rest = rows.filter((r) => !r.time);
+    const list = (arr, label, grip) => (arr.length ? `<section class="list plan-list">${label ? `<header class="list-head"><h3>${label}</h3><span class="count">${arr.length}</span></header>` : ''}
+      <ul class="tasks" ${grip ? `data-plan="${esc(date)}"` : ''}>${arr.map((r) => planRow(r, idx, grip && arr.length > 1)).join('')}</ul></section>` : '');
+    const done = tom ? [] : P.doneOn(date);
+    return `<div class="plan-bar">
+        <div class="seg plan-day" role="group" aria-label="День плана">${[['today', 'Сегодня'], ['tomorrow', 'Завтра']].map(([v, n]) => `<button type="button" data-act="plan-day" data-day="${v}" class="${planDay === v ? 'on' : ''}" aria-pressed="${planDay === v}">${n}</button>`).join('')}</div>
+        <h2 class="plan-date">${esc(longDay(parseD(date)))}</h2>
+        ${!tom && rows.length ? `<button type="button" class="btn" data-act="plan-carry" title="Взятые в план и задачи со сроком на сегодня — на завтра">${icon('right', 16)} Незаконченное — на завтра</button>` : ''}
+      </div>
+      <textarea id="plan-note" class="plan-note" rows="2" maxlength="${P.NOTE_MAX}" aria-label="Заметка дня" placeholder="${tom ? 'Что важно завтра' : 'Заметка дня: главное на сегодня, мысли по ходу'}">${esc(rec.note)}</textarea>
+      <div class="plan-add">${pickerHtml('plan-pick', tom ? 'Найти задачу в план на завтра' : 'Найти задачу в план')}</div>
+      ${rows.length ? list(timed, timed.length ? 'По времени' : '', false) + list(rest, timed.length ? 'В течение дня' : '', true)
+        : `<p class="empty">${tom ? 'На завтра пока ничего.' : 'На сегодня пусто.'} Найдите задачу в строке выше или возьмите её в план в меню задачи${tom ? '' : ' («На сегодня») либо клавишей T'}.</p>`}
+      ${done.length ? `<details class="plan-done"><summary>Сделано сегодня · ${done.length}</summary><ul class="tasks">${done.map((r) => `
+        <li class="task is-done" data-id="${esc(r.item.id)}" data-space="${esc(r.space)}">
+          <button class="check" data-act="plan-undone" aria-label="Вернуть в работу">${icon('done', 14)}</button>
+          <div class="t-main"><button class="t-body" data-act="today-open"><span class="t-title">${esc(r.item.title)}</span></button><div class="t-meta"><span class="chip quiet">${esc(r.spaceName)}</span></div></div>
+        </li>`).join('')}</ul></details>` : ''}`;
+  }
+  let planNoteTimer = 0;
+  function bindPlanView(c) {
+    const note = $('#plan-note', c);
+    if (note) {
+      const date = planDate();
+      note.addEventListener('input', () => { clearTimeout(planNoteTimer); planNoteTimer = setTimeout(() => MS.plan.setNote(date, note.value), 400); });
+      note.addEventListener('blur', () => { clearTimeout(planNoteTimer); if (note.value !== MS.plan.day(date).note) MS.plan.setNote(date, note.value); });
+    }
+    const pk = $('[data-picker="plan-pick"]', c);
+    if (pk) {
+      const date = planDate(), inPlan = new Set(MS.plan.rows(date).map((r) => r.key));
+      bindPicker(pk, {
+        only: () => 'task',
+        skip: (it, d) => it.done || inPlan.has(MS.plan.keyOf(d.id, it.id)),
+        onPick: (d, it) => {
+          const was = it.plan || '';
+          MS.plan.add(d, it, date);
+          focusAfter = '[data-picker="plan-pick"] input';
+          renderMain();
+          toast(`В плане${planDay === 'tomorrow' ? ' на завтра' : ''}: «${clip(it.title)}»`, () => { it.plan = was; S.put(d, it); renderMain(); });
+        },
+      });
+    }
+  }
+  // Время начала: поле времени на месте кнопки; Enter или уход с поля — сохранить, Esc — отмена, пусто — убрать.
+  function editPlanTime(btn, key) {
+    const date = planDate(), was = MS.plan.day(date).times[key] || '';
+    const inp = document.createElement('input');
+    inp.type = 'time'; inp.className = 'plan-time-in'; inp.value = was;
+    inp.setAttribute('aria-label', 'Время начала. Enter — сохранить, Esc — отмена');
+    btn.replaceWith(inp);
+    inp.focus();
+    let over = false;
+    const end = (ok) => {
+      if (over) return;
+      over = true;
+      if (ok && inp.value !== was) MS.plan.setTime(date, key, inp.value);
+      focusAfter = `[data-key="${CSS.escape(key)}"] [data-act="plan-time"]`;
+      renderMain();
+    };
+    inp.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') { e.preventDefault(); end(true); }
+      else if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); end(false); }
+    });
+    inp.addEventListener('blur', () => end(true));
   }
 
   // Доска — то, что в работе сейчас. В «Готово» только закрытое сегодня: на следующий день задачи уходят
@@ -2374,6 +2597,7 @@ import { makeFields } from './fields.js';
       <form class="add inline" id="ts-sub-add"><span class="add-plus">${icon('plus', 16)}</span><input name="t" placeholder="Добавить шаг" autocomplete="off" aria-label="Добавить шаг"></form>
       <textarea id="ts-note" rows="4" placeholder="Заметка к задаче">${esc(t.note || '')}</textarea>
       ${F().linksOf(t.note).length ? `<div class="links">${F().linksOf(t.note).map((l) => `<a href="${esc(l)}" target="_blank" rel="noopener">${esc(l)}</a>`).join(' ')}</div>` : ''}
+      <section class="rels" id="ts-rels" aria-label="Связи"></section>
       ${!isVault() && (!hidden('timer') || MS.time.minutesByTask(doc)[t.id]) ? `<div class="ts-timebox" id="ts-timebox">${taskTimeHtml(doc, t)}</div>` : ''}
       ${moveTargets().length ? `<div class="move-row"><label>Перенести в<select id="ts-move">${moveTargets().map(([sid, name]) => `<option value="${esc(sid)}">${esc(name)}</option>`).join('')}</select></label>
         <button class="btn" id="ts-move-go">Перенести</button></div>` : ''}
@@ -2381,7 +2605,7 @@ import { makeFields } from './fields.js';
       <div class="sheet-foot">
         <button class="btn danger" id="ts-del">${icon('trash', 16)} Удалить задачу</button>
 
-        ${t.done ? '' : `<button class="btn ${t.plan ? 'on' : ''}" id="ts-plan" aria-pressed="${!!t.plan}">${t.plan ? 'В плане на сегодня' : 'На сегодня'}</button>`}
+        ${t.done ? '' : `<button class="btn ${t.plan ? 'on' : ''}" id="ts-plan" aria-pressed="${!!t.plan}">${t.plan ? 'В плане дня' : 'На сегодня'}</button>`}
         <span class="grow"></span>
         <button class="btn primary" data-close>Готово</button>
       </div>
@@ -2389,6 +2613,7 @@ import { makeFields } from './fields.js';
     (sh) => {
 
 
+      bindRelBox($('#ts-rels', sh), () => cur().items[id] || t);
       const tbox = $('#ts-timebox', sh);
       if (tbox) {
         const paintTT = () => { tbox.innerHTML = taskTimeHtml(cur(), t); };
@@ -2427,7 +2652,7 @@ import { makeFields } from './fields.js';
       if (planBtn) planBtn.addEventListener('click', () => {
         F().togglePlan(cur(), t, today());
         planBtn.classList.toggle('on', !!t.plan); planBtn.setAttribute('aria-pressed', String(!!t.plan));
-        planBtn.textContent = t.plan ? 'В плане на сегодня' : 'На сегодня';
+        planBtn.textContent = t.plan ? 'В плане дня' : 'На сегодня';
         panelLive();
       });
       $('#ts-title', sh).addEventListener('input', (e) => { t.title = oneLine(e.target.value).trim() || t.title; save(); });
@@ -2576,6 +2801,7 @@ import { makeFields } from './fields.js';
       <textarea id="ns-body" class="tall" rows="12" ${startRead ? 'hidden' : ''} placeholder="Текст заметки. Можно Markdown: # заголовок, - список, **жирный**, [ссылка](https://...)">${esc(n.body)}</textarea>
       <div class="md-view" id="ns-view" ${startRead ? '' : 'hidden'}></div>
       ${fresh ? '' : `<div class="backlinks" id="ns-back">${backlinksHtml(doc, n)}</div>`}
+      ${fresh ? '' : '<section class="rels" id="ns-rels" aria-label="Связи"></section>'}
       ${fresh || !moveOpts ? '' : `<div class="move-row"><label>Перенести в<select id="ns-move">${moveOpts}</select></label>
         <button class="btn" id="ns-move-go">Перенести</button></div>`}
       <details class="hist"><summary>История версий</summary><div id="ns-hist">${fresh ? '' : histHtml(doc, n.id)}</div></details>
@@ -2591,6 +2817,7 @@ import { makeFields } from './fields.js';
       </div>`,
     (sh) => {
       $('#ns-wide', sh).addEventListener('click', () => setNoteWide(!noteWide()));
+      if (!fresh) bindRelBox($('#ns-rels', sh), () => cur().items[n.id] || n);
       const nk = $('#ns-kind', sh);
       if (nk) nk.addEventListener('change', (e) => {
         if (e.target.value) n.kind = e.target.value; else delete n.kind;
@@ -2964,7 +3191,7 @@ import { makeFields } from './fields.js';
         [K('↑', '↓'), 'Перейти к соседней задаче'],
         [K('Enter'), 'Открыть'],
         [K('Пробел'), 'Отметить выполненной'],
-        [K('T'), 'На сегодня или убрать из «Сегодня»'],
+        [K('T'), 'Взять в план на сегодня или убрать из плана'],
         [K('D'), 'Срок: сегодня, завтра, через неделю'],
         [K('P'), 'Закрепить сверху'],
         [K('Delete'), 'Удалить (можно отменить)'],
@@ -3343,7 +3570,7 @@ import { makeFields } from './fields.js';
   }
   function planTask(doc, it) {
     F().togglePlan(doc, it, today()); render();
-    toast(it.plan ? 'В плане на сегодня' : 'Убрано из «Сегодня»');
+    toast(it.plan ? 'В плане на сегодня' : 'Убрано из плана');
   }
   // ---------- напоминания ----------
   // Включаются в настройках, на этом компьютере. Раз в 30 секунд ищем задачи спейсов со сроком и временем,
@@ -3420,7 +3647,7 @@ import { makeFields } from './fields.js';
       ['Открыть', () => taskSheet(id)],
       [it.done ? 'Вернуть в работу' : 'Отметить выполненной', () => { const row = $(`#content [data-id="${CSS.escape(id)}"]`); if (row) toggleTask(row); }],
       [it.pinned ? 'Открепить' : 'Закрепить', () => pinTask(doc, id)],
-      it.done ? null : [it.plan ? 'Убрать из «Сегодня»' : 'На сегодня', () => planTask(doc, it)],
+      it.done ? null : [it.plan ? 'Убрать из плана' : 'На сегодня', () => planTask(doc, it)],
       ['Выбрать несколько', () => { sel.add(id); selAnchor = id; paintSel(); }],
       '-',
       ...dueItems(doc, it),
@@ -3922,19 +4149,39 @@ import { makeFields } from './fields.js';
         }
         if (a === 'today-unplan') {
           const tdoc = S.doc(li.dataset.space), t = tdoc && tdoc.items[li.dataset.id];
-          if (t) { F().togglePlan(tdoc, t, today()); render(); toast('Убрано из «Сегодня»', () => { F().togglePlan(tdoc, t, today()); render(); }); }
+          if (t) {
+            const was = t.plan;
+            t.plan = ''; S.put(tdoc, t); render();
+            toast('Убрано из плана', () => { t.plan = was; S.put(tdoc, t); render(); });
+          }
           return;
         }
-        if (a === 'today-done' || a === 'today-open') {
+        if (a === 'today-done' || a === 'today-open' || a === 'plan-undone') {
           const tdoc = S.doc(li.dataset.space);
           const t = tdoc && tdoc.items[li.dataset.id];
           if (!t) return;
           if (a === 'today-open') {
-            MS.cfg.space = li.dataset.space; S.saveCfg(); view = 'tasks'; render();
+            // План дня остаётся на экране: спейс задачи становится текущим, задача открывается в окне.
+            if (MS.cfg.space !== li.dataset.space) { MS.cfg.space = li.dataset.space; S.saveCfg(); render(); }
             taskSheet(t.id);
+          } else if (a === 'plan-undone') {
+            t.done = false; t.doneAt = 0; t.status = 'todo'; S.put(tdoc, t); render();
           } else {
-            F().completeTask(tdoc, t); render(); toast('Отмечено выполненной');
+            const next = F().completeTask(tdoc, t);
+            render();
+            toast('Отмечено выполненной.' + doneHint(tdoc, t), () => {
+              if (next) S.remove(tdoc, next.id);
+              t.done = false; t.doneAt = 0; t.status = 'todo'; S.put(tdoc, t); render();
+            });
           }
+          return;
+        }
+        if (a === 'plan-day') { planDay = act.dataset.day === 'tomorrow' ? 'tomorrow' : 'today'; focusAfter = `[data-act="plan-day"][data-day="${planDay}"]`; renderMain(); return; }
+        if (a === 'plan-time') { editPlanTime(act, li.dataset.key); return; }
+        if (a === 'plan-carry') {
+          const undo = MS.plan.carryOver(today());
+          render();
+          if (undo.length) toast(`На завтра: ${undo.length} ${plural(undo.length, 'задача', 'задачи', 'задач')}`, () => { MS.plan.undoCarry(undo); render(); });
           return;
         }
         if (a === 'move-menu') {
@@ -4170,14 +4417,10 @@ import { makeFields } from './fields.js';
         const li = e.target.closest('.task');
         const sib = e.key === 'ArrowUp' ? li.previousElementSibling : li.nextElementSibling;
         if (!sib || !sib.classList.contains('task')) return;
-        const doc = cur();
-        const ids = [...li.parentElement.children].map((r) => r.dataset.id);
-        const i = ids.indexOf(li.dataset.id), j = ids.indexOf(sib.dataset.id);
-        [ids[i], ids[j]] = [ids[j], ids[i]];
-        ids.forEach((id, n) => {
-          const t = doc.items[id];
-          if (t && t.order !== n + 1) { t.order = n + 1; S.put(doc, t); }
-        });
+        const lis = [...li.parentElement.children];
+        const i = lis.indexOf(li), j = lis.indexOf(sib);
+        [lis[i], lis[j]] = [lis[j], lis[i]];
+        saveRowOrder(li.parentElement, lis);
         focusAfter = `[data-id="${esc(li.dataset.id)}"] [data-grip]`;
         render();
         return;

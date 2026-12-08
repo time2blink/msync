@@ -60,6 +60,12 @@ function sanitize(doc, expectId) {
     if ('tags' in it && !Array.isArray(it.tags)) it.tags = [];
     // Свои типы (этап 4): kind — id типа, fields — значения полей.
     if ('kind' in it && !ID.test(String(it.kind))) delete it.kind;
+    // Связи (этап 8): спейс, id и вид — в атрибуты страницы, поэтому только безопасные значения.
+    if ('rel' in it) {
+      const rel = Array.isArray(it.rel) ? it.rel.filter((r) => isObj(r) && ID.test(String(r.s)) && ID.test(String(r.id)) && /^[a-z]{1,10}$/.test(String(r.k)))
+        .slice(0, 100).map((r) => ({ s: r.s, id: r.id, k: r.k })) : [];
+      if (rel.length) it.rel = rel; else delete it.rel;
+    }
     if ('fields' in it) { const f = cleanFields(it.fields); if (f) it.fields = f; else delete it.fields; }
   }
   if ('hist' in doc) doc.hist = sanitizeHist(doc.hist);

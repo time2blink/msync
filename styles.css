@@ -1743,3 +1743,75 @@ button.chip { cursor: pointer; }
 .lp-desc { color: var(--text-2); font-size: 0.9rem; overflow-wrap: anywhere; }
 .lp-acts { display: flex; flex-wrap: wrap; gap: 0.5rem; }
 .lp-acts .btn { text-decoration: none; }
+
+/* ---------- Связи и план дня (этап 8) ---------- */
+.t-meta .chip:has(> .ico) { display: inline-flex; align-items: center; gap: 0.2rem; }
+.t-meta .chip > .ico { width: 11px; height: 11px; flex: none; }
+.chip.wait { background: color-mix(in srgb, #d97706 15%, transparent); color: color-mix(in srgb, #d97706 75%, var(--text)); }
+
+/* Поиск задачи или заметки во всех спейсах: список под полем. */
+.picker { position: relative; }
+.picker .search { width: 100%; min-width: 0; }
+.picker-list {
+  position: absolute; z-index: 20; left: 0; right: 0; top: calc(100% + 4px); max-height: 20rem; overflow-y: auto;
+  margin: 0; padding: 0.3rem; list-style: none; background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-md); box-shadow: var(--shadow-float);
+}
+.picker-list li { display: flex; align-items: center; gap: 0.5rem; padding: 0.5rem 0.6rem; border-radius: 8px; cursor: pointer; font-size: 0.92rem; }
+.picker-list li > .ico { width: 15px; height: 15px; flex: none; color: var(--text-3); }
+.picker-list li.on { background: var(--hover); }
+.picker-list .chip { flex: none; max-width: 9rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pk-title { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pk-title.is-done { color: var(--text-3); text-decoration: line-through; }
+.picker-list .picker-none { color: var(--text-3); cursor: default; }
+
+/* Связи в окне задачи и заметки. */
+.rels { display: flex; flex-direction: column; gap: 0.45rem; margin-top: 0.5rem; }
+.rels-head { display: flex; align-items: center; gap: 0.5rem; }
+.rels-head h3 { font-size: 0.8rem; font-weight: 600; color: var(--text-2); }
+.rel-list { display: flex; flex-direction: column; margin: 0; padding: 0; list-style: none; }
+.rel-list li { display: flex; align-items: center; gap: 0.45rem; min-height: 2.2rem; }
+.rel-list li + li { border-top: 1px solid var(--line); }
+.rel-k { flex: none; min-width: 6.6rem; font-size: 0.78rem; color: var(--text-3); }
+.rel-k.k-waits { color: color-mix(in srgb, #d97706 75%, var(--text)); font-weight: 600; }
+.rel-open { flex: 1; min-width: 0; display: flex; align-items: center; gap: 0.4rem; padding: 0.35rem 0; text-align: left; color: var(--text); }
+.rel-open .ico { width: 14px; height: 14px; flex: none; color: var(--text-3); }
+.rel-open span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+@media (hover: hover) { .rel-open:hover span { color: var(--accent-text); text-decoration: underline; text-underline-offset: 2px; } }
+.rel-list li.is-done .rel-open span { color: var(--text-3); text-decoration: line-through; }
+.rel-list .chip { flex: none; max-width: 8rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rel-add { display: flex; gap: 0.4rem; align-items: center; }
+.rel-add .picker { flex: 1; min-width: 0; }
+:is(.sheet, .panel) .rel-add .rel-kind { flex: none; width: auto; height: 2.2rem; padding: 0 0.5rem; font-size: 0.86rem; }
+
+/* План дня: день, дата, «на завтра»; заметка дня; поиск задач; задачи по времени и в течение дня. */
+.plan-bar { display: flex; align-items: center; flex-wrap: wrap; gap: 0.5rem 0.75rem; margin-bottom: 0.75rem; }
+.plan-date { flex: 1; min-width: 9rem; font-size: 1.05rem; font-weight: 600; letter-spacing: -0.01em; color: var(--text-2); }
+.plan-date::first-letter { text-transform: uppercase; }
+.plan-note {
+  display: block; width: 100%; min-height: 2.8rem; margin-bottom: 0.75rem; padding: 0.65rem 0.85rem; resize: vertical;
+  background: var(--surface); border: 1px solid transparent; border-radius: var(--r-lg); box-shadow: var(--shadow-card);
+  color: var(--text); font: inherit; font-size: 0.95rem; line-height: 1.45;
+}
+.plan-note::placeholder { color: var(--text-3); }
+.plan-note:focus { outline: none; box-shadow: var(--shadow-card), 0 0 0 3px color-mix(in srgb, var(--accent) 30%, transparent); }
+.plan-add { margin-bottom: 1rem; }
+.plan-list { margin-bottom: 1rem; }
+.plan-time {
+  flex: none; display: grid; place-items: center; min-width: 2rem; height: 2.3rem; padding: 0 0.3rem; border-radius: 8px;
+  color: var(--text-3); font-size: 0.86rem; font-variant-numeric: tabular-nums; opacity: 0; transition: opacity 160ms, color 160ms;
+}
+.plan-time.on { opacity: 1; color: var(--accent-text); font-weight: 650; }
+@media (hover: hover) { .task:hover .plan-time { opacity: 1; } .plan-time:hover { color: var(--accent); } }
+@media (hover: none) { .plan-time { opacity: 1; } }
+.plan-time:focus-visible { opacity: 1; }
+.plan-time-in { flex: none; height: 2rem; margin: 0.15rem 0; padding: 0 0.4rem; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); color: var(--text); font: inherit; font-size: 0.88rem; }
+.plan-done { margin-top: 0.5rem; }
+.plan-done summary { width: fit-content; padding: 0.3rem 0.6rem; border-radius: 8px; color: var(--text-2); font-size: 0.9rem; cursor: pointer; }
+@media (hover: hover) { .plan-done summary:hover { background: var(--hover); } }
+.plan-done .tasks { margin-top: 0.4rem; }
+/* В окне задачи и заметки: строка поиска — как везде (значок слева), без своего фона и рамки у поля. */
+:is(.sheet, .panel) .picker .search { flex-direction: row; align-items: center; gap: 0.45rem; height: 2.4rem; font-size: 1rem; }
+:is(.sheet, .panel) .picker .search input,
+:is(.sheet, .panel) .picker .search input:focus { min-height: 0; height: 100%; padding: 0; border-radius: 0; background: none; box-shadow: none; }
+:is(.sheet, .panel) .rels { margin-top: 0.9rem; }
+:is(.sheet, .panel) .rels-head h3 { margin-top: 0; font-size: 0.8rem; font-weight: 600; }
