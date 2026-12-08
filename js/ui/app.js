@@ -322,7 +322,8 @@ import { makeFields } from './fields.js';
       if (t.kind && t.fields) fieldChips(t).forEach((x) => meta.push(x));
       if (dens === 'detailed') F().tagsOf((t.title || '') + ' ' + (t.note || '')).forEach((g) => meta.push(`<span class="chip quiet">#${esc(g)}</span>`));
     }
-    const notePeek = dens === 'detailed' && t.note ? `<p class="t-note">${esc(F().mdToText(t.note).slice(0, 220))}</p>` : '';
+    // Начало описания: две строки, пустые строки между абзацами не тратят место; нажатие открывает задачу.
+    const notePeek = dens === 'detailed' && t.note ? `<p class="t-note" data-act="open">${esc(F().mdToText(t.note).replace(/\n\s*\n+/g, '\n').slice(0, 240))}</p>` : '';
     const mark = opts.style === 'num' ? `<span class="n">${opts.n || ''}</span>` : opts.style === 'bullet' ? '<span class="dotm"></span>' : '';
     return `
       <li class="task d-${dens} ${t.done ? 'is-done' : ''} ${t.pinned ? 'is-pinned' : ''} ${opts.timing ? 'is-timing' : ''}" data-id="${esc(t.id)}">

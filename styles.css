@@ -429,13 +429,19 @@ kbd {
 .task.d-compact .t-body { padding: 0.32rem 0.35rem; }
 .task.d-compact .t-title { font-size: 0.95rem; }
 .task.d-compact .t-main .t-meta { padding-bottom: 0.35rem; }
-/* Подробно: под названием начало заметки к задаче, две строки. */
+/* Подробно: под названием начало описания задачи — цитата с тонкой чертой слева, ровно две строки.
+   Отступ снизу — margin, не padding: у обрезки по строкам padding снизу показывал кусок третьей строки. */
 .t-note {
-  margin: -0.3rem 0 0; padding: 0 0.35rem 0.45rem; font-size: 0.86rem; line-height: 1.45; color: var(--text-2);
+  margin: -0.25rem 0.35rem 0.6rem; padding: 0.05rem 0 0 0.7rem;
+  border-left: 2px solid color-mix(in srgb, var(--accent) 38%, transparent);
+  font-size: 0.86rem; line-height: 1.45; color: var(--text-2); cursor: pointer;
   white-space: pre-line; overflow-wrap: anywhere;
   display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden;
+  transition: border-color 180ms, color 180ms;
 }
-.t-note + .t-meta { margin-top: 0; }
+@media (hover: hover) { .t-note:hover { color: var(--text); border-left-color: var(--accent); } }
+.is-done .t-note { color: var(--text-3); border-left-color: var(--line); }
+.t-main .t-note + .t-meta { margin-top: 0; }
 
 .t-main { flex: 1; min-width: 0; }
 .t-body { display: block; width: 100%; padding: 0.55rem 0.35rem; border-radius: 8px; }
