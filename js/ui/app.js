@@ -14,6 +14,7 @@ import '../core/share.js';
 import '../core/links.js';
 import '../core/rels.js';
 import '../core/plan.js';
+import '../core/report.js';
 import './ripple.js';
 import { mdEdit, mdIndent } from './md-edit.js';
 import { makeFields } from './fields.js';
@@ -76,6 +77,7 @@ import { makeFields } from './fields.js';
     repeat: '<path d="M4 12v-3a3 3 0 0 1 3 -3h13m-3 -3l3 3l-3 3"/><path d="M20 12v3a3 3 0 0 1 -3 3h-13m3 3l-3 -3l3 -3"/>', // repeat
     listview: '<path d="M13 5h8"/><path d="M13 9h5"/><path d="M13 15h8"/><path d="M13 19h5"/><path d="M3 4m0 1a1 1 0 0 1 1 -1h4a1 1 0 0 1 1 1v4a1 1 0 0 1 -1 1h-4a1 1 0 0 1 -1 -1z"/><path d="M3 14m0 1a1 1 0 0 1 1 -1h4a1 1 0 0 1 1 1v4a1 1 0 0 1 -1 1h-4a1 1 0 0 1 -1 -1z"/>', // list-details
     stop: '<path d="M5 5m0 2a2 2 0 0 1 2 -2h10a2 2 0 0 1 2 2v10a2 2 0 0 1 -2 2h-10a2 2 0 0 1 -2 -2z"/>', // player-stop
+    chart: '<path d="M3 13a1 1 0 0 1 1 -1h4a1 1 0 0 1 1 1v6a1 1 0 0 1 -1 1h-4a1 1 0 0 1 -1 -1z"/><path d="M15 9a1 1 0 0 1 1 -1h4a1 1 0 0 1 1 1v10a1 1 0 0 1 -1 1h-4a1 1 0 0 1 -1 -1z"/><path d="M9 5a1 1 0 0 1 1 -1h4a1 1 0 0 1 1 1v14a1 1 0 0 1 -1 1h-4a1 1 0 0 1 -1 -1z"/><path d="M4 20h14"/>', // chart-bar
     codeblock: '<path d="M14.5 4h2.5a3 3 0 0 1 3 3v10a3 3 0 0 1 -3 3h-10a3 3 0 0 1 -3 -3v-5"/><path d="M6 5l-2 2l2 2"/><path d="M10 9l2 -2l-2 -2"/>', // source-code
   };
   const icon = (n, size = 20) =>
@@ -128,9 +130,10 @@ import { makeFields } from './fields.js';
     ['tags', 'Теги', 'tag'],
     ['calendar', 'Календарь', 'cal'],
     ['journal', 'Сделано', 'done'],
+    ['year', 'Итоги года', 'chart'],
     ['trash', 'Корзина', 'trash'],
   ];
-  const MORE_VIEWS = ['coll', 'money', 'tags', 'journal', 'trash'];
+  const MORE_VIEWS = ['coll', 'money', 'tags', 'journal', 'year', 'trash'];
   // Вид списка: отметка кружком (по умолчанию), номер или маркер. Хранится в записи списка (поле style).
   const LIST_STYLES = [['', 'Чек-лист'], ['num', 'Нумерованный'], ['bullet', 'Маркеры']];
   // Плотность задач: на этом устройстве (cfg.density), у отдельного списка — своя (поле density списка).
@@ -251,12 +254,14 @@ import { makeFields } from './fields.js';
             : view === 'money' ? moneyView(doc)
         : view === 'calendar' ? calendarView(doc)
           : view === 'journal' ? journalView(doc)
+          : view === 'year' ? yearView()
           : view === 'trash' ? trashView(doc)
             : tasksView(doc);
     if (isVault() && MS.vault && MS.sync.state.vaultConflict) c.insertAdjacentHTML('afterbegin', vaultConflictBanner());
     shownConflict = MS.sync.state.vaultConflict;
     hydrateImgs(c);
     if (view === 'today' && !query) bindPlanView(c);
+    if (view === 'year' && !query) bindYear(c);
     if (focusAfter) { const el = $(focusAfter, c); if (el) el.focus(); focusAfter = null; }
     else if (keepIds.length && !c.contains(document.activeElement)) {
       const now = openers();
@@ -2219,6 +2224,234 @@ import { makeFields } from './fields.js';
       items.forEach((t) => { md += `- ${t.title}${lists[t.listId] ? ` (${lists[t.listId]})` : ''}\n`; });
     }
     return md;
+  }
+
+  // ---------- итоги года (этап 9) ----------
+  // Задачи, время, расходы и заметки за календарный год: плитки с изменением к прошлому году, карта
+  // активности по дням, столбики по месяцам, категории расходов, спейсы, таблица по месяцам и выгрузка.
+  // Шкала карты — один цвет спейса от слабого к сильному; ступени проверены на контраст и различимость
+  // для всех цветов спейсов в светлой и тёмной теме (в тёмной сильнее — светлее).
+  let yrYear = new Date().getFullYear();
+  let yrAll = true;
+  const R$ = () => MS.report;
+  const yrAllOn = () => yrAll || isVault();
+  const yrDocs = () => (yrAllOn() ? S.spaces() : [cur()]);
+  const HM = { C: 10, STEP: 13, LX: 26, TY: 16 }; // клетка, шаг сетки, поле подписей дней и месяцев
+  const compactM = (n) => {
+    const c = M$().currency();
+    return n >= 1e6 ? `${(n / 1e6).toLocaleString('ru-RU', { maximumFractionDigits: 1 })} млн ${c}`
+      : n >= 1e5 ? `${Math.round(n / 1e3).toLocaleString('ru-RU')} тыс. ${c}` : fmtM(n);
+  };
+  const hoursOf = (min) => (min >= 600 ? `${Math.floor(min / 60).toLocaleString('ru-RU')} ч` : MS.time.fmt(min));
+  const nTasks = (n) => `${n} ${plural(n, 'задача', 'задачи', 'задач')}`;
+
+  function yrTile(label, value, now, before) {
+    const d = R$().delta(now, before), py = yrYear - 1;
+    const cmp = !now && !before ? '' : d === null ? `в ${py} не было` : d === 0 ? `как в ${py}` : `${d > 0 ? '↑' : '↓'} ${Math.abs(d)}% к ${py}`;
+    return `<div class="yr-tile"><span class="yr-tl">${label}</span><strong class="yr-tv">${value}</strong><span class="yr-td">${cmp || '&nbsp;'}</span></div>`;
+  }
+
+  function yrHeat(r) {
+    const y = r.year, last = y === new Date().getFullYear() ? today() : `${y}-12-31`;
+    const off = (new Date(y, 0, 1).getDay() + 6) % 7; // неделя с понедельника
+    const max = Math.max(0, ...r.tasks.days.values());
+    const lvl = (n) => (!n ? 0 : Math.min(4, Math.ceil((n / max) * 4)));
+    const { C, STEP, LX, TY } = HM;
+    let cells = '', months = '', weeks = 0;
+    for (let i = 0; ; i++) {
+      const d = new Date(y, 0, 1 + i), ds = dstr(d);
+      if (d.getFullYear() !== y || ds > last) break;
+      const k = off + i, w = Math.floor(k / 7), row = k % 7, n = r.tasks.days.get(ds) || 0;
+      weeks = w + 1;
+      if (d.getDate() === 1) months += `<text x="${LX + w * STEP}" y="10">${R$().MONTHS_SHORT[d.getMonth()]}</text>`;
+      cells += `<rect class="h${lvl(n)}" x="${LX + w * STEP}" y="${TY + row * STEP}" width="${C}" height="${C}" rx="2" data-w="${w}" data-r="${row}" data-d="${ds}" data-n="${n}"/>`;
+    }
+    const W = LX + Math.max(weeks, 1) * STEP, H = TY + 7 * STEP;
+    const days = [[0, 'Пн'], [2, 'Ср'], [4, 'Пт']].map(([row, t]) => `<text x="0" y="${TY + row * STEP + C - 1}">${t}</text>`).join('');
+    const steps = max ? [1, 2, 3, 4].map((l) => {
+      const lo = Math.floor(((l - 1) / 4) * max) + 1, hi = Math.ceil((l / 4) * max);
+      return lo > hi ? '' : `<i class="h${l}" title="${lo === hi ? lo : lo + '–' + hi}"></i>`;
+    }).join('') : '';
+    const t = r.tasks, facts = t.total ? [
+      `${t.activeDays} ${plural(t.activeDays, 'день', 'дня', 'дней')} с выполненными задачами`,
+      t.streak > 1 ? `подряд до ${t.streak} ${plural(t.streak, 'дня', 'дней', 'дней')}` : '',
+      t.bestDay ? `больше всего — ${longDay(parseD(t.bestDay.date))}, ${nTasks(t.bestDay.n)}` : '',
+    ].filter(Boolean).join(' · ') : 'Выполненных задач за этот год нет.';
+    return `<section class="yr-card yr-act">
+        <header class="yr-head"><h3>Выполненные задачи по дням</h3></header>
+        <div class="yr-heat-wrap"><svg class="yr-heat" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" tabindex="0" role="img"
+          aria-label="Карта активности за ${y} год: ${esc(facts)}. Стрелки переходят по дням.">${months}${days}${cells}</svg></div>
+        <div class="yr-foot"><p class="yr-facts">${esc(facts)}</p>
+          <span class="yr-legend" aria-hidden="true">Меньше <i class="h0"></i>${steps} Больше</span></div>
+      </section>`;
+  }
+
+  // Столбики по месяцам: одна шкала, подпись только у самого большого месяца, остальное — при наведении,
+  // с клавиатуры (стрелки) и в таблице внизу.
+  function yrCols(title, vals, fmtV, short, sum) {
+    const max = Math.max(...vals), mi = max ? vals.indexOf(max) : -1;
+    return `<section class="yr-card">
+        <header class="yr-head"><h3>${title}</h3><span class="yr-sum">${sum}</span></header>
+        <div class="yr-cols" role="group" aria-label="${title}">${vals.map((v, i) => {
+          const m = `${R$().MONTHS[i]} ${yrYear}`;
+          return `<div class="yr-col${i === mi ? ' top' : ''}" tabindex="${i ? -1 : 0}" data-tip-v="${esc(fmtV(v))}" data-tip-l="${m}" aria-label="${m}: ${esc(fmtV(v))}">
+            <span class="yr-v">${i === mi ? esc(short(v)) : ''}</span>
+            <span class="yr-track"><span class="yr-fill" style="--h:${v && max ? Math.max(2, Math.round((v / max) * 100)) : 0}%"></span></span>
+            <span class="yr-m">${R$().MONTHS_SHORT[i]}</span></div>`;
+        }).join('')}</div>
+      </section>`;
+  }
+
+  function yrCats(r) {
+    const all = r.money.cats;
+    if (!all.length) return '';
+    const rows = all.length > 8 ? [...all.slice(0, 7), { cat: 'Остальное', sum: Math.round(all.slice(7).reduce((a, c) => a + c.sum, 0) * 100) / 100, other: true }] : all;
+    const top = Math.max(...rows.map((c) => c.sum)) || 1;
+    return `<section class="yr-card">
+        <header class="yr-head"><h3>Расходы по категориям</h3></header>
+        <ul class="yr-meters">${rows.map((c) => `<li><span class="ym-name">${esc(c.cat || 'Без категории')}</span>
+          <span class="ym-bar" aria-hidden="true"><span style="--w:${Math.max(1, Math.round((c.sum / top) * 100))}%"></span></span>
+          <span class="ym-v">${fmtM(c.sum)}</span></li>`).join('')}</ul>
+      </section>`;
+  }
+
+  function yrSpaces(r, showTime, showMoney) {
+    const rows = r.spaces.filter((s) => s.tasks || s.minutes || s.money);
+    if (!yrAllOn() || rows.length < 2) return '';
+    return `<section class="yr-card">
+        <header class="yr-head"><h3>По спейсам</h3></header>
+        <table class="yr-tbl"><thead><tr><th scope="col">Спейс</th><th scope="col">Задачи</th>${showTime ? '<th scope="col">Время</th>' : ''}${showMoney ? '<th scope="col">Расходы</th>' : ''}</tr></thead>
+        <tbody>${rows.map((s) => `<tr><th scope="row"><span class="yr-dot" style="--c:${esc(s.color)}"></span>${esc(s.name)}</th><td>${s.tasks}</td>${showTime ? `<td>${s.minutes ? MS.time.fmt(s.minutes) : '—'}</td>` : ''}${showMoney ? `<td>${s.money ? fmtM(s.money) : '—'}</td>` : ''}</tr>`).join('')}</tbody></table>
+      </section>`;
+  }
+
+  function yrTable(r, showTime, showMoney) {
+    const td = (i) => `<td>${r.tasks.months[i]}</td>${showTime ? `<td>${r.time.months[i] ? MS.time.fmt(r.time.months[i]) : '—'}</td>` : ''}${showMoney ? `<td>${r.money.months[i] ? fmtM(r.money.months[i]) : '—'}</td>` : ''}<td>${r.notes.months[i]}</td>`;
+    return `<details class="yr-card yr-more"><summary>Таблица по месяцам</summary>
+        <table class="yr-tbl"><thead><tr><th scope="col">Месяц</th><th scope="col">Задачи</th>${showTime ? '<th scope="col">Время</th>' : ''}${showMoney ? '<th scope="col">Расходы</th>' : ''}<th scope="col">Заметки</th></tr></thead>
+        <tbody>${R$().MONTHS.map((m, i) => `<tr><th scope="row">${m}</th>${td(i)}</tr>`).join('')}</tbody>
+        <tfoot><tr><th scope="row">Итого</th><td>${r.tasks.total}</td>${showTime ? `<td>${r.time.total ? MS.time.fmt(r.time.total) : '—'}</td>` : ''}${showMoney ? `<td>${r.money.total ? fmtM(r.money.total) : '—'}</td>` : ''}<td>${r.notes.total}</td></tr></tfoot></table>
+      </details>`;
+  }
+
+  function yearView() {
+    const now = new Date().getFullYear();
+    const ys = R$().years(S.spaces());
+    const minY = Math.min(ys[0], yrYear), maxY = Math.max(now, ys[ys.length - 1]);
+    const r = R$().year(yrDocs(), yrYear), p = R$().year(yrDocs(), yrYear - 1);
+    const showTime = !!(r.time.total || p.time.total || !hidden('timer'));
+    const showMoney = !!(r.money.total || p.money.total || !hidden('money'));
+    const dark = getComputedStyle(document.documentElement).colorScheme === 'dark';
+    const doc = cur();
+    const scope = isVault() ? '' : `<div class="seg" role="group" aria-label="Чьи итоги">
+        <button type="button" class="${yrAll ? 'on' : ''}" data-act="yr-scope" data-scope="all" aria-pressed="${yrAll}">Все спейсы</button>
+        <button type="button" class="${yrAll ? '' : 'on'}" data-act="yr-scope" data-scope="space" aria-pressed="${!yrAll}">${esc(doc.name)}</button></div>`;
+    const body = R$().empty(r)
+      ? `<p class="empty">За ${yrYear} год пока ничего нет. Выполненные задачи, учтённое время, расходы и новые заметки появятся здесь сами.</p>`
+      : `${yrHeat(r)}
+        <div class="yr-grid">
+          ${yrCols('Задачи по месяцам', r.tasks.months, (v) => nTasks(v), String, r.tasks.total ? `всего ${r.tasks.total}` : '')}
+          ${showTime && r.time.total ? yrCols('Время по месяцам', r.time.months, (v) => (v ? MS.time.fmt(v) : '0 мин'), (v) => (v >= 60 ? `${Math.round(v / 60)} ч` : `${v} мин`), `всего ${MS.time.fmt(r.time.total)}`) : ''}
+          ${showMoney && r.money.total ? yrCols('Расходы по месяцам', r.money.months, (v) => fmtM(v), (v) => (v >= 1e6 ? `${(v / 1e6).toLocaleString('ru-RU', { maximumFractionDigits: 1 })} млн` : v >= 1e3 ? `${Math.round(v / 1e3)} тыс.` : String(Math.round(v))), `всего ${fmtM(r.money.total)}`) : ''}
+          ${showMoney ? yrCats(r) : ''}
+        </div>
+        ${yrSpaces(r, showTime, showMoney)}
+        ${yrTable(r, showTime, showMoney)}`;
+    return `<div class="yr${dark ? ' on-dark' : ''}">
+        <div class="row-actions yr-bar">
+          <div class="yr-years" role="group" aria-label="Год">
+            <button type="button" class="icon-btn" data-act="yr-year" data-to="${yrYear - 1}" ${yrYear <= minY ? 'disabled' : ''} aria-label="${yrYear - 1} год">${icon('left', 18)}</button>
+            <strong class="yr-y" aria-live="polite">${yrYear}</strong>
+            <button type="button" class="icon-btn" data-act="yr-year" data-to="${yrYear + 1}" ${yrYear >= maxY ? 'disabled' : ''} aria-label="${yrYear + 1} год">${icon('right', 18)}</button>
+          </div>
+          ${scope}
+          <span class="grow"></span>
+          <span class="report-btns">
+            <button type="button" class="btn" data-act="yr-md" ${R$().empty(r) ? 'disabled' : ''}>Скачать .md</button>
+            <button type="button" class="btn" data-act="yr-csv" ${R$().empty(r) ? 'disabled' : ''}>CSV</button>
+          </span>
+        </div>
+        <div class="yr-tiles">
+          ${yrTile('Задач сделано', r.tasks.total.toLocaleString('ru-RU'), r.tasks.total, p.tasks.total)}
+          ${showTime ? yrTile('Время учтено', hoursOf(r.time.total), r.time.total, p.time.total) : ''}
+          ${showMoney ? yrTile('Расходы', compactM(r.money.total), r.money.total, p.money.total) : ''}
+          ${yrTile('Новых заметок', r.notes.total.toLocaleString('ru-RU'), r.notes.total, p.notes.total)}
+        </div>
+        ${body}
+        <div class="yr-tip" role="tooltip" hidden><strong></strong><span></span></div>
+        <p class="yr-live" aria-live="polite"></p>
+      </div>`;
+  }
+
+  // Подсказка у столбика и клетки карты: при наведении, касании и с клавиатуры. Клетку карты ищем по месту
+  // указателя в сетке, поэтому попадать в саму клетку не нужно — хватает зазора вокруг неё.
+  function bindYear(c) {
+    const root = $('.yr', c);
+    if (!root) return;
+    const tip = $('.yr-tip', root), live = $('.yr-live', root), heat = $('.yr-heat', root);
+    const show = (el, v, l) => {
+      tip.firstElementChild.textContent = v;
+      tip.lastElementChild.textContent = l;
+      tip.hidden = false;
+      const rr = root.getBoundingClientRect(), er = el.getBoundingClientRect(), tw = tip.offsetWidth;
+      tip.style.left = Math.max(0, Math.min(rr.width - tw, er.left + er.width / 2 - rr.left - tw / 2)) + 'px';
+      tip.style.top = (er.top - rr.top - tip.offsetHeight - 6) + 'px';
+    };
+    const hide = () => { tip.hidden = true; };
+    let cell = null;
+    const at = (w, r) => (heat ? heat.querySelector(`rect[data-w="${w}"][data-r="${r}"]`) : null);
+    const mark = (rc, say) => {
+      if (cell) cell.classList.remove('cur');
+      cell = rc;
+      if (!rc) { hide(); return; }
+      rc.classList.add('cur');
+      const n = +rc.dataset.n, v = n ? nTasks(n) : 'Ничего не сделано', l = longDay(parseD(rc.dataset.d));
+      show(rc, v, l);
+      if (say) live.textContent = `${l}: ${v}`;
+    };
+    root.addEventListener('pointermove', (e) => {
+      if (heat && heat.contains(e.target)) {
+        const b = heat.getBoundingClientRect();
+        const rc = at(Math.floor((e.clientX - b.left - HM.LX + 1.5) / HM.STEP), Math.floor((e.clientY - b.top - HM.TY + 1.5) / HM.STEP));
+        if (rc !== cell) mark(rc);
+        return;
+      }
+      if (cell && document.activeElement !== heat) mark(null);
+      const t = e.target.closest('[data-tip-v]');
+      if (t) show(t, t.dataset.tipV, t.dataset.tipL); else if (!cell) hide();
+    });
+    root.addEventListener('pointerleave', () => { if (document.activeElement !== heat) mark(null); hide(); });
+    root.addEventListener('focusin', (e) => {
+      if (e.target === heat) { const all = heat.querySelectorAll('rect'); mark(cell || [...all].reverse().find((x) => +x.dataset.n) || all[all.length - 1], true); return; }
+      const t = e.target.closest('[data-tip-v]');
+      if (t) show(t, t.dataset.tipV, t.dataset.tipL);
+    });
+    root.addEventListener('focusout', (e) => { if (e.target === heat) mark(null); else hide(); });
+    root.addEventListener('keydown', (e) => {
+      const k = e.key, dir = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[k];
+      if (e.target === heat && cell && (dir || k === 'Home' || k === 'End')) {
+        e.preventDefault(); e.stopPropagation();
+        const all = heat.querySelectorAll('rect');
+        const next = k === 'Home' ? all[0] : k === 'End' ? all[all.length - 1] : at(+cell.dataset.w + dir[0], +cell.dataset.r + dir[1]);
+        if (next) mark(next, true);
+        return;
+      }
+      const col = e.target.closest('.yr-col');
+      if (col && (k === 'ArrowLeft' || k === 'ArrowRight' || k === 'Home' || k === 'End')) {
+        e.preventDefault(); e.stopPropagation();
+        const cols = [...col.parentElement.children], i = cols.indexOf(col);
+        const to = cols[k === 'Home' ? 0 : k === 'End' ? cols.length - 1 : Math.max(0, Math.min(cols.length - 1, i + (k === 'ArrowLeft' ? -1 : 1)))];
+        col.tabIndex = -1; to.tabIndex = 0; to.focus();
+      }
+    });
+    // Карта шире телефона: показываем последние месяцы, начало года — прокруткой влево.
+    const wrap = $('.yr-heat-wrap', root);
+    if (wrap) wrap.scrollLeft = wrap.scrollWidth;
+  }
+
+  function yrFile(ext) {
+    const sc = yrAllOn() ? '' : cur().name;
+    return `Итоги ${yrYear}${sc ? ' — ' + sc : ''}.${ext}`;
   }
 
   // ---------- корзина ----------
@@ -4205,6 +4438,20 @@ import { makeFields } from './fields.js';
           return;
         }
         if (a === 'open-journal') { view = 'journal'; render(); return; }
+        if (a === 'yr-year') {
+          const back = +act.dataset.to < yrYear;
+          yrYear = +act.dataset.to; renderMain();
+          const bs = $$('[data-act="yr-year"]'), b = bs[back ? 0 : 1];
+          if (b) (b.disabled ? bs[back ? 1 : 0] : b).focus();
+          return;
+        }
+        if (a === 'yr-scope') { yrAll = act.dataset.scope === 'all'; renderMain(); const b = $(`[data-act="yr-scope"][data-scope="${act.dataset.scope}"]`); if (b) b.focus(); return; }
+        if (a === 'yr-md' || a === 'yr-csv') {
+          const r = MS.report.year(yrDocs(), yrYear);
+          if (a === 'yr-md') download(yrFile('md'), MS.report.md(r, yrAllOn() ? '' : cur().name), 'text/markdown;charset=utf-8');
+          else download(yrFile('csv'), MS.report.csv(r), 'text/csv;charset=utf-8');
+          return;
+        }
         if (a === 'trash-back' || a === 'trash-forget') {
           const id = act.closest('[data-trash]').dataset.trash;
           if (a === 'trash-back') { F().restoreFromTrash(doc, id); render(); toast('Возвращено'); return; }
