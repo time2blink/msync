@@ -8,6 +8,7 @@ import '../core/features.js';
 import '../core/images.js';
 import '../core/time.js';
 import '../core/schema.js';
+import '../core/money.js';
 import '../core/share.js';
 import './ripple.js';
 import { mdEdit, mdIndent } from './md-edit.js';
@@ -66,6 +67,8 @@ import { makeFields } from './fields.js';
     up: '<path d="M6 15l6 -6l6 6"/>', // chevron-up
     down: '<path d="M6 9l6 6l6 -6"/>', // chevron-down
     table: '<path d="M3 5a2 2 0 0 1 2 -2h14a2 2 0 0 1 2 2v14a2 2 0 0 1 -2 2h-14a2 2 0 0 1 -2 -2v-14z"/><path d="M3 10h18"/><path d="M10 3v18"/>', // table
+    wallet: '<path d="M17 8v-3a1 1 0 0 0 -1 -1h-10a2 2 0 0 0 0 4h12a1 1 0 0 1 1 1v3m0 4v3a1 1 0 0 1 -1 1h-12a2 2 0 0 1 -2 -2v-12"/><path d="M20 12v4h-4a2 2 0 0 1 0 -4h4"/>', // wallet
+    repeat: '<path d="M4 12v-3a3 3 0 0 1 3 -3h13m-3 -3l3 3l-3 3"/><path d="M20 12v3a3 3 0 0 1 -3 3h-13m3 3l-3 -3l3 -3"/>', // repeat
     listview: '<path d="M13 5h8"/><path d="M13 9h5"/><path d="M13 15h8"/><path d="M13 19h5"/><path d="M3 4m0 1a1 1 0 0 1 1 -1h4a1 1 0 0 1 1 1v4a1 1 0 0 1 -1 1h-4a1 1 0 0 1 -1 -1z"/><path d="M3 14m0 1a1 1 0 0 1 1 -1h4a1 1 0 0 1 1 1v4a1 1 0 0 1 -1 1h-4a1 1 0 0 1 -1 -1z"/>', // list-details
     stop: '<path d="M5 5m0 2a2 2 0 0 1 2 -2h10a2 2 0 0 1 2 2v10a2 2 0 0 1 -2 2h-10a2 2 0 0 1 -2 -2z"/>', // player-stop
     codeblock: '<path d="M14.5 4h2.5a3 3 0 0 1 3 3v10a3 3 0 0 1 -3 3h-10a3 3 0 0 1 -3 -3v-5"/><path d="M6 5l-2 2l2 2"/><path d="M10 9l2 -2l-2 -2"/>', // source-code
@@ -116,12 +119,13 @@ import { makeFields } from './fields.js';
     ['board', 'Доска', 'board'],
     ['notes', 'Заметки', 'note'],
     ['coll', 'Коллекции', 'table'],
+    ['money', 'Расходы', 'wallet'],
     ['tags', 'Теги', 'tag'],
     ['calendar', 'Календарь', 'cal'],
     ['journal', 'Сделано', 'done'],
     ['trash', 'Корзина', 'trash'],
   ];
-  const MORE_VIEWS = ['coll', 'tags', 'journal', 'trash'];
+  const MORE_VIEWS = ['coll', 'money', 'tags', 'journal', 'trash'];
   // Вид списка: отметка кружком (по умолчанию), номер или маркер. Хранится в записи списка (поле style).
   const LIST_STYLES = [['', 'Чек-лист'], ['num', 'Нумерованный'], ['bullet', 'Маркеры']];
   // Плотность задач: на этом устройстве (cfg.density), у отдельного списка — своя (поле density списка).
@@ -238,6 +242,7 @@ import { makeFields } from './fields.js';
           : view === 'tags' ? tagsView(doc)
             : view === 'notes' ? notesView(doc)
             : view === 'coll' ? collView(doc)
+            : view === 'money' ? moneyView(doc)
         : view === 'calendar' ? calendarView(doc)
           : view === 'journal' ? journalView(doc)
           : view === 'trash' ? trashView(doc)
@@ -950,7 +955,7 @@ import { makeFields } from './fields.js';
     if (fresh) { if (!ty) return; r = X().blank(ty); }
     const save = () => { const d = cur(); if (d) { S.put(d, r); panelLive(); } };
     openSheet(`
-      <p class="sheet-kicker">${icon('table', 15)}<span>${esc(ty ? ty.name : 'Запись')}${ty && ty.archived ? ' · тип в архиве' : ''}</span></p>
+      <p class="sheet-kicker">${icon(r.kind === MS.money.TYPE_ID ? 'wallet' : 'table', 15)}<span>${esc(ty ? ty.name : 'Запись')}${ty && ty.archived ? ' · тип в архиве' : ''}${r.sub ? ` · по подписке${doc.items[r.sub] && !doc.items[r.sub].deleted ? ` «${esc(doc.items[r.sub].title || '')}»` : ''}` : ''}</span></p>
       <textarea class="sheet-title" id="rs-title" rows="1" placeholder="Название" aria-label="Название записи" ${fresh ? 'autofocus' : ''}>${esc(r.title || '')}</textarea>
       <div id="rs-fields">${ty ? TF.formHtml(ty, r, fctx(doc, r.id)) : '<p class="hint">Тип этой записи удалён, поля не показать.</p>'}</div>
       ${fresh ? '' : `<details class="hist"><summary>История версий</summary><div id="rs-hist">${histHtml(doc, r.id)}</div></details>`}
@@ -992,14 +997,16 @@ import { makeFields } from './fields.js';
       : { name: '', base: 'record', defs: [{ key: X().newKey(), label: '', kind: 'text' }] };
     const used = old ? X().usage(old.id) : 0;
     const kindOpts = (k) => X().KINDS.map(([v, n]) => `<option value="${v}" ${v === k ? 'selected' : ''}>${n}</option>`).join('');
+    // У «Расходов» сумма, дата и категория — основа экрана «Расходы»: вид у них не меняется, убрать нельзя.
+    const locked = (f) => !!old && old.id === MS.money.TYPE_ID && MS.money.LOCKED.has(f.key);
     const defsHtml = () => d.defs.map((f, i) => `
       <li class="tf-def" data-i="${i}">
         <input class="tfd-label" value="${esc(f.label)}" maxlength="60" placeholder="Название поля" aria-label="Название поля ${i + 1}" autocomplete="off">
-        <select class="tfd-kind" aria-label="Вид поля ${i + 1}">${kindOpts(f.kind)}</select>
+        <select class="tfd-kind" aria-label="Вид поля ${i + 1}" ${locked(f) ? 'disabled title="Поле нужно экрану «Расходы»"' : ''}>${kindOpts(f.kind)}</select>
         <span class="tfd-btns">
           <button type="button" class="icon-btn" data-tfd="up" ${i === 0 ? 'disabled' : ''} aria-label="Поле ${i + 1} выше" title="Выше">${icon('up', 16)}</button>
           <button type="button" class="icon-btn" data-tfd="down" ${i === d.defs.length - 1 ? 'disabled' : ''} aria-label="Поле ${i + 1} ниже" title="Ниже">${icon('down', 16)}</button>
-          <button type="button" class="icon-btn" data-tfd="del" aria-label="Убрать поле ${i + 1}" title="Убрать поле">${icon('x', 16)}</button>
+          <button type="button" class="icon-btn" data-tfd="del" ${locked(f) ? 'disabled aria-label="Поле нужно экрану «Расходы»" title="Поле нужно экрану «Расходы»"' : `aria-label="Убрать поле ${i + 1}" title="Убрать поле"`}>${icon('x', 16)}</button>
         </span>
         ${X().hasOptions(f.kind) ? `<input class="tfd-opts" value="${esc((f.options || []).join(', '))}" placeholder="Варианты через запятую: Хочу, Начал, Готово" aria-label="Варианты поля ${i + 1}" autocomplete="off">` : ''}
         ${f.kind === 'money' ? `<label class="tfd-curl">Валюта<input class="tfd-cur" value="${esc(f.currency || '₽')}" maxlength="5" aria-label="Валюта поля ${i + 1}" autocomplete="off"></label>` : ''}
@@ -1085,6 +1092,7 @@ import { makeFields } from './fields.js';
           if (gone.length && !confirm(`Убрать ${gone.length > 1 ? 'поля' : 'поле'} ${gone.map((x) => `«${x.label}»`).join(', ')}? Значения в записях останутся в данных, но видно их не будет.`)) return;
         }
         const saved = X().saveType({ ...d, defs });
+        if (saved.id === MS.money.TYPE_ID) MS.money.ensureType();
         if (!old) { MS.cfg.collType = saved.id; S.saveCfg(); }
         closeSheet();
         toast(old ? 'Тип сохранён' : `Тип «${saved.name}» создан`);
@@ -1112,6 +1120,172 @@ import { makeFields } from './fields.js';
     if (!list.length) return '<p class="hint">Своих типов пока нет.</p>';
     return list.map((t) => `<div class="hist-row"><span>${esc(t.name)} · ${esc(baseName(t.base).toLowerCase())}, полей: ${t.defs.length}${t.archived ? ' · в архиве' : ''}</span>
       <button type="button" class="btn" data-ty-edit="${esc(t.id)}" aria-label="Изменить тип «${esc(t.name)}»">Изменить</button></div>`).join('');
+  }
+
+  // ---------- расходы (этап 5) ----------
+  let moneyM = ''; // месяц на экране, '' — текущий
+  let moneyCat = null; // фильтр по категории: null — все, '' — без категории
+  const M$ = () => MS.money;
+  // «Все спейсы» — настройка этого устройства. В сейфе и при одном спейсе — только текущий спейс.
+  const moneyAll = () => !!MS.cfg.moneyAll && !isVault() && S.spaces().length > 1;
+  const moneyDocs = (doc) => (moneyAll() ? S.spaces() : [doc]);
+  const moneyRows = (doc) => moneyDocs(doc).flatMap((d) => M$().expensesOf(d).map((it) => ({ it, space: d.id })));
+  const moneySubs = (doc) => (isVault() ? [] : moneyDocs(doc).flatMap((d) => M$().subsOf(d).map((x) => ({ s: x, space: d.id }))));
+  const fmtM = (n) => X().fmtMoney(Math.round(n * 100) / 100, M$().currency());
+  const plural = (n, one, few, many) => { const a = n % 10, b = n % 100; return a === 1 && b !== 11 ? one : a >= 2 && a <= 4 && (b < 12 || b > 14) ? few : many; };
+  function moneyDay(d) {
+    if (d === today()) return 'Сегодня';
+    const y = new Date(); y.setDate(y.getDate() - 1);
+    if (d === dstr(y)) return 'Вчера';
+    const [yy, mm, dd] = d.split('-').map(Number);
+    return new Date(yy, mm - 1, dd).toLocaleDateString('ru', { weekday: 'short', day: 'numeric', month: 'long' });
+  }
+  const shortDay = (d) => { const [yy, mm, dd] = d.split('-').map(Number); return new Date(yy, mm - 1, dd).toLocaleDateString('ru', { day: 'numeric', month: 'short' }).replace('.', ''); };
+  function moneyView(doc) {
+    const M = M$(), thisM = today().slice(0, 7), m = moneyM || thisM, year = thisM.slice(0, 4);
+    const all = moneyRows(doc), items = all.map((r) => r.it);
+    const sum = M.summary(items, m), prev = M.summary(items, M.shiftYm(m, -1));
+    const hist = M.months(items, m < thisM ? M.shiftYm(m, Math.min(2, (+thisM.slice(0, 4) - +m.slice(0, 4)) * 12 + (+thisM.slice(5) - +m.slice(5)))) : m, 6);
+    const top = Math.max(1, ...hist.map((x) => x.total));
+    const names = Object.fromEntries(S.spaces().map((d) => [d.id, d.name]));
+    const many = moneyAll();
+    const scopeSeg = S.spaces().length > 1 && !isVault() ? `<div class="seg money-scope" role="group" aria-label="Чьи расходы">
+        <button type="button" class="${many ? '' : 'on'}" aria-pressed="${!many}" data-act="money-scope" data-all="0">Этот спейс</button>
+        <button type="button" class="${many ? 'on' : ''}" aria-pressed="${many}" data-act="money-scope" data-all="1">Все спейсы</button></div>` : '';
+    const days = (() => { const [yy, mm] = m.split('-').map(Number); return m === thisM ? +today().slice(8) : new Date(yy, mm, 0).getDate(); })();
+    let cmp = '';
+    if (prev.total > 0) {
+      const p = Math.round(((sum.total - prev.total) / prev.total) * 100);
+      cmp = ` · ${M.monthIn(M.shiftYm(m, -1), year)} ${fmtM(prev.total)}${sum.total && p ? ` <span class="ms-delta ${p > 0 ? 'up' : 'down'}">${p > 0 ? '+' : '−'}${Math.abs(p)}%</span>` : ''}`;
+    }
+    const head = `<form class="money-add" data-money-add autocomplete="off">
+        <label class="money-input">${icon('wallet', 18)}<input name="q" placeholder="-500 кофе #еда" aria-label="Расход: сумма, на что, #категория" enterkeyhint="done" maxlength="300"></label>
+        <button class="btn primary">Записать</button>
+      </form>
+      <p class="hint money-tip">Сумма, на что и #категория. Другая дата — «вчера» или 05.12. Так же можно написать в строке новой задачи.</p>
+      <div class="money-bar">
+        <div class="month-nav">
+          <button type="button" class="icon-btn" data-act="money-m" data-to="${M.shiftYm(m, -1)}" aria-label="Прошлый месяц" title="Прошлый месяц">${icon('left', 18)}</button>
+          <h3 id="money-month">${M.monthName(m)}</h3>
+          <button type="button" class="icon-btn" data-act="money-m" data-to="${M.shiftYm(m, 1)}" aria-label="Следующий месяц" title="Следующий месяц" ${m >= thisM ? 'disabled' : ''}>${icon('right', 18)}</button>
+        </div>
+        ${scopeSeg}
+        <span class="grow"></span>
+        ${isVault() ? '' : `<button type="button" class="btn" data-act="money-csv" title="Траты месяца в CSV для Excel">CSV</button>`}
+      </div>`;
+    const card = `<section class="money-sum">
+        <div class="ms-head">
+          <span class="ms-label">${m === thisM ? 'Потрачено в этом месяце' : 'Потрачено ' + M.monthIn(m, year)}</span>
+          <strong class="ms-total">${fmtM(sum.total)}</strong>
+          <span class="ms-sub">${sum.count ? `${sum.count} ${plural(sum.count, 'трата', 'траты', 'трат')} · ≈ ${fmtM(Math.round(sum.total / days))} в день` : 'Трат нет'}${cmp}</span>
+        </div>
+        <div class="ms-chart" role="group" aria-label="Траты по месяцам">${hist.map((x) => `<button type="button" class="ms-bar ${x.m === m ? 'on' : ''}" data-act="money-m" data-to="${x.m}" ${x.m > thisM ? 'disabled' : ''} aria-label="${M.monthName(x.m)}: ${fmtM(x.total)}" title="${M.monthName(x.m)}: ${fmtM(x.total)}"><span class="ms-col"><span class="ms-fill" style="--h:${x.total ? Math.max(4, Math.round((x.total / top) * 100)) : 0}%"></span></span><span class="ms-mon">${M.monthShort(x.m)}</span></button>`).join('')}</div>
+      </section>`;
+    const catRows = sum.cats.length ? `<ul class="mc-list">${sum.cats.map((x) => {
+      const pct = sum.total ? Math.round((x.sum / sum.total) * 100) : 0;
+      const on = moneyCat === x.cat;
+      return `<li><button type="button" class="mc-row ${on ? 'on' : ''}" data-act="money-cat" data-cat="${esc(x.cat)}" aria-pressed="${on}">
+          <span class="mc-name">${esc(x.cat || 'Без категории')}</span><span class="mc-sum">${fmtM(x.sum)}</span>
+          <span class="mc-bar" aria-hidden="true"><span style="--w:${Math.max(2, pct)}%"></span></span><span class="mc-pct">${pct}%</span></button></li>`;
+    }).join('')}</ul>` : `<p class="hint">Категорий нет: трат ${M.monthIn(m, year)} не было.</p>`;
+    const shown = all.filter((r) => M.ym(M.dateOf(r.it)) === m && (moneyCat === null || M.catOf(r.it) === moneyCat))
+      .sort((a, b) => M.dateOf(b.it).localeCompare(M.dateOf(a.it)) || (b.it.createdAt || 0) - (a.it.createdAt || 0));
+    const groups = [];
+    for (const r of shown) { const d = M.dateOf(r.it); const g = groups[groups.length - 1]; if (g && g.d === d) g.rows.push(r); else groups.push({ d, rows: [r] }); }
+    const list = !items.length
+      ? '<p class="empty">Расходов пока нет. Впишите первый сверху: «-350 обед #еда». Подписки ниже записываются сами в день списания.</p>'
+      : !shown.length ? `<p class="empty">${moneyCat !== null ? `В «${esc(moneyCat || 'Без категории')}» ` : ''}${M.monthIn(m, year)} трат нет.</p>`
+        : groups.map((g) => `<div class="mx-day"><h4><span>${esc(moneyDay(g.d))}</span><span class="mx-dsum">${fmtM(g.rows.reduce((a, r) => a + M.amountOfItem(r.it), 0))}</span></h4>
+          <ul class="mx-list">${g.rows.map((r) => `<li class="mx-row" data-id="${esc(r.it.id)}" data-sp="${esc(r.space)}"><button type="button" class="mx-open" data-act="money-open">
+            <span class="mx-title">${r.it.sub ? `<span class="mx-sub" title="По подписке">${icon('repeat', 13)}</span>` : ''}${esc(r.it.title || 'Расход')}</span>
+            <span class="mx-meta">${M.catOf(r.it) && moneyCat === null ? `<span class="chip quiet">${esc(M.catOf(r.it))}</span>` : ''}${many ? `<span class="chip quiet">${esc(names[r.space] || '')}</span>` : ''}</span>
+            <span class="mx-amt">${fmtM(M.amountOfItem(r.it))}</span></button></li>`).join('')}</ul></div>`).join('');
+    const filter = moneyCat !== null ? `<button type="button" class="chip-btn mc-clear" data-act="money-cat" data-cat="${esc(moneyCat)}" aria-label="Показать все категории">${esc(moneyCat || 'Без категории')} ${icon('x', 12)}</button>` : '';
+    let subsHtml = '';
+    if (!isVault()) {
+      const subs = moneySubs(doc);
+      const monthly = subs.filter((x) => !x.s.paused).reduce((a, x) => a + M.perMonth(x.s), 0);
+      subsHtml = `<section class="money-subs">
+        <header class="mb-head"><h3>Подписки</h3>${monthly ? `<span class="hint">≈ ${fmtM(Math.round(monthly))} в месяц</span>` : ''}<span class="grow"></span>
+          <button type="button" class="btn" data-act="sub-add">${icon('plus', 15)} Подписка</button></header>
+        ${subs.length ? `<ul class="sub-list">${subs.map((x) => `<li class="sub-row ${x.s.paused ? 'paused' : ''}" data-id="${esc(x.s.id)}" data-sp="${esc(x.space)}"><button type="button" class="sub-open" data-act="sub-open">
+            <span class="sub-title">${icon('repeat', 14)}${esc(x.s.title)}</span>
+            <span class="sub-meta">${fmtM(x.s.amount)} ${(M.PERIODS.find(([p]) => p === x.s.period) || ['', '', ''])[2]} · ${x.s.paused ? 'на паузе' : 'следующее ' + shortDay(x.s.next)}${many ? ` · ${esc(names[x.space] || '')}` : ''}</span></button></li>`).join('')}</ul>`
+          : '<p class="hint">Музыка, облако, связь: впишите один раз — в день списания расход запишется сам, на всех устройствах один раз.</p>'}
+      </section>`;
+    }
+    return `<div class="money">${head}${card}
+      <div class="money-cols">
+        <section class="money-cats"><header class="mb-head"><h3>По категориям</h3></header>${catRows}</section>
+        <section class="money-list"><header class="mb-head"><h3>Траты</h3>${filter}</header>${list}</section>
+      </div>
+      ${subsHtml}</div>`;
+  }
+  // Записать расход строкой. Возвращает запись или показывает подсказку и даёт null.
+  function addExpense(doc, text) {
+    const p = M$().parse(text, today());
+    if (p.error) { toast(p.error); return null; }
+    const ex = M$().add(doc, p);
+    const from = doc.id;
+    const cat = M$().catOf(ex);
+    toast(`Записано: ${fmtM(p.amount)}${cat ? ' · ' + cat : ''}${p.date !== today() ? ' · ' + shortDay(p.date) : ''}`, () => { const d = S.doc(from); if (d) { S.remove(d, ex.id, true); render(); } });
+    return ex;
+  }
+  // Перейти к записи из другого спейса (на экране «Все спейсы»): спейс меняется, экран остаётся.
+  function moneyGo(spaceId) {
+    if (spaceId && spaceId !== MS.cfg.space && S.doc(spaceId)) { MS.cfg.space = spaceId; S.saveCfg(); render(); }
+  }
+  // Окно подписки: название, сумма, как часто, ближайшее списание, категория.
+  function subSheet(id) {
+    const doc = cur();
+    if (!doc || isVault()) return;
+    const M = M$(), s = id ? M.normSub(doc.items[id]) : null;
+    if (id && !s) return;
+    const cats = M.cats();
+    const cat = s ? s.cat || '' : 'Подписки';
+    openSheet(`
+      <h2>${s ? 'Подписка' : 'Новая подписка'}</h2>
+      <form id="sub-form" novalidate>
+        <label class="te-field">Название<input name="title" value="${esc(s ? s.title : '')}" maxlength="100" placeholder="Музыка, облако, связь" autocomplete="off" ${s ? '' : 'autofocus'}></label>
+        <div class="fields">
+          <label>Сумма, ${esc(M.currency())}<input name="amount" value="${s ? esc(String(s.amount).replace('.', ',')) : ''}" inputmode="decimal" placeholder="299" autocomplete="off"></label>
+          <label>Как часто<select name="period">${M.PERIODS.map(([p, n]) => `<option value="${p}" ${(s ? s.period : 'month') === p ? 'selected' : ''}>${n}</option>`).join('')}</select></label>
+        </div>
+        <div class="fields">
+          <label>Ближайшее списание<input name="next" type="date" value="${esc(s ? s.next : today())}"></label>
+          <label>Категория<select name="cat"><option value="">Без категории</option>${[...new Set([...cats, ...(cat ? [cat] : [])])].map((c) => `<option ${c === cat ? 'selected' : ''}>${esc(c)}</option>`).join('')}</select></label>
+        </div>
+        <p class="hint">В день списания расход запишется сам — на всех устройствах один раз. Если дата уже прошла, он запишется сразу.${s && s.paused ? ' Сейчас подписка на паузе.' : ''}</p>
+        <div class="sheet-foot">
+          ${s ? `<button type="button" class="btn danger" id="sub-del">${icon('trash', 16)} Удалить</button><button type="button" class="btn" id="sub-pause">${s.paused ? 'Возобновить' : 'Пауза'}</button>` : ''}
+          <span class="grow"></span>
+          <button class="btn primary">${s ? 'Сохранить' : 'Добавить'}</button>
+        </div>
+      </form>`,
+    (sh) => {
+      $('#sub-form', sh).addEventListener('submit', (e) => {
+        e.preventDefault();
+        const f = e.target.elements;
+        const r = M.saveSub(cur(), { id: s ? s.id : '', title: f.title.value, amount: f.amount.value, period: f.period.value, next: f.next.value, cat: f.cat.value });
+        if (r.error) { toast(r.error); return; }
+        const n = M.chargeDue(cur(), today());
+        closeSheet();
+        toast(s ? 'Подписка сохранена' : `Подписка «${r.title}» добавлена${n ? ` · записано списаний: ${n}` : ''}`);
+      });
+      const del = $('#sub-del', sh);
+      if (del) del.addEventListener('click', () => {
+        const d = cur(), was = { ...d.items[s.id] };
+        M.removeSub(d, s.id);
+        closeSheet();
+        toast('Подписка удалена. Прошлые списания остались в расходах', () => { S.put(d, was); render(); });
+      });
+      const pause = $('#sub-pause', sh);
+      if (pause) pause.addEventListener('click', () => {
+        M.pauseSub(cur(), s.id, !s.paused, today());
+        closeSheet();
+        toast(s.paused ? 'Подписка снова идёт' : 'Подписка на паузе: списаний не будет');
+      });
+    }, render);
   }
 
   // ---------- учёт времени: запись вручную ----------
@@ -3127,6 +3301,8 @@ import { makeFields } from './fields.js';
     add('Действия', 'Синхронизировать', () => $('[data-act="sync"]').click());
     if (!isVault() && !hidden('board')) add('Действия', 'Колонки доски', () => boardSheet(cur()));
     add('Действия', 'Новый тип с полями', () => typeSheet());
+    if (!hidden('money')) add('Действия', 'Записать расход', () => { query = ''; $('#search').value = ''; view = 'money'; focusAfter = '[data-money-add] input'; render(); });
+    if (!hidden('money') && !isVault()) add('Действия', 'Новая подписка', () => subSheet());
     if (!hidden('coll')) X().types().forEach((t) => add('Коллекции', t.name, () => { query = ''; $('#search').value = ''; view = 'coll'; collQ = ''; MS.cfg.collType = t.id; S.saveCfg(); render(); }));
     if (!hidden('timer') || MS.time.running()) add('Действия', MS.time.running() ? 'Остановить учёт времени' : 'Начать учёт времени', toggleTimer);
     if (!hidden('timer') && !isVault()) add('Действия', 'Добавить время вручную', () => timeSheet(cur()));
@@ -3395,6 +3571,23 @@ import { makeFields } from './fields.js';
         if (a === 'board-setup') { boardSheet(doc); return; }
         if (a === 'time-add') { timeSheet(doc); return; }
         if (a === 'time-edit') { timeSheet(doc, act.dataset.timeId); return; }
+        if (a === 'money-m') { moneyM = act.dataset.to === today().slice(0, 7) ? '' : act.dataset.to; moneyCat = null; renderMain(); return; }
+        if (a === 'money-scope') { if (act.dataset.all === '1') MS.cfg.moneyAll = true; else delete MS.cfg.moneyAll; S.saveCfg(); moneyCat = null; renderMain(); return; }
+        if (a === 'money-cat') { moneyCat = moneyCat === act.dataset.cat ? null : act.dataset.cat; renderMain(); return; }
+        if (a === 'money-open' || a === 'sub-open') {
+          const row = act.closest('[data-sp]');
+          moneyGo(row.dataset.sp);
+          if (a === 'sub-open') subSheet(row.dataset.id); else recordSheet(row.dataset.id);
+          return;
+        }
+        if (a === 'sub-add') { subSheet(); return; }
+        if (a === 'money-csv') {
+          const m = moneyM || today().slice(0, 7);
+          const names = Object.fromEntries(S.spaces().map((d) => [d.id, d.name]));
+          const rows = moneyRows(doc).filter((r) => MS.money.ym(MS.money.dateOf(r.it)) === m);
+          download(`Расходы ${m}${moneyAll() ? '' : ' — ' + doc.name}.csv`, MS.money.csv(rows, (id) => names[id] || ''), 'text/csv;charset=utf-8');
+          return;
+        }
         if (a === 'coll-type') { MS.cfg.collType = act.dataset.ty; S.saveCfg(); collQ = ''; renderMain(); return; }
         if (a === 'coll-new-type') { typeSheet(); return; }
         if (a === 'coll-tpl') {
@@ -3553,6 +3746,18 @@ import { makeFields } from './fields.js';
       const f = e.target;
       if (f.dataset.gate) { submitGate(f); return; }
       if (f.matches('[data-vault-fix]')) { fixVault(f, f.elements.p1.value); return; }
+      if (f.matches('[data-money-add]')) {
+        const q = f.elements.q.value.trim();
+        if (!q) return;
+        const ex = addExpense(cur(), q);
+        if (!ex) { f.elements.q.focus(); return; }
+        const m = MS.money.ym(MS.money.dateOf(ex));
+        moneyM = m === today().slice(0, 7) ? '' : m;
+        moneyCat = null;
+        focusAfter = '[data-money-add] input';
+        render();
+        return;
+      }
       if (f.matches('[data-off-import]')) {
         const r = MS.days.importText(cur(), f.elements.text.value);
         const bad = r.bad.map((b) => b.line).join(', ');
@@ -3569,6 +3774,10 @@ import { makeFields } from './fields.js';
         task.subs.push({ t: title, d: false });
         S.put(doc, task);
         focusAfter = `[data-add-sub="${esc(task.id)}"] input`;
+      } else if ((f.dataset.add || f.dataset.addDay) && /^[-−]\d/.test(title) && !hidden('money') && !MS.money.parse(title, today()).error) {
+        // «-500 кофе #еда» в строке новой задачи — это расход, а не задача.
+        addExpense(doc, title);
+        focusAfter = `[data-add${f.dataset.add ? '' : '-day'}="${esc(f.dataset.add || f.dataset.addDay)}"] input`;
       } else if (f.dataset.add || f.dataset.addDay) {
         // Быстрый ввод: «позвонить завтра #работа» сразу получает срок, название остаётся как написано.
         const nowD = new Date();
@@ -3772,6 +3981,8 @@ import { makeFields } from './fields.js';
     MS.onChange = () => MS.sync.schedule();
     MS.onSync = (changed) => {
       if (changed) F().scrubPurgedBackups(); // синхронизация могла принести записи, ушедшие в сейф
+      // С другого устройства могла прийти подписка, а у этого мог смениться день.
+      if (MS.money.chargeAll(today())) changed = true;
       // Таймер могли запустить или остановить на другом устройстве.
       MS.time.refreshMirror();
       showTimer();
@@ -3795,6 +4006,7 @@ import { makeFields } from './fields.js';
     // Просим браузер не стирать данные приложения при нехватке места на диске.
     if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
     window.addEventListener('focus', () => {
+      if (MS.money.chargeAll(today()) && !document.body.classList.contains('sheet-open')) renderMain();
       if (MS.sync.configured() && Date.now() - MS.sync.state.at > 60000) MS.sync.now();
     });
     window.addEventListener('online', () => MS.sync.now());
@@ -3805,6 +4017,7 @@ import { makeFields } from './fields.js';
   S.init();
   F().migrateTemplates();
   MS.time.init();
+  MS.money.chargeAll(today());
   F().backupIfDue(today());
   F().scrubPurgedBackups();
   bind();
