@@ -771,8 +771,8 @@ body.note-wide .sheet textarea.tall, body.note-wide .sheet .md-view { flex: 1 0 
     box-shadow: 0 -0.5px 0 var(--line);
   }
   .view { flex-direction: column; gap: 0.15rem; font-size: 0.7rem; padding: 0.3rem 0.8rem; min-width: 4.2rem; align-items: center; }
-  /* Восемь разделов не помещаются в ширину телефона: «Теги», «Сделано» и «Корзина» уходят под «Ещё». */
-  .views .view:is([data-view='coll'], [data-view='money'], [data-view='tags'], [data-view='journal'], [data-view='trash']) { display: none; }
+  /* Все разделы не помещаются в ширину телефона: «Коллекции», «Расходы», «Теги», «Сделано», «Итоги года» и «Корзина» уходят под «Ещё». */
+  .views .view:is([data-view='coll'], [data-view='money'], [data-view='tags'], [data-view='journal'], [data-view='year'], [data-view='trash']) { display: none; }
   .views .view-more { display: flex; }
   .view { min-width: 0; flex: 1 1 0; padding: 0.3rem 0.2rem; }
   .view.on { background: none; box-shadow: none; color: var(--accent-text); }
