@@ -1,0 +1,19 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head><meta charset="utf-8"><title>Вход — тестовая страница</title></head>
+<body>
+  <!-- Страница для test36.js: форма входа, скрытое поле-приманка и поле поиска вне формы. -->
+  <input type="text" id="search" placeholder="Поиск по сайту">
+  <form id="login">
+    <input type="text" id="decoy" name="username-hidden" style="display:none">
+    <label>Почта <input type="email" id="user" name="login" autocomplete="username"></label>
+    <input type="password" id="trap" style="position:absolute; width:0; height:0; border:0; padding:0">
+    <label>Пароль <input type="password" id="pass" name="password" autocomplete="current-password"></label>
+    <button>Войти</button>
+  </form>
+  <script>
+    window.__events = [];
+    for (const id of ['user', 'pass']) document.getElementById(id).addEventListener('input', () => window.__events.push(id));
+  </script>
+</body>
+</html>

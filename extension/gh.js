@@ -27,14 +27,14 @@ async function gh(c, path, opts = {}) {
     res = await fetch(`https://api.github.com/repos/${c.repo}${path}`, {
       ...opts,
       cache: 'no-store',
-      headers: { Accept: 'application/vnd.github+json', Authorization: 'Bearer ' + c.token, 'X-GitHub-Api-Version': '2022-11-28', ...(opts.body ? { 'Content-Type': 'application/json' } : {}) },
+      headers: { Accept: opts.accept || 'application/vnd.github+json', Authorization: 'Bearer ' + c.token, 'X-GitHub-Api-Version': '2022-11-28', ...(opts.body ? { 'Content-Type': 'application/json' } : {}) },
     });
   } catch {
     throw new Error('Нет связи с GitHub');
   }
   if (res.status === 401) throw new Error('GitHub не принял токен');
   if (res.status === 403) throw new Error('У токена нет права Contents: Read and write на этот репозиторий');
-  if (res.status === 404) throw new Error('Репозиторий не найден или токен его не видит');
+  if (res.status === 404) { if (opts.soft) return null; throw new Error('Репозиторий не найден или токен его не видит'); }
   if (!res.ok) throw new Error('GitHub ответил ошибкой ' + res.status);
   return res.json();
 }
@@ -54,6 +54,18 @@ export async function save(c, entry) {
   const name = `${Date.now()}-${rnd}.json`;
   await gh(c, `/contents/inbox/${name}`, { method: 'PUT', body: JSON.stringify({ message: 'MSync: во входящие', content: b64(JSON.stringify(body, null, 2) + '\n') }) });
   return name;
+}
+
+// JSON-файл репозитория (этап 13: vault.json, settings.json). Нет файла — null. Файл больше 1 МБ GitHub
+// отдаёт без содержимого: тогда берём его через Git Blobs API.
+export async function readJson(c, path) {
+  const r = await gh(c, `/contents/${path}`, { accept: 'application/vnd.github.object+json', soft: true });
+  if (!r || r.type !== 'file') return null;
+  let content = r.content;
+  if (!content && r.encoding === 'none' && r.sha) { const b = await gh(c, `/git/blobs/${r.sha}`); content = b && b.content; }
+  if (!content) return null;
+  const bytes = Uint8Array.from(atob(content.replace(/\s/g, '')), (ch) => ch.charCodeAt(0));
+  return JSON.parse(new TextDecoder().decode(bytes));
 }
 
 // Ссылка по умолчанию для страницы: обычные страницы — да, служебные (chrome://, файлы) — нет.

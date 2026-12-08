@@ -16,9 +16,18 @@
     <label>Название<input name="title" autocomplete="off" maxlength="300"></label>
     <label id="url-row">Адрес<input name="url" autocomplete="off" inputmode="url" maxlength="2000" spellcheck="false"></label>
     <label>Текст<textarea name="text" rows="4" maxlength="20000" placeholder="Необязательно"></textarea></label>
-    <div class="foot"><button class="btn primary" id="go">Сохранить</button><a href="#" id="opts">Настройки</a></div>
+    <div class="foot"><button class="btn primary" id="go">Сохранить</button><button type="button" class="btn" id="pw-go" aria-label="Пароль для сайта из сейфа" title="Подставить логин и пароль из сейфа MSync" hidden>Пароль</button><a href="#" id="opts">Настройки</a></div>
     <p class="status" id="status" role="status"></p>
   </form>
+  <section id="pw" hidden aria-labelledby="pw-h">
+    <h2 id="pw-h">Пароль для <span id="pw-host"></span></h2>
+    <form id="pw-open">
+      <label>Пароль сейфа MSync<input type="password" name="vp" autocomplete="off" required></label>
+      <div class="foot"><button class="btn primary" id="pw-unlock">Открыть сейф</button><a href="#" id="pw-back">Назад</a></div>
+    </form>
+    <ul class="pw-list" id="pw-list"></ul>
+    <p class="status" id="pw-status" role="status"></p>
+  </section>
   <script type="module" src="popup.js"></script>
 </body>
 </html>

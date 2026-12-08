@@ -2,8 +2,8 @@
   "manifest_version": 3,
   "name": "MSync — сохранить",
   "short_name": "MSync",
-  "version": "1.0.0",
-  "description": "Сохраняет страницу, выделенный текст или задачу во «Входящие» MSync через ваш приватный репозиторий данных на GitHub.",
+  "version": "1.1.0",
+  "description": "Сохраняет страницу, выделенный текст или задачу во «Входящие» MSync через ваш приватный репозиторий данных на GitHub. По клику подставляет логин и пароль из сейфа MSync.",
   "action": {
     "default_popup": "popup.html",
     "default_title": "Сохранить в MSync",
@@ -11,7 +11,7 @@
   },
   "options_page": "options.html",
   "background": { "service_worker": "background.js", "type": "module" },
-  "permissions": ["storage", "contextMenus", "activeTab"],
+  "permissions": ["storage", "contextMenus", "activeTab", "scripting"],
   "host_permissions": ["https://api.github.com/*"],
   "icons": { "16": "icons/16.png", "32": "icons/32.png", "48": "icons/48.png", "128": "icons/128.png" },
   "commands": {
