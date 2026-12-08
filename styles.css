@@ -772,7 +772,7 @@ body.note-wide .sheet textarea.tall, body.note-wide .sheet .md-view { flex: 1 0 
   }
   .view { flex-direction: column; gap: 0.15rem; font-size: 0.7rem; padding: 0.3rem 0.8rem; min-width: 4.2rem; align-items: center; }
   /* Восемь разделов не помещаются в ширину телефона: «Теги», «Сделано» и «Корзина» уходят под «Ещё». */
-  .views .view:is([data-view='tags'], [data-view='journal'], [data-view='trash']) { display: none; }
+  .views .view:is([data-view='coll'], [data-view='tags'], [data-view='journal'], [data-view='trash']) { display: none; }
   .views .view-more { display: flex; }
   .view { min-width: 0; flex: 1 1 0; padding: 0.3rem 0.2rem; }
   .view.on { background: none; box-shadow: none; color: var(--accent-text); }
@@ -1434,3 +1434,131 @@ body.board-dragging, body.board-dragging * { cursor: grabbing !important; }
 :is(.panel, .sheet:has(.sheet-title)) { gap: 1.25rem; }
 :is(.panel, .sheet) .fields { gap: 0.625rem 0.75rem; }
 /* Название под крестиком: чуть больше воздуха перед первой группой не нужно — его даёт общий промежуток. */
+
+/* ---------- коллекции: свои типы и поля (этап 4) ---------- */
+.coll-tabs { display: flex; gap: 0.3rem; overflow-x: auto; scrollbar-width: none; margin: 0 -2px 0.9rem; padding: 2px; }
+.coll-tabs::-webkit-scrollbar { display: none; }
+.coll-tab {
+  flex: none; display: inline-flex; align-items: center; gap: 0.45rem; height: 2.15rem; padding: 0 0.85rem; border-radius: 10px;
+  color: var(--text-2); font-weight: 550; transition: background-color 160ms, color 160ms;
+}
+.coll-tab .count { font-size: 0.78rem; font-weight: 500; color: var(--text-3); font-variant-numeric: tabular-nums; }
+.coll-tab.on { background: var(--surface); color: var(--text); box-shadow: var(--shadow-card), inset 0 0 0 1px var(--line); }
+@media (hover: hover) { .coll-tab:not(.on):hover { background: var(--hover); color: var(--text); } }
+.coll-tab.add { width: 2.15rem; padding: 0; justify-content: center; color: var(--text-3); }
+.coll-tools .notes-search { flex: 1 1 7rem; min-width: 7rem; max-width: 16rem; margin-left: auto; }
+.coll-tools .tpl-select { height: 2.2rem; padding: 0 0.6rem; border-radius: 10px; border: 0; background: var(--hover); color: var(--text); font: inherit; font-size: 0.88rem; }
+.coll-starts { display: flex; flex-wrap: wrap; gap: 0.5rem; padding: 0 0.75rem; }
+.coll-starts .btn { flex-direction: column; align-items: flex-start; justify-content: center; height: auto; min-height: 3.1rem; padding: 0.45rem 0.95rem; gap: 0.05rem; line-height: 1.25; }
+.coll-starts .btn small { font-size: 0.74rem; font-weight: 450; color: var(--text-3); }
+.coll-starts .btn.primary { flex-direction: row; align-items: center; }
+
+/* Таблица: сортировка по заголовку, итог внизу, широкая — листается вбок. */
+.coll-table-wrap { overflow-x: auto; background: var(--surface); border-radius: var(--r-lg); box-shadow: var(--shadow-card); border: 1px solid transparent; }
+.coll-table { width: 100%; border-collapse: collapse; font-size: 0.9rem; }
+.coll-table :is(th, td) { padding: 0.5rem 0.75rem; text-align: left; vertical-align: top; border-bottom: 1px solid var(--line); }
+/* Ячейки в одну строку: узкий экран листает таблицу вбок, а не ломает слова по буквам. */
+.coll-table td { white-space: nowrap; }
+.coll-table thead th { padding: 0; font-size: 0.78rem; font-weight: 600; color: var(--text-2); white-space: nowrap; }
+.coll-table thead button { display: inline-flex; align-items: center; gap: 0.25rem; width: 100%; padding: 0.6rem 0.75rem 0.5rem; color: inherit; font: inherit; text-align: inherit; }
+.coll-table thead button .ico { width: 13px; height: 13px; color: var(--accent-text); }
+@media (hover: hover) { .coll-table thead button:hover { color: var(--text); } }
+.coll-table .tnum { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.coll-table thead .tnum button { justify-content: flex-end; }
+.coll-table tbody tr:last-child > * { border-bottom: 0; }
+.coll-table tbody th { padding: 0; font-weight: 500; }
+.coll-open { display: block; width: 100%; min-width: 9rem; max-width: 20rem; padding: 0.5rem 0.75rem; text-align: left; font-weight: 550; color: var(--text); overflow-wrap: break-word; }
+@media (hover: hover) { .coll-table tbody tr:hover > * { background: var(--hover); } }
+.coll-table tr.is-done .coll-open { color: var(--text-3); text-decoration: line-through; }
+.coll-table td.late { color: var(--danger); }
+.coll-table td:is(.k-longtext, .k-text, .k-url, .k-email, .k-relation, .k-multiselect) { max-width: 15rem; overflow: hidden; text-overflow: ellipsis; }
+.coll-table td.k-image { padding-block: 0.3rem; }
+.coll-table tfoot :is(th, td) { border-top: 1px solid var(--line); border-bottom: 0; font-size: 0.82rem; font-weight: 600; color: var(--text-2); }
+
+/* Карточки: обложка из первого поля-картинки, до пяти полей. */
+.coll-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(15rem, 1fr)); gap: 0.8rem; }
+.ccard { display: flex; flex-direction: column; background: var(--surface); border-radius: var(--r-lg); overflow: hidden; box-shadow: var(--shadow-card); border: 1px solid transparent; }
+.ccard-cover { display: block; width: 100%; aspect-ratio: 16 / 9; object-fit: cover; background: var(--hover); }
+.ccard-open { padding: 0.9rem 1rem 0.45rem; text-align: left; }
+.ccard-open h3 { font-size: 1rem; font-weight: 650; letter-spacing: -0.015em; overflow-wrap: anywhere; }
+.ccard-open p { margin-top: 0.25rem; color: var(--text-2); font-size: 0.86rem; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+.ccard.is-done h3 { color: var(--text-3); text-decoration: line-through; }
+.ccard-props { display: grid; gap: 0.3rem; margin: 0; padding: 0.15rem 1rem 0.9rem; font-size: 0.85rem; }
+.ccard-props div { display: grid; grid-template-columns: minmax(4.5rem, 38%) minmax(0, 1fr); gap: 0.5rem; align-items: baseline; }
+.ccard-props dt { color: var(--text-3); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ccard-props dd { margin: 0; min-width: 0; overflow-wrap: anywhere; }
+.cboard .card.is-done .t-body { color: var(--text-3); text-decoration: line-through; }
+.cb-meta { display: flex; flex-wrap: wrap; gap: 0.15rem 0.6rem; font-size: 0.82rem; color: var(--text-2); }
+.cb-meta > span { min-width: 0; overflow-wrap: anywhere; }
+
+/* Значения полей в таблице, карточках и строке задачи. */
+.tf-link { color: var(--accent-text); text-decoration: underline; text-decoration-color: color-mix(in srgb, currentColor 35%, transparent); text-underline-offset: 2px; overflow-wrap: anywhere; }
+.tf-rate { color: #d9930f; letter-spacing: 0.04em; white-space: nowrap; }
+.tf-yes { display: inline-grid; color: var(--accent-text); vertical-align: middle; }
+.tf-yes .ico { width: 15px; height: 15px; }
+.tf-thumb { display: block; width: 2.6rem; height: 2.6rem; object-fit: cover; border-radius: 6px; background: var(--hover); }
+.tf-rel { color: var(--accent-text); font-weight: 500; text-align: left; overflow-wrap: anywhere; }
+.tf-secret { color: var(--text-3); letter-spacing: 0.1em; }
+img.broken { visibility: hidden; }
+
+/* Форма полей в окне задачи, заметки и записи. */
+.tf-form { display: grid; gap: 0.75rem; }
+.tf-row { display: grid; gap: 0.3rem; min-width: 0; }
+.tf-label { font-size: 0.8rem; color: var(--text-2); }
+:is(.sheet, .panel) label.tf-label { display: block; }
+.tf-input { min-width: 0; }
+.tf-with, .tf-money { display: flex; align-items: center; gap: 0.25rem; }
+:is(.sheet, .panel) :is(.tf-with, .tf-money) > :is(input, select) { flex: 1; min-width: 0; }
+.tf-suffix { padding: 0 0.3rem; color: var(--text-2); }
+:is(.sheet, .panel) input.tf-box { width: 1.3rem; min-height: 1.3rem; height: 1.3rem; padding: 0; accent-color: var(--accent); box-shadow: none; }
+.tf-multi { display: flex; flex-wrap: wrap; gap: 0.35rem; }
+:is(.sheet, .panel) label.tf-chip { position: relative; flex-direction: row; align-items: center; font-size: 0.86rem; color: var(--text); cursor: pointer; }
+:is(.sheet, .panel) .tf-chip input { position: absolute; inset: 0; width: 100%; min-height: 0; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
+.tf-chip span { padding: 0.3rem 0.75rem; border-radius: 999px; background: var(--hover); transition: background-color 150ms, color 150ms; }
+.tf-chip input:checked + span { background: var(--accent); color: #fff; }
+.tf-chip input:focus-visible + span { outline: 2px solid var(--accent); outline-offset: 2px; }
+.tf-stars { display: flex; gap: 0.1rem; }
+.tf-stars button { width: 2.1rem; height: 2.1rem; border-radius: 8px; font-size: 1.35rem; line-height: 1; color: var(--text-3); opacity: 0.5; transition: color 120ms, opacity 120ms; }
+.tf-stars button.on { color: #d9930f; opacity: 1; }
+@media (hover: hover) { .tf-stars button:hover { opacity: 1; } }
+.tf-img-wrap { display: flex; align-items: center; gap: 0.6rem; }
+.tf-img { max-width: 10rem; max-height: 8rem; border-radius: 8px; object-fit: cover; background: var(--hover); }
+.tf-err { color: var(--danger); font-size: 0.8rem; }
+.tf-err[hidden] { display: none; }
+.tf-hint { color: var(--text-3); font-size: 0.76rem; }
+.tf-none { margin: 0; }
+#ts-tf:empty, #ns-tf:empty { display: none; }
+.note-props { display: grid; gap: 0.7rem; }
+:is(.sheet, .panel) label.note-kind { flex-direction: row; align-items: center; gap: 0.6rem; }
+:is(.sheet, .panel) label.note-kind select { flex: 0 1 16rem; width: auto; min-width: 0; }
+.sheet-kicker { display: flex; align-items: center; gap: 0.35rem; margin-bottom: -0.35rem; font-size: 0.8rem; color: var(--text-3); }
+.sheet-kicker .ico { width: 15px; height: 15px; flex: none; }
+
+/* Окно типа: поля строками — название, вид, порядок; под ними варианты выбора или валюта. */
+.ty-tpls { display: flex; flex-wrap: wrap; align-items: center; gap: 0.35rem; }
+.ty-tpls .hint { margin: 0 0.2rem 0 0; }
+.ty-tpls .chip-btn { height: 1.9rem; padding: 0 0.75rem; border-radius: 999px; background: var(--hover); color: var(--text); font-size: 0.84rem; }
+.tf-defs { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.45rem; }
+.tf-def {
+  display: grid; grid-template-columns: minmax(0, 1fr) minmax(8rem, 11rem) auto; grid-template-areas: 'label kind btns' 'opts opts opts';
+  gap: 0.4rem; align-items: center; padding: 0.45rem; border-radius: 12px; box-shadow: inset 0 0 0 1px var(--line);
+}
+.tfd-label { grid-area: label; }
+.tfd-kind { grid-area: kind; }
+.tfd-btns { grid-area: btns; display: flex; }
+.tfd-btns .icon-btn:disabled { opacity: 0.3; }
+:is(.sheet, .panel) .tf-def .tfd-opts { grid-area: opts; }
+:is(.sheet, .panel) .tf-def label.tfd-curl { grid-area: opts; flex-direction: row; align-items: center; gap: 0.6rem; }
+:is(.sheet, .panel) .tf-def input.tfd-cur { width: 5.5rem; }
+.tf-def-none { padding: 0.3rem 0; }
+@media (max-width: 560px) {
+  .tf-def { grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: 'label label' 'kind btns' 'opts opts'; }
+}
+
+/* Записи в поиске и в тегах. */
+.recs { list-style: none; margin: 0; padding: 0; background: var(--surface); border-radius: var(--r-lg); box-shadow: var(--shadow-card); overflow: hidden; }
+.rec-row + .rec-row { border-top: 1px solid var(--line); }
+.rec-open { display: flex; align-items: center; gap: 0.6rem; width: 100%; padding: 0.7rem 0.9rem; text-align: left; }
+.rec-title { flex: 1; min-width: 0; font-weight: 500; overflow-wrap: anywhere; }
+@media (hover: hover) { .rec-open:hover { background: var(--hover); } }
+.chip.tf-val { max-width: 12rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

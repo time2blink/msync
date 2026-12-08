@@ -16,13 +16,17 @@ export function tagsOf(text) {
   return [...out];
 }
 
+// Текст записи для тегов: название, заметка, тело и значения своих полей (без секретов).
+const TAGGED = new Set(['task', 'note', 'record']);
+const textOf = (it) => (it.title || '') + ' ' + (it.note || '') + ' ' + (it.body || '') + (it.fields && MS.schema ? ' ' + MS.schema.fieldsText(it) : '');
+
 // Все теги спейса со счётчиками. «сервер/доступы» засчитывается и в «сервер».
 export function allTags(doc) {
   const count = new Map();
   for (const it of Object.values(doc.items)) {
-    if (it.deleted || (it.type !== 'task' && it.type !== 'note')) continue;
+    if (it.deleted || !TAGGED.has(it.type)) continue;
     const seen = new Set();
-    for (const tag of tagsOf(it.title + ' ' + (it.note || '') + ' ' + (it.body || ''))) {
+    for (const tag of tagsOf(textOf(it))) {
       const parts = tag.split('/');
       for (let i = 1; i <= parts.length; i++) seen.add(parts.slice(0, i).join('/'));
     }
@@ -34,8 +38,8 @@ export function allTags(doc) {
 // Элементы с тегом, включая вложенные.
 export function itemsWithTag(doc, tag) {
   const t = tag.toLowerCase();
-  return Object.values(doc.items).filter((it) => !it.deleted && (it.type === 'task' || it.type === 'note') &&
-    tagsOf(it.title + ' ' + (it.note || '') + ' ' + (it.body || '')).some((x) => x === t || x.startsWith(t + '/')));
+  return Object.values(doc.items).filter((it) => !it.deleted && TAGGED.has(it.type) &&
+    tagsOf(textOf(it)).some((x) => x === t || x.startsWith(t + '/')));
 }
 
 // ---------- ссылки между заметками и обратные ссылки ----------
@@ -361,7 +365,7 @@ export const TRASH_DAYS = 30;
 // Удалённое за последние 30 дней, новые сверху.
 export function trashOf(doc, now = Date.now()) {
   return Object.values(doc.items)
-    .filter((it) => it.deleted && !it.purged && (it.type === 'task' || it.type === 'note') && (it.title || it.body)
+    .filter((it) => it.deleted && !it.purged && (it.type === 'task' || it.type === 'note' || it.type === 'record') && (it.title || it.body || it.fields)
       && now - (it.updatedAt || 0) < TRASH_DAYS * 864e5)
     .sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0));
 }
@@ -388,7 +392,7 @@ export function pruneTrash(now = Date.now()) {
   let n = 0;
   for (const d of S().spaces()) {
     for (const it of Object.values(d.items)) {
-      if (!it.deleted || it.purged || !(it.title || it.body) || now - (it.updatedAt || 0) < TRASH_DAYS * 864e5) continue;
+      if (!it.deleted || it.purged || !(it.title || it.body || it.fields) || now - (it.updatedAt || 0) < TRASH_DAYS * 864e5) continue;
       d.items[it.id] = { id: it.id, type: it.type, deleted: true, updatedAt: it.updatedAt, by: it.by };
       n++;
     }

@@ -7,9 +7,11 @@ import '../core/days.js';
 import '../core/features.js';
 import '../core/images.js';
 import '../core/time.js';
+import '../core/schema.js';
 import '../core/share.js';
 import './ripple.js';
 import { mdEdit, mdIndent } from './md-edit.js';
+import { makeFields } from './fields.js';
 // Интерфейс.
 
   const S = MS.store;
@@ -55,6 +57,11 @@ import { mdEdit, mdIndent } from './md-edit.js';
     code: '<path d="M7 8l-4 4l4 4"/><path d="M17 8l4 4l-4 4"/><path d="M14 4l-4 16"/>', // code
     play: '<path d="M7 4v16l13 -8z"/>', // player-play
     clock: '<path d="M3 12a9 9 0 1 0 18 0a9 9 0 0 0 -18 0"/><path d="M12 7v5l3 3"/>', // clock
+    eye: '<path d="M10 12a2 2 0 1 0 4 0a2 2 0 0 0 -4 0"/><path d="M21 12c-2.4 4 -5.4 6 -9 6c-3.6 0 -6.6 -2 -9 -6c2.4 -4 5.4 -6 9 -6c3.6 0 6.6 2 9 6"/>', // eye
+    eyeoff: '<path d="M10.585 10.587a2 2 0 0 0 2.829 2.828"/><path d="M16.681 16.673a8.717 8.717 0 0 1 -4.681 1.327c-3.6 0 -6.6 -2 -9 -6c1.272 -2.12 2.712 -3.678 4.32 -4.674m2.86 -1.146a9.055 9.055 0 0 1 1.82 -.18c3.6 0 6.6 2 9 6c-.666 1.11 -1.379 2.067 -2.138 2.87"/><path d="M3 3l18 18"/>', // eye-off
+    external: '<path d="M12 6h-6a2 2 0 0 0 -2 2v10a2 2 0 0 0 2 2h10a2 2 0 0 0 2 -2v-6"/><path d="M11 13l9 -9"/><path d="M15 4h5v5"/>', // external-link
+    mail: '<path d="M3 7a2 2 0 0 1 2 -2h14a2 2 0 0 1 2 2v10a2 2 0 0 1 -2 2h-14a2 2 0 0 1 -2 -2v-10z"/><path d="M3 7l9 6l9 -6"/>', // mail
+    phone: '<path d="M5 4h4l2 5l-2.5 1.5a11 11 0 0 0 5 5l1.5 -2.5l5 2v4a2 2 0 0 1 -2 2a16 16 0 0 1 -15 -15a2 2 0 0 1 2 -2"/>', // phone
     filter: '<path d="M4 4h16v2.172a2 2 0 0 1 -.586 1.414l-4.414 4.414v7l-6 2v-8.5l-4.48 -4.928a2 2 0 0 1 -.52 -1.345v-2.227z"/>', // filter
     up: '<path d="M6 15l6 -6l6 6"/>', // chevron-up
     down: '<path d="M6 9l6 6l6 -6"/>', // chevron-down
@@ -108,12 +115,13 @@ import { mdEdit, mdIndent } from './md-edit.js';
     ['today', 'Сегодня', 'today'],
     ['board', 'Доска', 'board'],
     ['notes', 'Заметки', 'note'],
+    ['coll', 'Коллекции', 'table'],
     ['tags', 'Теги', 'tag'],
     ['calendar', 'Календарь', 'cal'],
     ['journal', 'Сделано', 'done'],
     ['trash', 'Корзина', 'trash'],
   ];
-  const MORE_VIEWS = ['tags', 'journal', 'trash'];
+  const MORE_VIEWS = ['coll', 'tags', 'journal', 'trash'];
   // Вид списка: отметка кружком (по умолчанию), номер или маркер. Хранится в записи списка (поле style).
   const LIST_STYLES = [['', 'Чек-лист'], ['num', 'Нумерованный'], ['bullet', 'Маркеры']];
   // Плотность задач: на этом устройстве (cfg.density), у отдельного списка — своя (поле density списка).
@@ -127,6 +135,8 @@ import { mdEdit, mdIndent } from './md-edit.js';
   const timeMode = () => MS.cfg.timeMode === 'task';
   let tagFilter = '';
   const F = () => MS.features;
+  const X = () => MS.schema; // свои типы и поля (core/schema.js)
+  const TF = makeFields({ esc, icon }); // разметка полей (ui/fields.js)
 
   const isVault = () => MS.cfg.space === MS.VAULT;
   const cur = () => S.doc(MS.cfg.space);
@@ -198,7 +208,13 @@ import { mdEdit, mdIndent } from './md-edit.js';
     if (selKey !== sk) { sel.clear(); selAnchor = null; selKey = sk; }
     c.className = 'content view-' + (query ? 'search' : view);
     // Доска с четырьмя и больше колонками шире обычной колонки контента (шапка раздвигается вместе с ней).
-    const boardN = view === 'board' && !query && doc && !isVault() ? F().boardCols(doc).length : 0;
+    let boardN = view === 'board' && !query && doc && !isVault() ? F().boardCols(doc).length : 0;
+    if (view === 'coll' && !query && doc && !(isVault() && !MS.vault)) {
+      const ty = collType(), cc = ty && collCfg(ty.id), b = ty && cc.mode === 'board' ? collBoardCols(doc, ty, cc) : null;
+      if (b) boardN = b.cols.length;
+      // Таблица с шестью и больше колонками тоже раздвигает колонку контента, чтобы суммы справа были видны сразу.
+      else if (ty && (cc.mode === 'table' || (cc.mode === 'board' && !b))) boardN = Math.ceil((ty.defs.length + 1 + (ty.base === 'task' ? 1 : 0)) * 0.6);
+    }
     $('.main').classList.toggle('board-wide', boardN > 3);
     if (boardN > 3) $('.main').style.setProperty('--board-cols', boardN); else $('.main').style.removeProperty('--board-cols');
     // Смена раздела или спейса: новый экран проявляется (стили есть только у тем «Пастель» и «Графит», material*).
@@ -221,12 +237,14 @@ import { mdEdit, mdIndent } from './md-edit.js';
         : view === 'board' ? boardView(doc)
           : view === 'tags' ? tagsView(doc)
             : view === 'notes' ? notesView(doc)
+            : view === 'coll' ? collView(doc)
         : view === 'calendar' ? calendarView(doc)
           : view === 'journal' ? journalView(doc)
           : view === 'trash' ? trashView(doc)
             : tasksView(doc);
     if (isVault() && MS.vault && MS.sync.state.vaultConflict) c.insertAdjacentHTML('afterbegin', vaultConflictBanner());
     shownConflict = MS.sync.state.vaultConflict;
+    hydrateImgs(c);
     if (focusAfter) { const el = $(focusAfter, c); if (el) el.focus(); focusAfter = null; }
     else if (keepIds.length && !c.contains(document.activeElement)) {
       const now = openers();
@@ -272,6 +290,7 @@ import { mdEdit, mdIndent } from './md-edit.js';
       if (t.note && dens !== 'detailed') meta.push(`<span class="chip quiet">заметка</span>`);
       if (opts.list) meta.push(`<span class="chip quiet">${esc(opts.list)}</span>`);
       if (opts.mins) meta.push(`<span class="chip quiet time" title="Учтено времени">${icon('clock', 12)}${MS.time.fmt(opts.mins)}</span>`);
+      if (t.kind && t.fields) fieldChips(t).forEach((x) => meta.push(x));
       if (dens === 'detailed') F().tagsOf((t.title || '') + ' ' + (t.note || '')).forEach((g) => meta.push(`<span class="chip quiet">#${esc(g)}</span>`));
     }
     const notePeek = dens === 'detailed' && t.note ? `<p class="t-note">${esc(F().mdToText(t.note).slice(0, 220))}</p>` : '';
@@ -464,6 +483,8 @@ import { mdEdit, mdIndent } from './md-edit.js';
         .map((x) => (x === drag.ph ? card.dataset.id : x.dataset.id));
       drag.ph.remove();
       card.classList.remove('card-lifted');
+      const cb = list.closest('.cboard'); // доска коллекции: колонка — значение поля-выбора
+      if (cb) { collSetVal(cur(), card.dataset.id, list.closest('.col').dataset.val, cb.dataset.by); return; }
       const doc = cur();
       const t = doc && doc.items[card.dataset.id];
       if (!t) { render(); return; }
@@ -655,6 +676,442 @@ import { mdEdit, mdIndent } from './md-edit.js';
             ${mover(i)}
           </li>`).join('')}</ul>${isDone && olderDone ? `<button type="button" class="board-more" data-act="open-journal">Ещё ${olderDone} в «Сделано»</button>` : ''}</section>`;
     }).join('')}</div>`;
+  }
+
+  // ---------- коллекции: записи своего типа (этап 4) ----------
+  let collQ = '';
+  const BASE_ADD = { record: 'Новая запись', task: 'Новая задача', note: 'Новая заметка' };
+  const BASE_HINT = {
+    record: 'Запись — название и поля: контакт, книга, клиент.',
+    task: 'Задача со сроком, списком и шагами, плюс свои поля. Видна и в списках задач.',
+    note: 'Заметка с текстом в Markdown, плюс свои поля. Видна и в «Заметках».',
+  };
+  const baseName = (b) => (X().BASES.find(([x]) => x === b) || [b, b])[1];
+  // Вид коллекции — на этом устройстве: карточки, таблица или доска, сортировка, поле доски.
+  const collCfg = (id) => ({ mode: 'table', sort: '', dir: 1, by: '', ...(((MS.cfg.collView || {})[id]) || {}) });
+  function setCollCfg(id, patch) { MS.cfg.collView = { ...(MS.cfg.collView || {}), [id]: { ...collCfg(id), ...patch } }; S.saveCfg(); }
+  const collType = () => { const all = X().types(); return all.find((t) => t.id === MS.cfg.collType) || all[0] || null; };
+  const selectDefs = (ty) => ty.defs.filter((d) => d.kind === 'select' && (d.options || []).length);
+  const boardDef = (ty, c) => { const sd = selectDefs(ty); return sd.find((d) => d.key === c.by) || sd[0] || null; };
+  // Записи для полей-связей: задачи, заметки и записи этого спейса.
+  const relOpts = (doc, skip) => Object.values(doc.items)
+    .filter((it) => !it.deleted && (it.type === 'task' || it.type === 'note' || it.type === 'record') && it.id !== skip)
+    .map((it) => [it.id, X().titleIn(doc, it.id)]).sort((a, b) => a[1].localeCompare(b[1], 'ru')).slice(0, 500);
+  const fctx = (doc, skip) => ({ vault: isVault(), rels: relOpts(doc, skip), lookup: (id) => X().titleIn(doc, id) });
+  const itemTitle = (it) => it.title || (it.body ? F().mdToText(it.body).slice(0, 80) : '') || 'Без названия';
+  const typedEverywhere = (id) => [...S.spaces(), ...(MS.vault && S.doc(MS.VAULT) ? [S.doc(MS.VAULT)] : [])]
+    .flatMap((d) => Object.values(d.items).filter((it) => !it.deleted && it.kind === id));
+  // Короткие значения полей чипами в строке задачи: выбор, оценка, деньги, число, дата, флажок.
+  const CHIP_KINDS = new Set(['select', 'multiselect', 'rating', 'money', 'number', 'date', 'checkbox']);
+  function fieldChips(t) {
+    const ty = X().typeById(t.kind);
+    if (!ty) return [];
+    return ty.defs.filter((d) => CHIP_KINDS.has(d.kind)).map((d) => [d, X().valueOf(t, d)])
+      .filter(([, v]) => v !== undefined && v !== '' && v !== false && !(Array.isArray(v) && !v.length)).slice(0, 3)
+      .map(([d, v]) => `<span class="chip quiet tf-val" title="${esc(d.label)}">${esc(d.kind === 'checkbox' ? d.label : X().display(d, v))}</span>`);
+  }
+  // Картинки полей подгружаются из репозитория после отрисовки.
+  function hydrateImgs(root) {
+    if (!root || isVault()) return;
+    $$('img.tf-img[data-img], img.tf-thumb[data-img], img.ccard-cover[data-img]', root).forEach((img) => {
+      if (img.getAttribute('src')) return;
+      img.setAttribute('src', '');
+      MS.images.imageUrl(MS.cfg.space, img.dataset.img).then((u) => { if (u) img.src = u; else img.classList.add('broken'); });
+    });
+  }
+
+  function collRows(doc, ty, c) {
+    const q = collQ.trim().toLowerCase();
+    let rows = X().itemsOfType(doc, ty);
+    if (q) rows = rows.filter((it) => (itemTitle(it) + ' ' + (it.note || '') + ' ' + (it.body || '') + ' ' + X().fieldsText(it, ty)).toLowerCase().includes(q));
+    const byTitle = (a, b) => itemTitle(a).localeCompare(itemTitle(b), 'ru', { numeric: true });
+    const def = ty.defs.find((d) => d.key === c.sort);
+    if (def) rows.sort((a, b) => X().compare(def, X().valueOf(a, def), X().valueOf(b, def), c.dir) || byTitle(a, b));
+    else if (c.sort === 'title') rows.sort((a, b) => byTitle(a, b) * c.dir);
+    else if (c.sort === 'due') rows.sort((a, b) => (!a.due ? 1 : 0) - (!b.due ? 1 : 0) || (a.due || '').localeCompare(b.due || '') * c.dir);
+    else if (ty.base === 'task') rows.sort((a, b) => (a.order || 0) - (b.order || 0));
+    else rows.sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0) || byTitle(a, b)); // новые сверху
+    if (ty.base === 'task') rows.sort((a, b) => (a.done ? 1 : 0) - (b.done ? 1 : 0)); // выполненные — в конце
+    return rows;
+  }
+  // Колонки доски по полю-выбору: варианты поля; «Без значения» — если есть такие записи.
+  function collBoardCols(doc, ty, c) {
+    const def = boardDef(ty, c);
+    if (!def) return null;
+    const rows = collRows(doc, ty, c);
+    const none = rows.some((it) => !def.options.includes(X().valueOf(it, def)));
+    return { def, rows, cols: [...(none ? [['', 'Без значения']] : []), ...def.options.map((o) => [o, o])] };
+  }
+
+  function collView(doc) {
+    const all = X().types();
+    if (!all.length) {
+      return `<div class="coll-empty">
+        <p class="empty">Коллекция — записи одного типа со своими полями: контакты, книги, клиенты. Своего типа бывают и задачи с заметками: у ошибки — важность и версия, у встречи — дата и участники. Типы общие для всех спейсов.</p>
+        <div class="coll-starts">${X().TYPE_TEMPLATES.map((t, i) => `<button type="button" class="btn" data-act="coll-tpl" data-i="${i}">${esc(t.name)}<small>${esc(baseName(t.base))}</small></button>`).join('')}
+          <button type="button" class="btn primary" data-act="coll-new-type">${icon('plus', 16)} Свой тип</button></div>
+      </div>`;
+    }
+    const ty = collType(), c = collCfg(ty.id);
+    const rows = collRows(doc, ty, c);
+    const tabs = `<div class="coll-tabs" role="tablist" aria-label="Коллекции">${all.map((t) => `<button type="button" role="tab" class="coll-tab ${t.id === ty.id ? 'on' : ''}" aria-selected="${t.id === ty.id}" data-act="coll-type" data-ty="${esc(t.id)}">${esc(t.name)}<span class="count">${X().itemsOfType(doc, t).length}</span></button>`).join('')}
+      <button type="button" class="coll-tab add" data-act="coll-new-type" aria-label="Новый тип" title="Новый тип">${icon('plus', 15)}</button></div>`;
+    const hasBoard = selectDefs(ty).length > 0;
+    const mode = c.mode === 'board' && !hasBoard ? 'table' : c.mode;
+    const modes = [['cards', 'Карточки'], ['table', 'Таблица'], ...(hasBoard ? [['board', 'Доска']] : [])];
+    const tools = `<div class="row-actions coll-tools">
+        <button type="button" class="btn primary" data-act="coll-add" data-ty="${esc(ty.id)}">${icon('plus', 16)} ${BASE_ADD[ty.base]}</button>
+        <div class="seg coll-mode" role="group" aria-label="Вид коллекции">${modes.map(([m, n]) => `<button type="button" class="${m === mode ? 'on' : ''}" aria-pressed="${m === mode}" data-act="coll-mode" data-ty="${esc(ty.id)}" data-mode="${m}">${n}</button>`).join('')}</div>
+        ${mode === 'board' && selectDefs(ty).length > 1 ? `<select id="coll-by" class="tpl-select" data-ty="${esc(ty.id)}" aria-label="Доска по полю">${selectDefs(ty).map((d) => `<option value="${esc(d.key)}" ${d.key === boardDef(ty, c).key ? 'selected' : ''}>По «${esc(d.label)}»</option>`).join('')}</select>` : ''}
+        <label class="search notes-search">${icon('search', 16)}<input id="coll-q" type="search" value="${esc(collQ)}" placeholder="Найти в «${esc(ty.name)}»" autocomplete="off" aria-label="Найти в коллекции «${esc(ty.name)}»"></label>
+        ${isVault() ? '' : `<button type="button" class="btn" data-act="coll-csv" data-ty="${esc(ty.id)}" title="Скачать коллекцию в CSV для Excel">CSV</button>`}
+        <button type="button" class="icon-btn" data-act="coll-edit-type" data-ty="${esc(ty.id)}" aria-label="Поля типа «${esc(ty.name)}»" title="Поля типа">${icon('gear', 18)}</button>
+      </div>`;
+    const ctx = { lookup: (id) => X().titleIn(doc, id) };
+    let body;
+    if (!X().itemsOfType(doc, ty).length) body = `<p class="empty">В «${esc(ty.name)}» пока пусто${S.spaces().length > 1 && !isVault() ? ' в этом спейсе' : ''}. ${BASE_HINT[ty.base]}</p>`;
+    else if (!rows.length) body = `<p class="empty">По запросу «${esc(collQ)}» ничего не нашлось.</p>`;
+    else if (mode === 'cards') body = collCards(doc, ty, rows, ctx);
+    else if (mode === 'board') body = collBoard(doc, ty, c, ctx);
+    else body = collTable(ty, rows, c, ctx);
+    return tabs + tools + body;
+  }
+  const NUM_KINDS = new Set(['number', 'money', 'rating']);
+  function collTable(ty, rows, c, ctx) {
+    const task = ty.base === 'task';
+    const th = (key, label, cls = '') => {
+      const on = c.sort === key;
+      return `<th scope="col" class="${cls}" aria-sort="${on ? (c.dir > 0 ? 'ascending' : 'descending') : 'none'}"><button type="button" data-act="coll-sort" data-ty="${esc(ty.id)}" data-key="${esc(key)}">${esc(label)}${on ? icon(c.dir > 0 ? 'up' : 'down', 13) : ''}</button></th>`;
+    };
+    const totals = ty.defs.map((d) => X().total(d, rows.map((it) => X().valueOf(it, d))));
+    return `<div class="coll-table-wrap"><table class="coll-table">
+      <thead><tr>${th('title', 'Название', 'c-title')}${task ? th('due', 'Срок') : ''}${ty.defs.map((d) => th(d.key, d.label, NUM_KINDS.has(d.kind) ? 'tnum' : '')).join('')}</tr></thead>
+      <tbody>${rows.map((it) => `<tr data-id="${esc(it.id)}" class="${it.done ? 'is-done' : ''}">
+        <th scope="row" class="c-title"><button type="button" class="coll-open" data-act="coll-open">${esc(itemTitle(it))}</button></th>
+        ${task ? `<td class="${isLate(it) ? 'late' : ''}">${it.due ? esc(dueText(it)) : ''}</td>` : ''}
+        ${ty.defs.map((d) => `<td class="${NUM_KINDS.has(d.kind) ? 'tnum ' : ''}k-${d.kind}">${TF.cell(d, X().valueOf(it, d), ctx)}</td>`).join('')}
+      </tr>`).join('')}</tbody>
+      ${totals.some(Boolean) ? `<tfoot><tr><th scope="row">Итого: ${rows.length}</th>${task ? '<td></td>' : ''}${totals.map((t, i) => `<td class="${NUM_KINDS.has(ty.defs[i].kind) ? 'tnum' : ''}">${t ? esc(t.text) : ''}</td>`).join('')}</tr></tfoot>` : ''}
+    </table></div>`;
+  }
+  function collCards(doc, ty, rows, ctx) {
+    const img = ty.defs.find((d) => d.kind === 'image');
+    const shown = ty.defs.filter((d) => d.kind !== 'image' && d.kind !== 'longtext');
+    return `<div class="coll-cards">${rows.map((it) => {
+      const cover = img && X().valueOf(it, img);
+      const props = shown.map((d) => [d, TF.cell(d, X().valueOf(it, d), ctx)]).filter(([, h]) => h).slice(0, 5);
+      const text = ty.base === 'note' ? F().mdToText(it.body || '').slice(0, 160) : ty.base === 'task' ? (it.note || '').slice(0, 160) : '';
+      return `<article class="ccard ${it.done ? 'is-done' : ''}" data-id="${esc(it.id)}">
+        ${cover && !isVault() ? `<img class="ccard-cover" data-img="${esc(String(cover).slice(4))}" alt="">` : ''}
+        <button type="button" class="ccard-open" data-act="coll-open"><h3>${esc(itemTitle(it))}</h3>${text ? `<p>${esc(text)}</p>` : ''}</button>
+        ${props.length ? `<dl class="ccard-props">${props.map(([d, h]) => `<div><dt>${esc(d.label)}</dt><dd>${h}</dd></div>`).join('')}</dl>` : ''}
+      </article>`;
+    }).join('')}</div>`;
+  }
+  function collBoard(doc, ty, c, ctx) {
+    const b = collBoardCols(doc, ty, c), def = b.def;
+    const valOf = (it) => { const v = X().valueOf(it, def); return def.options.includes(v) ? v : ''; };
+    const others = ty.defs.filter((d) => d.key !== def.key && !['image', 'longtext', 'secret', 'relation'].includes(d.kind));
+    const n = b.cols.length;
+    const mover = (i) => {
+      if (n <= 3) {
+        return `<div class="status-seg" role="group" aria-label="${esc(def.label)}">${b.cols.map(([v, name], j) => `<button type="button" data-act="coll-move" data-to="${esc(v)}" class="${j === i ? 'on' : ''}" aria-pressed="${j === i}" ${j === i ? 'disabled' : ''}>${esc(name)}</button>`).join('')}</div>`;
+      }
+      const prev = b.cols[i - 1], next = b.cols[i + 1];
+      return `<div class="status-seg stepper" role="group" aria-label="${esc(def.label)}">
+          <button type="button" data-act="coll-move" data-to="${prev ? esc(prev[0]) : ''}" ${prev ? `aria-label="В «${esc(prev[1])}»" title="В «${esc(prev[1])}»"` : 'disabled aria-label="Первая колонка"'}>${icon('left', 14)}</button>
+          <button type="button" class="on" data-act="coll-move-menu" aria-haspopup="menu" aria-label="${esc(def.label)}: «${esc(b.cols[i][1])}». Перенести в другую колонку" title="Перенести в другую колонку">${esc(b.cols[i][1])}</button>
+          <button type="button" data-act="coll-move" data-to="${next ? esc(next[0]) : ''}" ${next ? `aria-label="В «${esc(next[1])}»" title="В «${esc(next[1])}»"` : 'disabled aria-label="Последняя колонка"'}>${icon('right', 14)}</button>
+        </div>`;
+    };
+    return `<div class="board cboard" data-by="${esc(def.key)}" style="--cols:${n}">${b.cols.map(([v, name], i) => {
+      const rows = b.rows.filter((it) => valOf(it) === v);
+      return `<section class="col" data-val="${esc(v)}"><header class="list-head"><h3>${esc(name)}</h3><span class="count">${rows.length}</span></header>
+        <ul class="cards">${rows.map((it) => {
+          const m = others.map((d) => TF.cell(d, X().valueOf(it, d), ctx)).filter(Boolean).slice(0, 3);
+          return `<li class="card ${it.done ? 'is-done' : ''}" data-id="${esc(it.id)}"><button class="t-body" data-act="coll-open">${esc(itemTitle(it))}</button>${m.length ? `<div class="cb-meta">${m.map((h) => `<span>${h}</span>`).join('')}</div>` : ''}${mover(i)}</li>`;
+        }).join('')}</ul></section>`;
+    }).join('')}</div>`;
+  }
+  // Значение поля доски у записи (перенос карточки между колонками).
+  function collSetVal(doc, id, val, key) {
+    const it = doc && doc.items[id];
+    const ty = it && X().typeById(it.kind);
+    const def = ty && ty.defs.find((d) => d.key === key);
+    if (!def) { render(); return; }
+    if ((X().valueOf(it, def) || '') !== (val || '')) { X().setValue(it, def, val || undefined); S.put(doc, it); }
+    render();
+  }
+  // «+ Новая …» в коллекции: запись и заметка открываются пустыми, задача создаётся в первом списке.
+  function collAdd(doc, ty) {
+    if (!doc || !ty) return;
+    if (ty.base === 'record') { recordSheet(null, ty.id); return; }
+    if (ty.base === 'note') { noteSheet(null, { kind: ty.id }); return; }
+    const l = listsOf(doc)[0];
+    const t = addTask(doc, l ? l.id : 'inbox', BASE_ADD.task);
+    t.kind = ty.id;
+    S.put(doc, t);
+    render();
+    taskSheet(t.id);
+    const ti = $('#ts-title');
+    if (ti) setTimeout(() => { ti.focus(); ti.select(); }, 40);
+  }
+  const recRow = (it) => {
+    const ty = X().typeById(it.kind);
+    return `<li class="rec-row" data-id="${esc(it.id)}"><button type="button" class="rec-open" data-act="coll-open"><span class="rec-title">${esc(itemTitle(it))}</span>${ty ? `<span class="chip quiet">${esc(ty.name)}</span>` : ''}</button></li>`;
+  };
+
+  // Поля в окне: значения пишутся сразу, как остальные поля окна. get() — запись, save() — сохранить её.
+  function bindFields(box, get, save) {
+    if (!box) return;
+    const defOf = (row) => { const ty = X().typeById(get().kind); return ty && ty.defs.find((d) => d.key === row.dataset.key); };
+    // Проверить и записать значение строки. false — значение неверное (подсказка у поля, ввод не трогаем).
+    const apply = (row, show) => {
+      const def = defOf(row);
+      if (!def) return false;
+      const r = X().coerce(def, TF.read(row));
+      const err = $('.tf-err', row), inp = $('[data-tf]', row);
+      if (r.error) {
+        if (show) { err.textContent = r.error; err.hidden = false; if (inp) inp.setAttribute('aria-invalid', 'true'); }
+        return false;
+      }
+      err.hidden = true;
+      if (inp) inp.removeAttribute('aria-invalid');
+      const it = get();
+      if (JSON.stringify(r.value) === JSON.stringify(X().valueOf(it, def))) return true;
+      X().setValue(it, def, r.value);
+      save();
+      return true;
+    };
+    // Ссылка, почта, телефон, связь и картинка: кнопка рядом с полем зависит от значения — строка перерисовывается.
+    const repaint = (row) => {
+      const def = defOf(row);
+      if (!def) return;
+      const had = row.contains(document.activeElement);
+      const tmp = document.createElement('div');
+      tmp.innerHTML = TF.rowHtml(def, X().valueOf(get(), def), fctx(cur(), get().id));
+      const fresh = tmp.firstElementChild;
+      row.replaceWith(fresh);
+      hydrateImgs(fresh);
+      if (had) { const f = $('[data-tf]:not([type="hidden"]), button', fresh); if (f) f.focus(); }
+    };
+    box.addEventListener('input', (e) => { const row = e.target.closest('.tf-row'); if (row && !e.target.matches('[data-tf-file]')) apply(row, false); });
+    box.addEventListener('change', async (e) => {
+      const row = e.target.closest('.tf-row');
+      if (!row) return;
+      if (e.target.matches('[data-tf-file]')) {
+        const file = e.target.files && e.target.files[0];
+        if (!file) return;
+        try {
+          toast('Картинка загружается…');
+          $('[data-tf]', row).value = await MS.images.addImage(MS.cfg.space, file);
+          apply(row, true);
+          repaint(row);
+          toast('Картинка добавлена');
+        } catch (err) { toast(err.message || 'Картинку не удалось загрузить'); }
+        return;
+      }
+      if (apply(row, true) && /^(url|email|phone|relation)$/.test(row.dataset.kind)) repaint(row);
+    });
+    box.addEventListener('click', (e) => {
+      const row = e.target.closest('.tf-row');
+      if (!row) return;
+      const star = e.target.closest('[data-star]');
+      if (star) {
+        const n = +star.dataset.star, off = star.getAttribute('aria-checked') === 'true'; // повторное нажатие снимает оценку
+        $$('[data-star]', row).forEach((b) => { b.setAttribute('aria-checked', String(!off && +b.dataset.star === n)); b.classList.toggle('on', !off && +b.dataset.star <= n); });
+        apply(row, true);
+        return;
+      }
+      const b = e.target.closest('[data-tf-act], [data-act="rel-open"]');
+      if (!b) return;
+      if (b.dataset.act === 'rel-open') { openItem(b.dataset.rel); return; }
+      const inp = $('[data-tf]', row), k = b.dataset.tfAct;
+      if (k === 'reveal') {
+        const show = inp.type === 'password';
+        inp.type = show ? 'text' : 'password';
+        b.setAttribute('aria-label', show ? 'Скрыть' : 'Показать'); b.title = show ? 'Скрыть' : 'Показать';
+        b.innerHTML = icon(show ? 'eyeoff' : 'eye', 16);
+      } else if (k === 'copy') copyText(inp.value);
+      else if (k === 'img-add') $('[data-tf-file]', row).click();
+      else if (k === 'img-del') { inp.value = ''; apply(row, true); repaint(row); }
+    });
+    hydrateImgs(box);
+  }
+
+  // Окно записи (основа «Запись»): название и поля типа.
+  function recordSheet(id, tyId) {
+    const doc = cur();
+    if (!doc) return;
+    let r = id ? doc.items[id] : null;
+    if (id && (!r || r.deleted)) return;
+    const fresh = !r;
+    const ty = X().typeById(fresh ? tyId : r.kind);
+    if (fresh) { if (!ty) return; r = X().blank(ty); }
+    const save = () => { const d = cur(); if (d) { S.put(d, r); panelLive(); } };
+    openSheet(`
+      <p class="sheet-kicker">${icon('table', 15)}<span>${esc(ty ? ty.name : 'Запись')}${ty && ty.archived ? ' · тип в архиве' : ''}</span></p>
+      <textarea class="sheet-title" id="rs-title" rows="1" placeholder="Название" aria-label="Название записи" ${fresh ? 'autofocus' : ''}>${esc(r.title || '')}</textarea>
+      <div id="rs-fields">${ty ? TF.formHtml(ty, r, fctx(doc, r.id)) : '<p class="hint">Тип этой записи удалён, поля не показать.</p>'}</div>
+      ${fresh ? '' : `<details class="hist"><summary>История версий</summary><div id="rs-hist">${histHtml(doc, r.id)}</div></details>`}
+      <div class="sheet-foot">
+        ${fresh ? '' : `<button type="button" class="btn danger" id="rs-del">${icon('trash', 16)} Удалить</button>`}
+        ${ty ? `<button type="button" class="btn" id="rs-type">Поля типа</button>` : ''}
+        <span class="grow"></span>
+        <button type="button" class="btn primary" data-close>Готово</button>
+      </div>`,
+    (sh) => {
+      $('#rs-title', sh).addEventListener('input', (e) => { r.title = oneLine(e.target.value).slice(0, 300); save(); });
+      $('#rs-title', sh).addEventListener('keydown', titleEnter);
+      bindFields($('#rs-fields', sh), () => r, save);
+      const tb = $('#rs-type', sh);
+      if (tb) tb.addEventListener('click', () => typeSheet(ty.id));
+      const hist = $('#rs-hist', sh);
+      if (hist) hist.addEventListener('click', (e) => {
+        const b = e.target.closest('[data-restore]');
+        if (!b) return;
+        S.restore(cur(), r.id, Number(b.dataset.restore));
+        toast('Версия возвращена');
+        recordSheet(r.id);
+      });
+      const del = $('#rs-del', sh);
+      if (del) del.addEventListener('click', () => {
+        const from = MS.cfg.space, prev = S.remove(cur(), r.id);
+        closeSheet();
+        toast('Запись удалена', () => undoRemove(from, prev));
+      });
+    }, render, { panel: r.id });
+  }
+
+  // Окно типа: название, основа, поля (название, вид, варианты, валюта, порядок).
+  function typeSheet(id) {
+    const old = id ? X().typeById(id) : null;
+    if (id && !old) return;
+    const d = old
+      ? { id: old.id, name: old.name, base: old.base, archived: old.archived, defs: old.defs.map((f) => ({ ...f, ...(f.options ? { options: [...f.options] } : {}) })) }
+      : { name: '', base: 'record', defs: [{ key: X().newKey(), label: '', kind: 'text' }] };
+    const used = old ? X().usage(old.id) : 0;
+    const kindOpts = (k) => X().KINDS.map(([v, n]) => `<option value="${v}" ${v === k ? 'selected' : ''}>${n}</option>`).join('');
+    const defsHtml = () => d.defs.map((f, i) => `
+      <li class="tf-def" data-i="${i}">
+        <input class="tfd-label" value="${esc(f.label)}" maxlength="60" placeholder="Название поля" aria-label="Название поля ${i + 1}" autocomplete="off">
+        <select class="tfd-kind" aria-label="Вид поля ${i + 1}">${kindOpts(f.kind)}</select>
+        <span class="tfd-btns">
+          <button type="button" class="icon-btn" data-tfd="up" ${i === 0 ? 'disabled' : ''} aria-label="Поле ${i + 1} выше" title="Выше">${icon('up', 16)}</button>
+          <button type="button" class="icon-btn" data-tfd="down" ${i === d.defs.length - 1 ? 'disabled' : ''} aria-label="Поле ${i + 1} ниже" title="Ниже">${icon('down', 16)}</button>
+          <button type="button" class="icon-btn" data-tfd="del" aria-label="Убрать поле ${i + 1}" title="Убрать поле">${icon('x', 16)}</button>
+        </span>
+        ${X().hasOptions(f.kind) ? `<input class="tfd-opts" value="${esc((f.options || []).join(', '))}" placeholder="Варианты через запятую: Хочу, Начал, Готово" aria-label="Варианты поля ${i + 1}" autocomplete="off">` : ''}
+        ${f.kind === 'money' ? `<label class="tfd-curl">Валюта<input class="tfd-cur" value="${esc(f.currency || '₽')}" maxlength="5" aria-label="Валюта поля ${i + 1}" autocomplete="off"></label>` : ''}
+      </li>`).join('') || '<li class="hint tf-def-none">Полей нет: у записей будет только название.</li>';
+    openSheet(`
+      <h2>${old ? `Тип «${esc(old.name)}»` : 'Новый тип'}</h2>
+      ${old ? `<p class="hint">${esc(baseName(old.base))} · записей: ${used}${old.archived ? ' · в архиве' : ''}. Переименование поля данные не трогает.</p>`
+        : `<div class="ty-tpls"><span class="hint">Начать с готового:</span> ${X().TYPE_TEMPLATES.map((t, i) => `<button type="button" class="chip-btn" data-ty-tpl="${i}">${esc(t.name)}</button>`).join('')}</div>`}
+      <form id="ty-form" novalidate>
+        <div class="fields">
+          <label>Название<input name="name" value="${esc(d.name)}" maxlength="60" placeholder="Например, Клиенты" autocomplete="off" ${old ? '' : 'autofocus'}></label>
+          <label>Основа<select name="base" ${old ? 'disabled' : ''}>${X().BASES.map(([b, n]) => `<option value="${b}" ${b === d.base ? 'selected' : ''}>${n}</option>`).join('')}</select></label>
+        </div>
+        <p class="hint" id="ty-base-hint">${BASE_HINT[d.base]}</p>
+        <h3>Поля</h3>
+        <ol class="tf-defs" id="ty-defs">${defsHtml()}</ol>
+        <div><button type="button" class="btn" id="ty-add">${icon('plus', 16)} Поле</button></div>
+        <div class="sheet-foot">
+          ${old ? (used ? `<button type="button" class="btn" id="ty-arch">${old.archived ? 'Вернуть из архива' : 'В архив'}</button>` : `<button type="button" class="btn danger" id="ty-del">${icon('trash', 16)} Удалить тип</button>`) : ''}
+          <span class="grow"></span>
+          <button class="btn primary">${old ? 'Сохранить' : 'Создать'}</button>
+        </div>
+      </form>`,
+    (sh) => {
+      const f = $('#ty-form', sh), list = $('#ty-defs', sh);
+      const paint = (focusI, sel = '.tfd-label') => {
+        list.innerHTML = defsHtml();
+        $('#ty-add', sh).disabled = d.defs.length >= X().MAX_DEFS;
+        const el = focusI != null && $(`[data-i="${focusI}"] ${sel}`, list);
+        if (el && !el.disabled) el.focus();
+      };
+      const tpl = $('.ty-tpls', sh);
+      if (tpl) tpl.addEventListener('click', (e) => {
+        const b = e.target.closest('[data-ty-tpl]');
+        if (!b) return;
+        const t = X().TYPE_TEMPLATES[+b.dataset.tyTpl];
+        d.name = t.name; d.base = t.base; d.defs = t.defs.map(X().normDef);
+        f.elements.name.value = d.name; f.elements.base.value = d.base;
+        $('#ty-base-hint', sh).textContent = BASE_HINT[d.base];
+        paint();
+      });
+      f.elements.base.addEventListener('change', (e) => { d.base = e.target.value; $('#ty-base-hint', sh).textContent = BASE_HINT[d.base]; });
+      list.addEventListener('input', (e) => {
+        const li = e.target.closest('[data-i]');
+        if (!li) return;
+        const x = d.defs[+li.dataset.i];
+        if (e.target.matches('.tfd-label')) x.label = e.target.value;
+        else if (e.target.matches('.tfd-opts')) x.options = e.target.value.split(/[,;\n]/).map((o) => o.trim()).filter(Boolean);
+        else if (e.target.matches('.tfd-cur')) x.currency = e.target.value.trim();
+      });
+      list.addEventListener('change', (e) => {
+        const li = e.target.closest('[data-i]');
+        if (!li || !e.target.matches('.tfd-kind')) return;
+        const x = d.defs[+li.dataset.i];
+        x.kind = e.target.value;
+        if (X().hasOptions(x.kind) && !x.options) x.options = [];
+        if (x.kind === 'money' && !x.currency) x.currency = '₽';
+        paint(+li.dataset.i, X().hasOptions(x.kind) ? '.tfd-opts' : '.tfd-kind');
+      });
+      list.addEventListener('click', (e) => {
+        const b = e.target.closest('[data-tfd]');
+        if (!b) return;
+        const i = +b.closest('[data-i]').dataset.i, k = b.dataset.tfd;
+        if (k === 'del') { d.defs.splice(i, 1); paint(d.defs.length ? Math.min(i, d.defs.length - 1) : null); return; }
+        const j = k === 'up' ? i - 1 : i + 1;
+        if (j < 0 || j >= d.defs.length) return;
+        [d.defs[i], d.defs[j]] = [d.defs[j], d.defs[i]];
+        paint(j, `[data-tfd="${k}"]`);
+      });
+      $('#ty-add', sh).addEventListener('click', () => { d.defs.push({ key: X().newKey(), label: '', kind: 'text' }); paint(d.defs.length - 1); });
+      f.addEventListener('submit', (e) => {
+        e.preventDefault();
+        d.name = f.elements.name.value.trim();
+        if (!d.name) { toast('Назовите тип'); f.elements.name.focus(); return; }
+        // Новое поле без названия не создаётся; у старого остаётся прежнее название.
+        const was = new Map((old ? old.defs : []).map((x) => [x.key, x]));
+        const defs = d.defs.map((x) => ({ ...x, label: (x.label || '').trim() || (was.get(x.key) || {}).label || '' })).filter((x) => x.label);
+        const noOpts = defs.find((x) => X().hasOptions(x.kind) && !(x.options || []).length);
+        if (noOpts) { toast(`У поля «${noOpts.label}» нет вариантов: впишите их через запятую`); return; }
+        if (old && used) {
+          const items = typedEverywhere(old.id);
+          const gone = old.defs.filter((x) => !defs.some((y) => y.key === x.key) && items.some((it) => it.fields && it.fields[x.key] !== undefined));
+          if (gone.length && !confirm(`Убрать ${gone.length > 1 ? 'поля' : 'поле'} ${gone.map((x) => `«${x.label}»`).join(', ')}? Значения в записях останутся в данных, но видно их не будет.`)) return;
+        }
+        const saved = X().saveType({ ...d, defs });
+        if (!old) { MS.cfg.collType = saved.id; S.saveCfg(); }
+        closeSheet();
+        toast(old ? 'Тип сохранён' : `Тип «${saved.name}» создан`);
+        render();
+      });
+      const arch = $('#ty-arch', sh);
+      if (arch) arch.addEventListener('click', () => {
+        X().archiveType(old.id, !old.archived);
+        closeSheet();
+        toast(old.archived ? `Тип «${old.name}» снова в коллекциях` : `Тип «${old.name}» в архиве. Вернуть: Настройки → «Свои типы»`);
+        render();
+      });
+      const del = $('#ty-del', sh);
+      if (del) del.addEventListener('click', () => {
+        if (!confirm(`Удалить тип «${old.name}»? Записей этого типа нет.`)) return;
+        X().removeType(old.id);
+        closeSheet();
+        toast('Тип удалён');
+        render();
+      });
+    }, render);
+  }
+  function typeRows() {
+    const list = X().types({ all: true });
+    if (!list.length) return '<p class="hint">Своих типов пока нет.</p>';
+    return list.map((t) => `<div class="hist-row"><span>${esc(t.name)} · ${esc(baseName(t.base).toLowerCase())}, полей: ${t.defs.length}${t.archived ? ' · в архиве' : ''}</span>
+      <button type="button" class="btn" data-ty-edit="${esc(t.id)}" aria-label="Изменить тип «${esc(t.name)}»">Изменить</button></div>`).join('');
   }
 
   // ---------- учёт времени: запись вручную ----------
@@ -876,8 +1333,10 @@ import { mdEdit, mdIndent } from './md-edit.js';
       const items = F().itemsWithTag(doc, tagFilter);
       const tasks = items.filter((i) => i.type === 'task');
       const notes = F().sortNotes(items.filter((i) => i.type === 'note'));
+      const recs = items.filter((i) => i.type === 'record');
       body = (tasks.length ? `<section class="list"><ul class="tasks">${tasks.map((t) => taskRow(t, { plain: true })).join('')}</ul></section>` : '')
-        + (notes.length ? `<div class="notes">${notes.map(noteCard).join('')}</div>` : '');
+        + (notes.length ? `<div class="notes">${notes.map(noteCard).join('')}</div>` : '')
+        + (recs.length ? `<section class="list"><ul class="recs">${recs.map(recRow).join('')}</ul></section>` : '');
     }
     return `<div class="tagbar">${chips}</div>${body}`;
   }
@@ -1103,9 +1562,9 @@ import { mdEdit, mdIndent } from './md-edit.js';
       </div>
       ${rows.length ? `<ul class="trash">${rows.map((it) => `
         <li data-trash="${esc(it.id)}">
-          <span class="trash-ico">${icon(it.type === 'note' ? 'note' : 'list', 16)}</span>
+          <span class="trash-ico">${icon(it.type === 'note' ? 'note' : it.type === 'record' ? 'table' : 'list', 16)}</span>
           <div class="trash-text"><b>${esc(it.title || F().mdToText(it.body || '').slice(0, 80) || 'Без названия')}</b>
-            <small>${it.type === 'note' ? 'Заметка' : 'Задача'} · удалено ${ago(it.updatedAt)}</small></div>
+            <small>${it.type === 'note' ? 'Заметка' : it.type === 'record' ? 'Запись' : 'Задача'} · удалено ${ago(it.updatedAt)}</small></div>
           <button type="button" class="btn" data-act="trash-back">Вернуть</button>
           <button type="button" class="icon-btn" data-act="trash-forget" aria-label="Удалить навсегда" title="Удалить навсегда">${icon('trash', 16)}</button>
         </li>`).join('')}</ul>`
@@ -1116,17 +1575,20 @@ import { mdEdit, mdIndent } from './md-edit.js';
   function searchView(doc) {
     const q = query.toLowerCase();
     const hit = (s) => (s || '').toLowerCase().includes(q);
-    const tasks = tasksOf(doc).filter((t) => hit(t.title) || hit(t.note) || (t.subs || []).some((s) => hit(s.t)));
-    const notes = S.items(doc, 'note').filter((n) => hit(n.title) || hit(n.body));
+    const fx = (it) => (it.fields ? X().fieldsText(it) : ''); // значения своих полей (без секретов)
+    const tasks = tasksOf(doc).filter((t) => hit(t.title) || hit(t.note) || (t.subs || []).some((s) => hit(s.t)) || hit(fx(t)));
+    const notes = S.items(doc, 'note').filter((n) => hit(n.title) || hit(n.body) || hit(fx(n)));
+    const recs = S.items(doc, 'record').filter((r) => hit(r.title) || hit(fx(r)));
     const lists = Object.fromEntries(listsOf(doc).map((l) => [l.id, l.name]));
-    if (!tasks.length && !notes.length) return `<p class="empty">По запросу «${esc(query)}» в этом спейсе ничего нет.</p>`;
+    if (!tasks.length && !notes.length && !recs.length) return `<p class="empty">По запросу «${esc(query)}» в этом спейсе ничего нет.</p>`;
     return `
       ${tasks.length ? `<section class="list"><header class="list-head"><h3>Задачи</h3><span class="count">${tasks.length}</span></header>
         <ul class="tasks">${tasks.map((t) => taskRow(t, { plain: true, list: lists[t.listId] })).join('')}</ul></section>` : ''}
       ${notes.length ? `<div class="notes">${notes.map((n) => `
         <article class="note" data-id="${esc(n.id)}" data-cover="${coverOf(n.id)}"><button class="note-open" data-act="open-note">
           <h3>${esc(n.title || 'Без названия')}</h3><p>${esc(F().mdToText(n.body).slice(0, 240))}</p></button>
-          <footer><span>${ago(n.updatedAt)}</span></footer></article>`).join('')}</div>` : ''}`;
+          <footer><span>${ago(n.updatedAt)}</span></footer></article>`).join('')}</div>` : ''}
+      ${recs.length ? `<section class="list"><header class="list-head"><h3>Записи</h3><span class="count">${recs.length}</span></header><ul class="recs">${recs.map(recRow).join('')}</ul></section>` : ''}`;
   }
 
   // ---------- сейф ----------
@@ -1439,6 +1901,9 @@ import { mdEdit, mdIndent } from './md-edit.js';
     if (!t) return;
     const lists = listsOf(doc);
     const save = () => { const d = cur(); if (d && d.items[id] && !d.items[id].deleted) { S.put(d, t); panelLive(); } };
+    // Свой тип задачи: выбор появляется, когда есть типы с основой «Задача».
+    const tKinds = X().types({ base: 'task' }), tTy = t.kind ? X().typeById(t.kind) : null;
+    if (tTy && !tKinds.some((k) => k.id === tTy.id)) tKinds.push(tTy);
     const subsHtml = () => (t.subs || []).map((s, n) => `
       <li class="sub ${s.d ? 'is-done' : ''}">
         <button class="check small" data-sub="${n}" aria-label="Отметить шаг">${icon('done', 12)}</button>
@@ -1452,7 +1917,9 @@ import { mdEdit, mdIndent } from './md-edit.js';
         <label>Время<input type="time" id="ts-time" value="${esc(t.time || '')}"></label>
         <label>Список<select id="ts-list">${lists.map((l) => `<option value="${esc(l.id)}" ${l.id === t.listId ? 'selected' : ''}>${esc(l.name)}</option>`).join('')}</select></label>
         <label>Повтор<select id="ts-repeat">${F().REPEATS.map(([v, n]) => `<option value="${v}" ${(t.repeat || '') === v ? 'selected' : ''}>${n}</option>`).join('')}</select></label>
+        ${tKinds.length ? `<label>Тип<select id="ts-kind"><option value="">Обычная задача</option>${tKinds.map((k) => `<option value="${esc(k.id)}" ${k.id === t.kind ? 'selected' : ''}>${esc(k.name)}</option>`).join('')}</select></label>` : ''}
       </div>
+      <div id="ts-tf">${tTy ? TF.formHtml(tTy, t, fctx(doc, t.id)) : ''}</div>
       <ul class="subs" id="ts-subs">${subsHtml()}</ul>
       <form class="add inline" id="ts-sub-add"><span class="add-plus">${icon('plus', 16)}</span><input name="t" placeholder="Добавить шаг" autocomplete="off" aria-label="Добавить шаг"></form>
       <textarea id="ts-note" rows="4" placeholder="Заметка к задаче">${esc(t.note || '')}</textarea>
@@ -1495,6 +1962,15 @@ import { mdEdit, mdIndent } from './md-edit.js';
           toast(`Добавлено: ${MS.time.fmt(m)}`);
         });
       }
+      const tk = $('#ts-kind', sh);
+      if (tk) tk.addEventListener('change', (e) => {
+        if (e.target.value) t.kind = e.target.value; else delete t.kind; // значения полей остаются: вернёте тип — вернутся
+        save();
+        const ty = X().typeById(t.kind), box = $('#ts-tf', sh);
+        box.innerHTML = ty ? TF.formHtml(ty, t, fctx(cur(), t.id)) : '';
+        hydrateImgs(box);
+      });
+      bindFields($('#ts-tf', sh), () => t, save);
       const tmv = $('#ts-move-go', sh);
       if (tmv) tmv.addEventListener('click', () => { if (moveTasksTo([t.id], $('#ts-move', sh).value)) closeSheet(); });
       const planBtn = $('#ts-plan', sh);
@@ -1573,7 +2049,7 @@ import { mdEdit, mdIndent } from './md-edit.js';
   function openItem(id) {
     const it = cur() && cur().items[id];
     if (!it || it.deleted) return;
-    if (it.type === 'note') noteSheet(id); else taskSheet(id);
+    if (it.type === 'note') noteSheet(id); else if (it.type === 'record') recordSheet(id); else taskSheet(id);
   }
   // Открыть по названию из [[...]]. Если такой заметки нет, создаём её.
   function openTitle(title) {
@@ -1625,11 +2101,13 @@ import { mdEdit, mdIndent } from './md-edit.js';
     `<div class="md-group" role="group" aria-label="${g}">${btns.map(([k, label, hint, face], bi) =>
       `<button type="button" data-md="${k}" aria-label="${label}" title="${label}${hint ? ` (${hint})` : ''}"${hint.startsWith('Ctrl') ? ` aria-keyshortcuts="${hint.replace('Ctrl', 'Control')}"` : ''} tabindex="${gi + bi === 0 ? 0 : -1}">${face}</button>`).join('')}</div>`).join('') + '</div>';
 
-  function noteSheet(id) {
+  function noteSheet(id, preset) {
     const doc = cur();
     let n = id ? doc.items[id] : null;
     const fresh = !n;
-    if (fresh) n = { id: MS.uid(), type: 'note', title: '', body: '', createdAt: Date.now() };
+    if (fresh) n = { id: MS.uid(), type: 'note', title: '', body: '', createdAt: Date.now(), ...(preset || {}) };
+    const nKinds = X().types({ base: 'note' }), nTy = n.kind ? X().typeById(n.kind) : null;
+    if (nTy && !nKinds.some((k) => k.id === nTy.id)) nKinds.push(nTy);
     // Существующая заметка открывается на «Читать», новая — сразу на «Править».
     const startRead = !fresh;
     const save = () => { const d = cur(); if (d) { S.put(d, n); panelLive(); } };
@@ -1639,6 +2117,8 @@ import { mdEdit, mdIndent } from './md-edit.js';
     openSheet(`
       ${noteWideBtn()}
       <textarea class="sheet-title" id="ns-title" rows="1" placeholder="Название" ${fresh ? 'autofocus' : ''} aria-label="Название заметки">${esc(n.title)}</textarea>
+      ${nKinds.length ? `<div class="note-props"><label class="note-kind">Тип<select id="ns-kind"><option value="">Обычная заметка</option>${nKinds.map((k) => `<option value="${esc(k.id)}" ${k.id === n.kind ? 'selected' : ''}>${esc(k.name)}</option>`).join('')}</select></label>
+        <div id="ns-tf">${nTy ? TF.formHtml(nTy, n, fctx(doc, n.id)) : ''}</div></div>` : ''}
       <div class="seg note-mode" role="tablist">
         <button role="tab" class="${startRead ? '' : 'on'}" aria-selected="${!startRead}" data-mode="edit">Править</button><button role="tab" class="${startRead ? 'on' : ''}" aria-selected="${startRead}" data-mode="read">Читать</button>
       </div>
@@ -1661,6 +2141,15 @@ import { mdEdit, mdIndent } from './md-edit.js';
       </div>`,
     (sh) => {
       $('#ns-wide', sh).addEventListener('click', () => setNoteWide(!noteWide()));
+      const nk = $('#ns-kind', sh);
+      if (nk) nk.addEventListener('change', (e) => {
+        if (e.target.value) n.kind = e.target.value; else delete n.kind;
+        save();
+        const ty = X().typeById(n.kind), box = $('#ns-tf', sh);
+        box.innerHTML = ty ? TF.formHtml(ty, n, fctx(cur(), n.id)) : '';
+        hydrateImgs(box);
+      });
+      bindFields($('#ns-tf', sh), () => n, save);
       $('#ns-title', sh).addEventListener('input', (e) => { n.title = oneLine(e.target.value); save(); });
       $('#ns-title', sh).addEventListener('keydown', titleEnter);
       $('#ns-body', sh).addEventListener('input', (e) => { n.body = e.target.value; save(); });
@@ -2127,6 +2616,10 @@ import { mdEdit, mdIndent } from './md-edit.js';
         <div class="sheet-foot"><button class="btn primary">Сохранить шаблон</button></div>
       </form>
       <div id="tpl-list">${templateRows()}</div>
+      <h3>Свои типы</h3>
+      <p class="hint">Типы задач, заметок и записей со своими полями: текст, число, деньги, дата, выбор, оценка и другие. Общие для всех спейсов и устройств. Записи — в разделе «Коллекции».</p>
+      <div id="ty-rows">${typeRows()}</div>
+      <div class="sheet-foot"><button type="button" class="btn" id="ty-new">${icon('plus', 16)} Новый тип</button></div>
       <h3>Экспорт работы</h3>
       <p class="hint">Текущая работа в файл .md: задачи по спискам и заметки. В CSV для Excel и Google Таблиц: все задачи текущей работы, время — по всем работам.</p>
       <div class="sheet-foot"><button class="btn" id="md-space">Скачать работу в .md</button>
@@ -2254,6 +2747,8 @@ import { mdEdit, mdIndent } from './md-edit.js';
         toast('Шаблон сохранён');
         settingsSheet();
       });
+      $('#ty-rows', sh).addEventListener('click', (e) => { const b = e.target.closest('[data-ty-edit]'); if (b) typeSheet(b.dataset.tyEdit); });
+      $('#ty-new', sh).addEventListener('click', () => typeSheet());
       $('#csv-tasks', sh).addEventListener('click', () => {
         const doc = cur();
         if (!doc || isVault()) { toast('Откройте работу: задачи сейфа в CSV не выгружаются'); return; }
@@ -2631,6 +3126,8 @@ import { mdEdit, mdIndent } from './md-edit.js';
     add('Действия', 'Новая заметка', () => { if (view !== 'notes') { view = 'notes'; render(); } noteSheet(); });
     add('Действия', 'Синхронизировать', () => $('[data-act="sync"]').click());
     if (!isVault() && !hidden('board')) add('Действия', 'Колонки доски', () => boardSheet(cur()));
+    add('Действия', 'Новый тип с полями', () => typeSheet());
+    if (!hidden('coll')) X().types().forEach((t) => add('Коллекции', t.name, () => { query = ''; $('#search').value = ''; view = 'coll'; collQ = ''; MS.cfg.collType = t.id; S.saveCfg(); render(); }));
     if (!hidden('timer') || MS.time.running()) add('Действия', MS.time.running() ? 'Остановить учёт времени' : 'Начать учёт времени', toggleTimer);
     if (!hidden('timer') && !isVault()) add('Действия', 'Добавить время вручную', () => timeSheet(cur()));
     add('Действия', 'Новый спейс', () => $('[data-act="new-space"]').click());
@@ -2643,8 +3140,8 @@ import { mdEdit, mdIndent } from './md-edit.js';
     // Записи текущего спейса появляются, когда начинаешь печатать.
     const doc = cur();
     if (q && doc && !(isVault() && !MS.vault)) {
-      Object.values(doc.items).filter((it) => !it.deleted && (it.type === 'task' || it.type === 'note'))
-        .forEach((it) => add(it.type === 'note' ? 'Заметки' : 'Задачи', it.title || (it.body || '').slice(0, 60) || 'Без названия',
+      Object.values(doc.items).filter((it) => !it.deleted && (it.type === 'task' || it.type === 'note' || it.type === 'record'))
+        .forEach((it) => add(it.type === 'note' ? 'Заметки' : it.type === 'record' ? 'Записи' : 'Задачи', it.title || (it.body || '').slice(0, 60) || 'Без названия',
           () => { if (it.type === 'note' && view !== 'notes') { view = 'notes'; render(); } openItem(it.id); }, it.type === 'task' && it.done ? 'сделано' : ''));
     }
     if (!q) return out.filter((x) => x.group !== 'Темы');
@@ -2836,7 +3333,7 @@ import { mdEdit, mdIndent } from './md-edit.js';
         return;
       }
       const v = e.target.closest('[data-view]');
-      if (v) { if (noteWide()) setNoteWide(false); view = v.dataset.view; query = ''; notesQ = ''; $('#search').value = ''; render(); return; }
+      if (v) { if (noteWide()) setNoteWide(false); view = v.dataset.view; query = ''; notesQ = ''; collQ = ''; $('#search').value = ''; render(); return; }
       const act = e.target.closest('[data-act]');
       if (!act) return;
       if (act.dataset.act === 'new-space') spaceSheet();
@@ -2898,6 +3395,43 @@ import { mdEdit, mdIndent } from './md-edit.js';
         if (a === 'board-setup') { boardSheet(doc); return; }
         if (a === 'time-add') { timeSheet(doc); return; }
         if (a === 'time-edit') { timeSheet(doc, act.dataset.timeId); return; }
+        if (a === 'coll-type') { MS.cfg.collType = act.dataset.ty; S.saveCfg(); collQ = ''; renderMain(); return; }
+        if (a === 'coll-new-type') { typeSheet(); return; }
+        if (a === 'coll-tpl') {
+          const ty = X().saveType(X().TYPE_TEMPLATES[+act.dataset.i]);
+          MS.cfg.collType = ty.id; S.saveCfg(); render();
+          toast(`Тип «${ty.name}» создан. Поля меняются кнопкой с шестерёнкой`);
+          return;
+        }
+        if (a === 'coll-edit-type') { typeSheet(act.dataset.ty); return; }
+        if (a === 'coll-mode') { setCollCfg(act.dataset.ty, { mode: act.dataset.mode }); renderMain(); return; }
+        if (a === 'coll-sort') {
+          // Первое нажатие — по возрастанию, второе — по убыванию, третье — обычный порядок.
+          const cc = collCfg(act.dataset.ty), k = act.dataset.key;
+          setCollCfg(act.dataset.ty, cc.sort !== k ? { sort: k, dir: 1 } : cc.dir > 0 ? { dir: -1 } : { sort: '', dir: 1 });
+          renderMain();
+          const sb = $(`[data-act="coll-sort"][data-key="${CSS.escape(k)}"]`);
+          if (sb) sb.focus();
+          return;
+        }
+        if (a === 'coll-csv') {
+          const ty = X().typeById(act.dataset.ty);
+          if (ty) download(`${ty.name} — ${doc.name}.csv`, X().collectionCsv(doc, ty, collRows(doc, ty, collCfg(ty.id))), 'text/csv;charset=utf-8');
+          return;
+        }
+        if (a === 'coll-add') { collAdd(doc, X().typeById(act.dataset.ty)); return; }
+        if (a === 'coll-open') { openItem(li.dataset.id); return; }
+        if (a === 'rel-open') { openItem(act.dataset.rel); return; }
+        if (a === 'coll-move') { if (act.dataset.to !== undefined && !act.disabled) collSetVal(doc, li.dataset.id, act.dataset.to, act.closest('.cboard').dataset.by); return; }
+        if (a === 'coll-move-menu') {
+          const bd = act.closest('.cboard'), it = doc.items[li.dataset.id];
+          const ty = it && X().typeById(it.kind), def = ty && ty.defs.find((x) => x.key === bd.dataset.by);
+          if (!def) return;
+          const here = def.options.includes(X().valueOf(it, def)) ? X().valueOf(it, def) : '';
+          const r = act.getBoundingClientRect();
+          openCtx(r.left, r.bottom + 4, $$('.col', bd).map((x) => [(x.dataset.val === here ? '✓ ' : '') + $('h3', x).textContent, () => { if (x.dataset.val !== here) collSetVal(doc, it.id, x.dataset.val, bd.dataset.by); }]), act);
+          return;
+        }
         if (a === 'today-unplan') {
           const tdoc = S.doc(li.dataset.space), t = tdoc && tdoc.items[li.dataset.id];
           if (t) { F().togglePlan(tdoc, t, today()); render(); toast('Убрано из «Сегодня»', () => { F().togglePlan(tdoc, t, today()); render(); }); }
@@ -3053,6 +3587,13 @@ import { mdEdit, mdIndent } from './md-edit.js';
     });
 
     c.addEventListener('input', (e) => {
+      if (e.target.id === 'coll-q') {
+        collQ = e.target.value;
+        renderMain();
+        const i = $('#coll-q');
+        if (i) { i.focus(); i.setSelectionRange(i.value.length, i.value.length); }
+        return;
+      }
       if (e.target.id === 'notes-q') {
         notesQ = e.target.value;
         renderMain();
@@ -3070,6 +3611,7 @@ import { mdEdit, mdIndent } from './md-edit.js';
 
     c.addEventListener('change', (e) => {
       if (e.target.id === 'notes-sort') { MS.cfg.noteSort = e.target.value; S.saveCfg(); renderMain(); return; }
+      if (e.target.id === 'coll-by') { setCollCfg(e.target.dataset.ty, { by: e.target.value }); renderMain(); return; }
       if (e.target.id === 'j-list') { jList = e.target.value; renderMain(); return; }
       if (e.target.id === 'j-tag') { jTag = e.target.value; renderMain(); return; }
       if (e.target.dataset.tplApply !== undefined) {

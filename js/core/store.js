@@ -58,9 +58,26 @@ function sanitize(doc, expectId) {
     if ('order' in it) it.order = num(it.order);
     if ('subs' in it && !Array.isArray(it.subs)) it.subs = [];
     if ('tags' in it && !Array.isArray(it.tags)) it.tags = [];
+    // Свои типы (этап 4): kind — id типа, fields — значения полей.
+    if ('kind' in it && !ID.test(String(it.kind))) delete it.kind;
+    if ('fields' in it) { const f = cleanFields(it.fields); if (f) it.fields = f; else delete it.fields; }
   }
   if ('hist' in doc) doc.hist = sanitizeHist(doc.hist);
   return doc;
+}
+// Значения полей своего типа: только строки, числа, флажки и списки строк, с ограничением длины.
+function cleanFields(f) {
+  if (!isObj(f)) return null;
+  const out = {};
+  let n = 0;
+  for (const [k, v] of Object.entries(f)) {
+    if (!ID.test(k) || ++n > 60) continue;
+    if (typeof v === 'string') out[k] = v.slice(0, 20000);
+    else if (typeof v === 'number' && Number.isFinite(v)) out[k] = v;
+    else if (typeof v === 'boolean') out[k] = v;
+    else if (Array.isArray(v)) out[k] = v.filter((x) => typeof x === 'string').slice(0, 50).map((x) => x.slice(0, 200));
+  }
+  return Object.keys(out).length ? out : null;
 }
 // История версий: { ключ: [{ t, by, snap }] }, t попадает в атрибут кнопки «Вернуть».
 function sanitizeHist(h) {
@@ -256,7 +273,7 @@ const store = {
   // в корзину не кладём.
   remove(doc, id, purge = false, trash = true) {
     const prev = doc.items[id];
-    const keep = trash && !purge && prev && !prev.deleted && (prev.type === 'task' || prev.type === 'note') ? prev : {};
+    const keep = trash && !purge && prev && !prev.deleted && (prev.type === 'task' || prev.type === 'note' || prev.type === 'record') ? prev : {};
     doc.items[id] = { ...keep, id, type: prev ? prev.type : 'task', deleted: true, ...(purge ? { purged: true } : {}), ...stamp() };
     store.save(doc.id);
     return prev;
