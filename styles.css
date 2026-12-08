@@ -899,6 +899,9 @@ h1, h2, h3 { text-wrap: balance; }
 
 /* ---------- очередь 1 и 2: сегодня, доска, теги, быстрый доступ, нерабочие дни ---------- */
 .quick { display: flex; flex-direction: column; gap: 2px; margin-top: 0.5rem; }
+/* Обёртка спейсов, разделов и быстрого доступа: сама по себе не коробка — в боковой панели-столбике
+   она прокручивается, а низ панели стоит под ней (см. «Удобство (этап 15)»). */
+.side-scroll { display: contents; }
 .quick-title { font-size: 0.75rem; color: var(--text-3); padding: 0 0.6rem; margin: 0.4rem 0 0.2rem; }
 .quick-item { font-size: 0.9rem; }
 .quick-item span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -2021,19 +2024,33 @@ button.chip { cursor: pointer; }
   .views .view-more { display: flex; }
 }
 /* Боковая панель: под «Ещё» — сворачиваемая группа; раздел, где вы сейчас, виден и в свёрнутой.
-   Синхронизация и настройки внизу всегда на экране: прокручивается только то, что над ними. */
+   Синхронизация и настройки внизу всегда на экране: прокручивается только то, что над ними (обёртка .side-scroll),
+   поэтому низу не нужна подложка — на стеклянной панели («Оушен-драйв») она была бы тёмным прямоугольником.
+   В Material панели как коробки нет (свои колонки) — там обёртка остаётся прозрачной. */
 @media (min-width: 1100px) {
   .views .view-more { display: flex; color: var(--text-2); }
   .views:not(.more-open) .view.is-more:not(.on) { display: none; }
-  .vm-chev { display: inline-grid; place-items: center; margin-left: auto; color: var(--text-3); transition: transform 220ms var(--ease); }
-  .views.more-open .vm-chev { transform: rotate(180deg); }
-  /* Быстрый доступ сжимается первым и листается внутри себя; если и так не влезло — низ панели прилипает к краю. */
+  .vm-chev { display: inline-grid; place-items: center; margin-left: auto; color: var(--text-3); }
+  /* Раскрыто: «Ещё» уходит, разделы встают на его место, внизу — тихое «Свернуть». */
+  .views .view-more.is-less { color: var(--text-3); font-size: 0.86em; }
+  :root:not([data-theme^='material']) .side-scroll {
+    display: flex; flex-direction: column; gap: inherit; flex: 1 1 auto; min-height: 0;
+    overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin;
+    /* поля внутрь, чтобы рамка фокуса и свечение выбранного пункта не обрезались краем прокрутки */
+    margin: -0.3rem -0.5rem; padding: 0.3rem 0.5rem;
+    /* Не влезло — край, за которым ещё пункты, плавно гаснет, а не режет строку пополам. Анимация идёт
+       от прокрутки: пока прокручивать нечего, её нет; где так не умеют — гашения просто нет. */
+    animation: side-fade linear both; animation-timeline: scroll(self);
+  }
+  /* Быстрый доступ сжимается первым и листается внутри себя; если и так не влезло — листается всё над низом панели. */
   .quick:not(:empty) { flex: 0 1 auto; min-height: 4.6rem; overflow-y: auto; scrollbar-width: thin; }
   .quick-item { flex: none; }
-  .side-foot { position: sticky; bottom: -1rem; z-index: 1; margin-bottom: -1rem; padding: 0.4rem 0 1rem; }
-  /* Подложка — только когда панель правда листается и список уходит под низ. Иначе её не видно,
-     а на стеклянной панели («Оушен-драйв») она легла бы вторым слоем — тёмный прямоугольник. */
-  .sidebar.is-over .side-foot { background: inherit; }
+}
+
+@keyframes side-fade {
+  0% { -webkit-mask-image: linear-gradient(#000 calc(100% - 2rem), transparent); mask-image: linear-gradient(#000 calc(100% - 2rem), transparent); }
+  2%, 98% { -webkit-mask-image: linear-gradient(transparent, #000 2rem, #000 calc(100% - 2rem), transparent); mask-image: linear-gradient(transparent, #000 2rem, #000 calc(100% - 2rem), transparent); }
+  100% { -webkit-mask-image: linear-gradient(transparent, #000 2rem); mask-image: linear-gradient(transparent, #000 2rem); }
 }
 
 /* «Где остановился»: пока пусто — тонкая строка с рамкой, не большой цветной блок. */

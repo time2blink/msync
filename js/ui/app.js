@@ -184,16 +184,19 @@ import { makeFields } from './fields.js';
         </button>`) + `
         <button class="space add-space" data-act="new-space">${icon('plus', 16)}<span class="space-name">Новый спейс</span></button>`;
 
-    // Сначала главные разделы, потом «Ещё» и разделы под ним. На телефоне те, что под «Ещё», скрыты стилями
-    // (открываются меню), на ноутбуке группа раскрывается на месте; раздел, где вы сейчас, виден всегда.
+    // Сначала главные разделы, потом те, что под «Ещё», и кнопка «Ещё». На телефоне и в шапке разделы под «Ещё»
+    // скрыты стилями (открываются меню). В боковой панели группа раскрывается на месте «Ещё», раздел, где вы сейчас,
+    // виден всегда, а кнопка в раскрытой группе — тихое «Свернуть» под ней.
     const vBtn = ([id, name, ic]) => `<button class="view ${MORE_VIEWS.includes(id) ? 'is-more' : ''} ${menuView() === id && !query ? 'on' : ''}" data-view="${id}">${icon(ic)}<span>${name}</span></button>`;
     const mainV = shownViews().filter(([id]) => !MORE_VIEWS.includes(id)), moreV = shownViews().filter(([id]) => MORE_VIEWS.includes(id));
     const moreOn = MORE_VIEWS.includes(view) && !query && !sideCol();
     $('#views').classList.toggle('more-open', !!MS.cfg.sideMore);
-    $('#views').innerHTML = mainV.map(vBtn).join('') +
+    const less = sideCol() && !!MS.cfg.sideMore;
+    $('#views').innerHTML = mainV.map(vBtn).join('') + moreV.map(vBtn).join('') +
       (moreV.length
-        ? `<button class="view view-more ${moreOn ? 'on' : ''}" data-act="more-views" aria-haspopup="menu" aria-expanded="${!!MS.cfg.sideMore}">${icon('dots')}<span>Ещё</span><span class="vm-chev">${icon('down', 14)}</span></button>` : '') +
-      moreV.map(vBtn).join('');
+        ? `<button class="view view-more ${moreOn ? 'on' : ''} ${less ? 'is-less' : ''}" data-act="more-views" aria-haspopup="${sideCol() ? 'false' : 'menu'}" aria-expanded="${less}">${less
+          ? `${icon('up')}<span>Свернуть</span>`
+          : `${icon('dots')}<span>Ещё</span><span class="vm-chev">${icon('down', 14)}</span>`}</button>` : '');
 
     // Быстрый доступ: закреплённое по всем работам.
     const quick = F().pinnedEverywhere();
@@ -215,12 +218,6 @@ import { makeFields } from './fields.js';
       ${MS.vault ? `<button class="foot-btn" data-act="lock" title="Заблокировать сейф">${icon('lock', 18)}<span class="foot-label">Заблокировать сейф</span></button>` : ''}
       ${hidden('timer') && !MS.time.running() ? '' : `<button class="foot-btn timer-btn ${MS.time.running() ? 'on' : ''}" data-act="timer" title="Учёт времени по работе">${icon('cal', 18)}<span class="foot-label">${MS.time.running() ? 'Идёт учёт времени · стоп' : 'Учёт времени: старт'}</span></button>`}
       <button class="foot-btn" data-act="settings" title="Настройки">${icon('gear', 18)}<span class="foot-label">Настройки</span></button>`;
-    sideFit();
-  }
-  // Панель листается (много спейсов, «Ещё» раскрыт, низкое окно) — низу панели нужна подложка (см. styles.css).
-  function sideFit() {
-    const s = $('.sidebar');
-    s.classList.toggle('is-over', s.scrollHeight > s.clientHeight + 1);
   }
 
   function renderMain() {
@@ -4563,8 +4560,6 @@ import { makeFields } from './fields.js';
     window.addEventListener('blur', () => closeCtx(false));
     window.addEventListener('resize', () => closeCtx(false));
     window.addEventListener('resize', cornerArt, { passive: true });
-    window.addEventListener('resize', sideFit, { passive: true });
-    if (document.fonts) document.fonts.ready.then(sideFit);
     $('.main').addEventListener('scroll', cornerArt, { passive: true });
     // Список меняет размер и после отрисовки (тема сужает колонку, подгружаются обложки, переносятся строки):
     // перепроверяем картинку в углу при каждом изменении размера содержимого.
@@ -4853,7 +4848,9 @@ import { makeFields } from './fields.js';
       if (act.dataset.act === 'new-space') spaceSheet();
       if (act.dataset.act === 'more-views' && sideCol()) {
         MS.cfg.sideMore = !MS.cfg.sideMore; S.saveCfg(); renderSide();
-        const b = $('#views [data-act="more-views"]'); if (b) b.focus();
+        // Раскрыли — фокус на первый открывшийся раздел (он на месте «Ещё», список не прыгает); свернули — на «Ещё».
+        const b = (MS.cfg.sideMore && $('#views .view.is-more:not(.on)')) || $('#views [data-act="more-views"]');
+        if (b) b.focus();
         return;
       }
       if (act.dataset.act === 'more-views') {
@@ -5364,7 +5361,7 @@ import { makeFields } from './fields.js';
     setInterval(remindTick, 30000);
     document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') remindTick(); });
     // Окно сузили: панели больше нет места, закрываем её (правки уже сохранены).
-    wideMQ.addEventListener('change', (e) => { if (!e.matches) closePanel(); });
+    wideMQ.addEventListener('change', (e) => { if (!e.matches) closePanel(); renderSide(); }); // «Ещё»: группа в панели или меню
 
     // В «Ссылках» адрес можно вставить прямо на страницу (Ctrl+V), не попадая в строку.
     document.addEventListener('paste', (e) => {

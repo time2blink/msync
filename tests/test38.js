@@ -35,21 +35,21 @@ const check = (n, ok, x = '') => res.push((ok ? 'PASS  ' : 'FAIL  ') + n + '  ' 
   });
   check('свёрнуто: «Задачи», «План дня», «Доска», «Заметки», «Календарь», «Ещё»', s1.shown.join() === 'Задачи,План дня,Доска,Заметки,Календарь,Ещё' && s1.more === 'false', JSON.stringify(s1.shown));
   check('«Настройки» на экране даже с 8 закреплёнными', s1.setBottom <= s1.vh, JSON.stringify(s1));
-  // Подложка у низа панели — только когда панель листается: иначе на стеклянной панели был тёмный прямоугольник.
-  const fb = async () => page.evaluate(() => { const s = document.querySelector('.sidebar'); return { over: s.scrollHeight > s.clientHeight + 1, cls: s.classList.contains('is-over'), bg: getComputedStyle(document.querySelector('#foot')).backgroundColor }; });
-  await page.setViewport({ width: 1366, height: 1400 }); await sleep(250);
-  const fb1 = await fb();
-  await page.setViewport({ width: 1366, height: 520 }); await sleep(250);
-  const fb2 = await fb();
-  await page.setViewport({ width: 1366, height: 768 }); await sleep(250);
-  check('низ панели без подложки, пока панель не листается; с подложкой — когда листается', !fb1.over && !fb1.cls && /rgba\(0, 0, 0, 0\)|transparent/.test(fb1.bg) && fb2.over && fb2.cls && !/rgba\(0, 0, 0, 0\)/.test(fb2.bg), JSON.stringify({ fb1, fb2 }));
   await page.click('[data-act="more-views"]'); await sleep(200);
   const s2 = await page.evaluate(() => ({ shown: [...document.querySelectorAll('#views .view')].filter((b) => b.getBoundingClientRect().height > 0).map((b) => b.textContent.trim()), cfg: MS.cfg.sideMore, exp: document.querySelector('[data-act="more-views"]').getAttribute('aria-expanded'), ctx: !document.querySelector('#ctx') || document.querySelector('#ctx').hidden }));
-  check('«Ещё» раскрывает группу на месте, без меню; запоминается', s2.shown.join() === 'Задачи,План дня,Доска,Заметки,Календарь,Ещё,Коллекции,Расходы,Теги,Итоги,Корзина' && s2.cfg === true && s2.exp === 'true' && s2.ctx, JSON.stringify(s2));
+  s2.focus = await page.evaluate(() => document.activeElement.textContent.trim());
+  check('«Ещё» раскрывает группу на своём месте, без меню; внизу «Свернуть»; запоминается', s2.shown.join() === 'Задачи,План дня,Доска,Заметки,Календарь,Коллекции,Расходы,Теги,Итоги,Корзина,Свернуть' && s2.cfg === true && s2.exp === 'true' && s2.ctx, JSON.stringify(s2));
+  check('после раскрытия фокус на первом открывшемся разделе', s2.focus === 'Коллекции', s2.focus);
+  // Не влезает — прокручивается только список над низом панели; у низа нет подложки (на стекле она была тёмной плашкой).
+  const fb = () => page.evaluate(() => { const s = document.querySelector('.sidebar'), w = document.querySelector('.side-scroll'), set = document.querySelector('#foot [data-act="settings"]').getBoundingClientRect(); return { side: s.scrollHeight > s.clientHeight + 1, list: w.scrollHeight > w.clientHeight + 1, set: set.bottom <= innerHeight, bg: getComputedStyle(document.querySelector('#foot')).backgroundColor }; });
+  await page.setViewport({ width: 1366, height: 560 }); await sleep(250);
+  const fb1 = await fb();
+  await page.setViewport({ width: 1366, height: 768 }); await sleep(250);
+  check('низкое окно: листается список, низ панели на экране и без подложки', !fb1.side && fb1.list && fb1.set && /rgba\(0, 0, 0, 0\)/.test(fb1.bg), JSON.stringify(fb1));
   await page.evaluate(() => document.querySelector('.views [data-view="journal"]').click()); await sleep(200);
   await page.click('[data-act="more-views"]'); await sleep(200);
   const s3 = await page.evaluate(() => [...document.querySelectorAll('#views .view')].filter((b) => b.getBoundingClientRect().height > 0).map((b) => b.textContent.trim() + (b.classList.contains('on') ? '*' : '')));
-  check('свёрнуто, но вы в «Итогах» — пункт виден и выделен', s3.join() === 'Задачи,План дня,Доска,Заметки,Календарь,Ещё,Итоги*', JSON.stringify(s3));
+  check('свёрнуто, но вы в «Итогах» — пункт виден и выделен', s3.join() === 'Задачи,План дня,Доска,Заметки,Календарь,Итоги*,Ещё', JSON.stringify(s3));
 
   // ---- «Итоги»: периоды и «Год».
   const t1 = await page.evaluate(() => ({ tabs: [...document.querySelectorAll('.sum-tabs button')].map((b) => b.textContent + (b.classList.contains('on') ? '*' : '')).join(), time: !!document.querySelector('.timebox'), first: document.querySelector('#content').firstElementChild.classList.contains('row-actions') }));
@@ -122,12 +122,14 @@ const check = (n, ok, x = '') => res.push((ok ? 'PASS  ' : 'FAIL  ') + n + '  ' 
   check('записи есть — подсказка всплывает только в фокусе, поле на неё ссылается', !m1.tip && m1.pop === 'hidden' && m2 === 'visible' && m1.desc === 'money-tip', JSON.stringify({ m1, m2 }));
 
   // ---- Шапка (900 px): «Ещё» — меню.
+  // Группа в панели раскрыта, а окно сузили до шапки — кнопка снова «Ещё» с меню, а не «Свернуть».
+  await page.evaluate(() => { if (!MS.cfg.sideMore) document.querySelector('[data-act="more-views"]').click(); }); await sleep(150);
   await page.setViewport({ width: 900, height: 800 }); await sleep(200);
   await page.evaluate(() => document.querySelector('.views [data-view="tasks"]').click()); await sleep(200);
   const md1 = await page.evaluate(() => [...document.querySelectorAll('#views .view')].filter((b) => b.getBoundingClientRect().height > 0).map((b) => b.textContent.trim()).join());
   await page.click('[data-act="more-views"]'); await sleep(250);
   const md2 = await page.evaluate(() => [...document.querySelectorAll('#ctx button, .ctx button')].map((b) => b.textContent.trim()).join());
-  check('900 px: пять разделов и «Ещё»; «Ещё» — меню остальных', md1 === 'Задачи,План дня,Доска,Заметки,Календарь,Ещё' && md2 === 'Коллекции,Расходы,Теги,Итоги,Корзина', md1 + ' / ' + md2);
+  check('900 px (и после раскрытой группы): пять разделов и «Ещё»; «Ещё» — меню остальных', md1 === 'Задачи,План дня,Доска,Заметки,Календарь,Ещё' && md2 === 'Коллекции,Расходы,Теги,Итоги,Корзина', md1 + ' / ' + md2);
   await page.keyboard.press('Escape'); await sleep(200);
 
   // ---- Телефон.
