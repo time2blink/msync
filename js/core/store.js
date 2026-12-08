@@ -75,6 +75,9 @@ function sanitizeHist(h) {
 
 MS.VAULT = 'vault';
 MS.VAULT_COLOR = '#4a4f5a';
+// Общие настройки (шаблоны списков, позже свои типы и шаблоны досок): документ того же формата, что спейс,
+// поэтому сливается той же функцией merge. Лежит в MS.data.settings, на GitHub — settings.json.
+MS.SETTINGS = 'settings';
 MS.COLORS = ['#4b5bdb', '#0c8f86', '#c96a12', '#cf3a72', '#3c8d3f', '#8250c8', '#1f7fd1'];
 MS.FORMAT = FORMAT;
 
@@ -106,12 +109,20 @@ function observe(t) {
 }
 
 // updatedAt: 0 у заготовок, чтобы на втором компьютере они не затирали настоящие данные.
+// Правило для новых настроек спейса (колонки доски, вид списка): храним их записями особого типа в items,
+// а не полями документа. merge ниже собирает документ заново по известным полям, и старая версия приложения
+// на другом устройстве молча выкинула бы новое поле. Записи она переносит целиком.
 function blankDoc(id, name, color, order) {
   return {
     v: FORMAT, id, name, color, order, updatedAt: 0, by: '',
     handoff: { text: '', updatedAt: 0, by: '' },
     items: { inbox: { id: 'inbox', type: 'list', name: 'Входящие', order: 0, updatedAt: 0, by: '' } },
   };
+}
+
+function blankSettings() {
+  return { v: FORMAT, id: MS.SETTINGS, name: '', color: MS.COLORS[0], order: 0, updatedAt: 0, by: '',
+    handoff: { text: '', updatedAt: 0, by: '' }, items: {} };
 }
 
 function merge(a, b) {
@@ -166,7 +177,7 @@ function canon(v) {
 }
 
 const store = {
-  LS, read, write, merge, canon, blankDoc, stamp, newer, migrate, checkFormat, sanitize, FORMAT, ID, freers,
+  LS, read, write, merge, canon, blankDoc, blankSettings, stamp, newer, migrate, checkFormat, sanitize, FORMAT, ID, freers,
 
   init() {
     MS.data = read(LS.data, null);
@@ -192,6 +203,14 @@ const store = {
         delete MS.data.spaces[id];
       }
     }
+    try {
+      if (MS.data.settings) { migrate(MS.data.settings); if (MS.data.settings.id !== MS.SETTINGS) throw new Error('id'); }
+    } catch (e) {
+      if (/новой версией/.test(e.message)) throw e;
+      console.warn('Повреждённые настройки пропущены', e);
+      MS.data.settings = null;
+    }
+    if (!MS.data.settings) MS.data.settings = blankSettings();
     write(LS.data, MS.data);
     store.saveMeta();
     if (!MS.cfg.space || (MS.cfg.space !== MS.VAULT && !MS.data.spaces[MS.cfg.space])) {
@@ -205,8 +224,11 @@ const store = {
 
   doc(id) {
     if (id === MS.VAULT) return MS.vault ? MS.vault.doc : null;
+    if (id === MS.SETTINGS) return MS.data.settings;
     return MS.data.spaces[id] || null;
   },
+
+  settings() { return MS.data.settings; },
 
   items(doc, type) {
     return Object.values(doc.items).filter((i) => i.type === type && !i.deleted);

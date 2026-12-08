@@ -976,6 +976,11 @@ body.board-dragging, body.board-dragging * { cursor: grabbing !important; }
 .hist-row { display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; padding: 0.35rem 0; font-size: 0.9rem; color: var(--text-2); }
 /* Маленькая кнопка в строке истории: тема может задать свой размер (--btn-sm-h, --btn-sm-pad). */
 .hist-row .btn { height: var(--btn-sm-h, 1.9rem); padding: var(--btn-sm-pad, 0 0.6rem); }
+/* Полоска занятого места (Настройки → «Место»): цвет спейса, при 80% и больше — цвет опасности. */
+.meter { height: 0.5rem; border-radius: 999px; background: var(--hover); overflow: hidden; margin: 0.35rem 0 0.15rem; }
+.meter > i { display: block; height: 100%; border-radius: inherit; background: var(--accent); }
+.meter.warn > i { background: var(--danger); }
+.hist-row .num { color: var(--text-2); white-space: nowrap; }
 .links { display: flex; flex-wrap: wrap; gap: 0.4rem 0.7rem; font-size: 0.88rem; }
 .links a { color: var(--accent-text); text-decoration: underline; text-underline-offset: 2px; overflow-wrap: anywhere; }
 .move-row { display: flex; align-items: flex-end; gap: 0.5rem; flex-wrap: wrap; }

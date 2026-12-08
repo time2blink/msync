@@ -7,6 +7,9 @@ import { MS } from './state.js';
 
 const KEY = 'ms:hist';
 const LIMIT = 50;
+// Записи, у которых версии не нужны: счётные (время, позже расходы). Каждая такая запись клала бы
+// в историю свой снимок, а история спейса — один файл на GitHub, и он рос бы без пользы.
+const SKIP = new Set(['time']);
 
 function loadLocal() {
   try { return JSON.parse(localStorage.getItem(KEY)) || {}; } catch { return {}; }
@@ -60,10 +63,11 @@ export function mergeTables(a = {}, b = {}) {
 export const history = {
   WINDOW_MS: 120000,
   LIMIT,
+  SKIP,
 
   // Вызывается после каждой правки элемента, с его текущим состоянием.
   record(spaceId, item) {
-    if (!item || item.deleted) return;
+    if (!item || item.deleted || SKIP.has(item.type) || spaceId === MS.SETTINGS) return;
     const h = table(spaceId);
     const k = spaceId + '/' + item.id;
     const list = (h[k] || []).slice();
@@ -84,10 +88,15 @@ export const history = {
   // История спейса в виде, пригодном для файла на GitHub: { itemId: [{t, by, item}] }.
   exportSpace(spaceId) {
     const h = table(spaceId), prefix = spaceId + '/', out = {};
+    let dropped = false;
     for (const [k, list] of Object.entries(h)) {
       if (!k.startsWith(prefix) || purged(spaceId, k.slice(prefix.length))) continue;
-      out[k.slice(prefix.length)] = list.map((e) => ({ t: e.t, by: e.by, item: JSON.parse(e.snap) }));
+      const versions = list.map((e) => ({ t: e.t, by: e.by, item: JSON.parse(e.snap) }));
+      // Версии записей времени, накопленные до SKIP: убираем и здесь, и с GitHub (файл перепишется).
+      if (!versions.length || versions.some((v) => SKIP.has(v.item.type))) { delete h[k]; dropped = true; continue; }
+      out[k.slice(prefix.length)] = versions;
     }
+    if (dropped) commit(spaceId, h);
     return out;
   },
 
@@ -100,8 +109,9 @@ export const history = {
       const k = prefix + itemId;
       if (purged(spaceId, itemId)) { delete h[k]; continue; }
       const incoming = list
-        .filter((e) => isObj(e) && isObj(e.item) && e.item.id === itemId && Number.isFinite(e.t))
+        .filter((e) => isObj(e) && isObj(e.item) && e.item.id === itemId && Number.isFinite(e.t) && !SKIP.has(e.item.type))
         .map((e) => ({ t: e.t, by: String(e.by || ''), snap: JSON.stringify(e.item) }));
+      if (!incoming.length) continue; // нечего добавить (например, только версии записей времени)
       h[k] = union(h[k], incoming);
     }
     commit(spaceId, h);

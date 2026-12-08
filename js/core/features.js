@@ -494,15 +494,53 @@ export function togglePlan(doc, task, today) {
 }
 
 // ---------- шаблоны списков ----------
-// Шаблон: название и строки задач. Хранится на этом компьютере (cfg), не синхронизируется.
+// Шаблон: название и строки задач. Запись {type: 'template'} в общих настройках (settings.json),
+// поэтому шаблон, сохранённый на одном устройстве, появляется на всех.
+// Шаблоны с одинаковым названием (сохранили на двух устройствах до синхронизации) показываем один — свежий.
 export function templates() {
-  return MS.cfg.templates || [];
+  const byName = new Map();
+  for (const t of S().items(S().settings(), 'template')) {
+    const name = typeof t.name === 'string' ? t.name.trim() : '';
+    if (!name) continue;
+    const prev = byName.get(name);
+    if (prev && !S().newer(t, prev)) continue;
+    byName.set(name, t);
+  }
+  return [...byName.values()]
+    .sort((a, b) => (a.order || 0) - (b.order || 0) || a.name.localeCompare(b.name, 'ru'))
+    .map((t) => ({ id: t.id, name: t.name.trim(), lines: Array.isArray(t.lines) ? t.lines.filter((l) => typeof l === 'string' && l.trim()) : [] }));
 }
 export function saveTemplate(name, lines) {
-  const list = templates().filter((t) => t.name !== name);
-  list.push({ name, lines: lines.map((l) => l.trim()).filter(Boolean) });
-  MS.cfg.templates = list;
+  const doc = S().settings();
+  const all = S().items(doc, 'template');
+  const same = all.filter((t) => String(t.name || '').trim() === name);
+  const order = same.length ? same[0].order || 0 : Math.max(0, ...all.map((t) => t.order || 0)) + 1;
+  same.slice(1).forEach((t) => S().remove(doc, t.id)); // дубли по названию сводим в один
+  return S().put(doc, { id: same.length ? same[0].id : MS.uid(), type: 'template', name,
+    lines: lines.map((l) => String(l).trim()).filter(Boolean), order });
+}
+export function removeTemplate(name) {
+  const doc = S().settings();
+  const gone = S().items(doc, 'template').filter((t) => String(t.name || '').trim() === name);
+  gone.forEach((t) => S().remove(doc, t.id));
+  return gone.length > 0;
+}
+// До декабря 2026 шаблоны лежали только в этом браузере (cfg.templates). При запуске переносим их в общие настройки.
+export function migrateTemplates() {
+  const old = MS.cfg.templates;
+  if (old === undefined) return 0;
+  let n = 0;
+  if (Array.isArray(old)) {
+    for (const t of old) {
+      const name = t && typeof t.name === 'string' ? t.name.trim() : '';
+      if (!name || templates().some((x) => x.name === name)) continue;
+      saveTemplate(name, Array.isArray(t.lines) ? t.lines : []);
+      n++;
+    }
+  }
+  delete MS.cfg.templates;
   S().saveCfg();
+  return n;
 }
 export function applyTemplate(doc, name) {
   const tpl = templates().find((t) => t.name === name);
@@ -658,11 +696,41 @@ export function importCopy(j) {
     MS.data.spaces[d.id] = S().merge(MS.data.spaces[d.id], d);
     MS.meta.dirty[d.id] = (MS.meta.dirty[d.id] || 0) + 1;
   }
+  // Общие настройки (шаблоны) из копии: сливаем так же, как спейсы. Повреждённые пропускаем.
+  const st = j.data.settings;
+  if (st && typeof st === 'object') {
+    try {
+      S().migrate(st);
+      if (st.id === MS.SETTINGS) {
+        MS.data.settings = S().merge(MS.data.settings, st);
+        MS.meta.dirty[MS.SETTINGS] = (MS.meta.dirty[MS.SETTINGS] || 0) + 1;
+      }
+    } catch (e) { if (/новой версией/.test(e.message)) throw e; }
+  }
   let vault = false;
   if (j.vault && !MS.vaultApi.exists() && MS.crypto.validBlob(j.vault)) { MS.vaultApi.setBlob(j.vault); vault = true; }
   S().saveData();
   S().saveMeta();
   return { spaces: ok.length, skipped, vault };
+}
+
+// ---------- место ----------
+// Сколько занимает MSync в памяти браузера (localStorage). Браузер считает строки, около 5 млн символов
+// на сайт; символ кириллицы и латиницы — один, поэтому показываем символы как байты: так понятнее.
+export const STORAGE_LIMIT = 5 * 1024 * 1024;
+const USAGE_GROUPS = [['ms:data', 'Спейсы и настройки'], ['ms:hist', 'История версий'], ['ms:backups', 'Ежедневные копии'],
+  ['ms:vault', 'Сейф (зашифрован)']];
+export function localUsage(ls = localStorage) {
+  const sizes = new Map(USAGE_GROUPS.map(([, name]) => [name, 0]));
+  let other = 0, total = 0;
+  for (let i = 0; i < ls.length; i++) {
+    const k = ls.key(i);
+    const n = k.length + (ls.getItem(k) || '').length;
+    total += n;
+    const g = USAGE_GROUPS.find(([key]) => key === k);
+    if (g) sizes.set(g[1], sizes.get(g[1]) + n); else other += n;
+  }
+  return { rows: [...sizes.entries(), ['Остальное', other]].map(([name, size]) => ({ name, size })), total, limit: STORAGE_LIMIT };
 }
 
 export const features = {
@@ -671,6 +739,7 @@ export const features = {
   trashOf, restoreFromTrash, forget, pruneTrash, TRASH_DAYS,
   STATUSES, statusOf, setStatus, REPEATS, nextDue, completeTask, parseQuick, moveItem, togglePlan, filterNotes,
   noteToMd, spaceToMd, mdToHtml, mdToText, todayAcrossSpaces,
-  templates, saveTemplate, applyTemplate, backupIfDue, backupList, restoreBackup, importCopy, scrubPurgedBackups,
+  templates, saveTemplate, removeTemplate, migrateTemplates, applyTemplate, backupIfDue, backupList, restoreBackup, importCopy,
+  scrubPurgedBackups, localUsage, STORAGE_LIMIT,
 };
 MS.features = features;

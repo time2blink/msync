@@ -1151,12 +1151,15 @@ import { mdEdit, mdIndent } from './md-edit.js';
       <details class="hist"><summary>История версий</summary><div id="ts-hist">${histHtml(doc, id)}</div></details>
       <div class="sheet-foot">
         <button class="btn danger" id="ts-del">${icon('trash', 16)} Удалить задачу</button>
+
         ${t.done ? '' : `<button class="btn ${t.plan ? 'on' : ''}" id="ts-plan" aria-pressed="${!!t.plan}">${t.plan ? 'В плане на сегодня' : 'На сегодня'}</button>`}
         <span class="grow"></span>
         <button class="btn primary" data-close>Готово</button>
       </div>
       <div class="panel-art" aria-hidden="true"></div>`,
     (sh) => {
+
+
       const tmv = $('#ts-move-go', sh);
       if (tmv) tmv.addEventListener('click', () => { if (moveTasksTo([t.id], $('#ts-move', sh).value)) closeSheet(); });
       const planBtn = $('#ts-plan', sh);
@@ -1566,7 +1569,25 @@ import { mdEdit, mdIndent } from './md-edit.js';
   function templateRows() {
     const list = F().templates();
     if (!list.length) return '<p class="hint">Шаблонов пока нет.</p>';
-    return list.map((t) => `<div class="hist-row"><span>${esc(t.name)} · задач: ${t.lines.length}</span></div>`).join('');
+    return list.map((t) => `<div class="hist-row"><span>${esc(t.name)} · задач: ${t.lines.length}</span>
+      <button type="button" class="btn" data-tpl-del="${esc(t.name)}" aria-label="Удалить шаблон «${esc(t.name)}»">Удалить</button></div>`).join('');
+  }
+  // Размер: «812 Б», «64 КБ», «1,2 МБ».
+  const fmtSize = (n) => (n < 1024 ? n + ' Б' : n < 1048576 ? Math.round(n / 1024) + ' КБ'
+    : (n / 1048576).toLocaleString('ru', { maximumFractionDigits: 1 }) + ' МБ');
+  // Место в памяти браузера: полоска и разбивка по видам данных.
+  function usageHtml() {
+    const u = F().localUsage();
+    const pct = Math.min(100, Math.round((u.total / u.limit) * 100));
+    return `<div class="meter ${pct >= 80 ? 'warn' : ''}" role="meter" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${pct}" aria-label="Занято памяти браузера"><i style="width:${pct}%"></i></div>
+      <p class="hint">Занято ${fmtSize(u.total)} из примерно ${fmtSize(u.limit)} (${pct}%).</p>
+      ${u.rows.filter((r) => r.size).map((r) => `<div class="hist-row"><span>${esc(r.name)}</span><span class="num">${fmtSize(r.size)}</span></div>`).join('')}`;
+  }
+  function ghSizesHtml(r) {
+    const big = r.files.some((f) => f.size >= 1048576);
+    return r.files.map((f) => `<div class="hist-row"><span>${esc(f.path)}</span><span class="num">${fmtSize(f.size)}</span></div>`).join('')
+      + (big ? '<p class="hint">Файлы больше 1 МБ синхронизируются, но каждый раз скачиваются целиком: чем меньше файл, тем быстрее синхронизация.</p>' : '')
+      + (r.repoKb != null ? `<p class="hint">Весь репозиторий вместе с историей коммитов и картинками: ${fmtSize(r.repoKb * 1024)}.</p>` : '');
   }
 
   // Размер интерфейса: S меньше, M по умолчанию, L и XL крупнее. Хранится в браузере.
@@ -1742,8 +1763,13 @@ import { mdEdit, mdIndent } from './md-edit.js';
       <h3>Копии за 7 дней</h3>
       <p class="hint">Снимок данных делается раз в день на этом компьютере. Возврат заменяет текущие данные на этом компьютере.</p>
       <div id="bk-list">${backupRows()}</div>
+      <h3>Место</h3>
+      <p class="hint">Данные MSync лежат в памяти браузера: сайту её дают около 5 МБ. Когда места мало, MSync сначала сокращает ежедневные копии и историю версий.</p>
+      <div id="usage">${usageHtml()}</div>
+      ${MS.sync.configured() ? `<div class="sheet-foot"><button type="button" class="btn" id="gh-sizes">Размер файлов на GitHub</button></div>
+      <div id="gh-size-list"></div>` : ''}
       <h3>Шаблоны списков</h3>
-      <p class="hint">Шаблон создаёт список с задачами одним нажатием. Одна строка — одна задача.</p>
+      <p class="hint">Шаблон создаёт список с задачами одним нажатием. Одна строка — одна задача. Шаблоны общие для всех устройств.</p>
       <form id="tpl-form">
         <input name="name" placeholder="Название, например «Публикация статьи»" required autocomplete="off">
         <textarea name="lines" rows="4" placeholder="Одна задача в строке"></textarea>
@@ -1754,6 +1780,8 @@ import { mdEdit, mdIndent } from './md-edit.js';
       <p class="hint">Текущая работа в файл .md: задачи по спискам и заметки.</p>
       <div class="sheet-foot"><button class="btn" id="md-space">Скачать работу в .md</button></div>`,
     (sh) => {
+
+
       $('#open-trash', sh).addEventListener('click', () => { closeSheet(); view = 'trash'; query = ''; $('#search').value = ''; render(); });
       $('#remind-on', sh).addEventListener('change', async (e) => {
         MS.cfg.remind = e.target.checked; S.saveCfg();
@@ -1818,6 +1846,23 @@ import { mdEdit, mdIndent } from './md-edit.js';
         if (!confirm(`Вернуть данные к копии «${b.dataset.bk}»? Текущее состояние сохранится отдельной копией, так что возврат можно отменить.`)) return;
         if (!F().restoreBackup(b.dataset.bk)) { toast('Копия не найдена'); return; }
         closeSheet(); render(); toast('Данные возвращены из копии');
+      });
+      const ghSizes = $('#gh-sizes', sh);
+      if (ghSizes) ghSizes.addEventListener('click', async () => {
+        const box = $('#gh-size-list', sh);
+        ghSizes.disabled = true;
+        box.innerHTML = '<p class="hint">Смотрю на GitHub…</p>';
+        try { box.innerHTML = ghSizesHtml(await MS.sync.sizes()); }
+        catch (err) { box.innerHTML = `<p class="hint">${esc(err.message || 'GitHub не ответил')}</p>`; }
+        ghSizes.disabled = false;
+      });
+      $('#tpl-list', sh).addEventListener('click', (e) => {
+        const b = e.target.closest('[data-tpl-del]');
+        if (!b) return;
+        if (!confirm(`Удалить шаблон «${b.dataset.tplDel}»? Списки, уже созданные по нему, останутся.`)) return;
+        F().removeTemplate(b.dataset.tplDel);
+        $('#tpl-list', sh).innerHTML = templateRows();
+        toast('Шаблон удалён');
       });
       $('#tpl-form', sh).addEventListener('submit', (e) => {
         e.preventDefault();
@@ -2730,6 +2775,7 @@ import { mdEdit, mdIndent } from './md-edit.js';
 
   // ---------- запуск ----------
   S.init();
+  F().migrateTemplates();
   F().backupIfDue(today());
   F().scrubPurgedBackups();
   bind();
