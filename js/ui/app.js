@@ -11,6 +11,7 @@ import '../core/schema.js';
 import '../core/money.js';
 import '../core/secrets.js';
 import '../core/share.js';
+import '../core/links.js';
 import './ripple.js';
 import { mdEdit, mdIndent } from './md-edit.js';
 import { makeFields } from './fields.js';
@@ -695,7 +696,7 @@ import { makeFields } from './fields.js';
   };
   const baseName = (b) => (X().BASES.find(([x]) => x === b) || [b, b])[1];
   // Вид коллекции — на этом устройстве: карточки, таблица или доска, сортировка, поле доски.
-  const collCfg = (id) => ({ mode: 'table', sort: '', dir: 1, by: '', ...(((MS.cfg.collView || {})[id]) || {}) });
+  const collCfg = (id) => ({ mode: id === MS.links.TYPE_ID ? 'cards' : 'table', sort: '', dir: 1, by: '', show: 'todo', ...(((MS.cfg.collView || {})[id]) || {}) });
   function setCollCfg(id, patch) { MS.cfg.collView = { ...(MS.cfg.collView || {}), [id]: { ...collCfg(id), ...patch } }; S.saveCfg(); }
   // Типы «только в сейфе» в обычных спейсах не показываются; в сейфе они идут первыми (этап 6).
   const myTypes = (o = {}) => X().types({ ...o, vault: isVault() });
@@ -780,19 +781,29 @@ import { makeFields } from './fields.js';
       return `<div class="coll-empty">
         <p class="empty">${isVault() ? 'В сейфе — логины, почтовые ящики, токены и серверы. Пароли и ключи хранятся здесь зашифрованными, на экране скрыты, копируются в буфер на 30 секунд.' : 'Коллекция — записи одного типа со своими полями: контакты, книги, клиенты. Своего типа бывают и задачи с заметками: у ошибки — важность и версия, у встречи — дата и участники. Типы общие для всех спейсов.'}</p>
         <div class="coll-starts">${tplList().map((t, i) => `<button type="button" class="btn" data-act="coll-tpl" data-i="${i}">${esc(t.name)}<small>${t.vault ? 'для сейфа' : esc(baseName(t.base))}</small></button>`).join('')}
+          ${isVault() ? '' : `<button type="button" class="btn" data-act="coll-links">Ссылки<small>прочитать позже</small></button>`}
           <button type="button" class="btn primary" data-act="coll-new-type">${icon('plus', 16)} Свой тип</button></div>
       </div>`;
     }
     const ty = collType(), c = collCfg(ty.id);
     const rows = collRows(doc, ty, c);
+    const isLinks = ty.id === L$().TYPE_ID;
     const tabs = `<div class="coll-tabs" role="tablist" aria-label="Коллекции">${all.map((t) => `<button type="button" role="tab" class="coll-tab ${t.id === ty.id ? 'on' : ''}" aria-selected="${t.id === ty.id}" data-act="coll-type" data-ty="${esc(t.id)}">${esc(t.name)}<span class="count">${X().itemsOfType(doc, t).length}</span></button>`).join('')}
       <button type="button" class="coll-tab add" data-act="coll-new-type" aria-label="Новый тип" title="Новый тип">${icon('plus', 15)}</button></div>`;
     const hasBoard = selectDefs(ty).length > 0;
     const mode = c.mode === 'board' && !hasBoard ? 'table' : c.mode;
     const modes = [['cards', 'Карточки'], ['table', 'Таблица'], ...(hasBoard ? [['board', 'Доска']] : [])];
-    const tools = `<div class="row-actions coll-tools">
-        <button type="button" class="btn primary" data-act="coll-add" data-ty="${esc(ty.id)}">${icon('plus', 16)} ${BASE_ADD[ty.base]}</button>
+    // Ссылки (этап 7): вместо «Новая запись» — строка для адреса; на доске видны обе колонки, фильтр не нужен.
+    const linkTodo = isLinks && mode !== 'board' && c.show !== 'all';
+    const shown = linkTodo ? rows.filter((it) => !L$().isRead(it)) : rows;
+    const unread = isLinks ? X().itemsOfType(doc, ty).filter((it) => !L$().isRead(it)).length : 0;
+    const tools = `${isLinks ? `<form class="link-add" data-link-add novalidate>
+          <label class="link-input">${icon('link', 18)}<input name="q" type="text" inputmode="url" placeholder="Вставьте ссылку" autocomplete="off" enterkeyhint="done" aria-label="Ссылка, чтобы прочитать позже"></label>
+          <button class="btn primary" type="submit">Сохранить</button>
+        </form>` : ''}<div class="row-actions coll-tools">
+        ${isLinks ? '' : `<button type="button" class="btn primary" data-act="coll-add" data-ty="${esc(ty.id)}">${icon('plus', 16)} ${BASE_ADD[ty.base]}</button>`}
         <div class="seg coll-mode" role="group" aria-label="Вид коллекции">${modes.map(([m, n]) => `<button type="button" class="${m === mode ? 'on' : ''}" aria-pressed="${m === mode}" data-act="coll-mode" data-ty="${esc(ty.id)}" data-mode="${m}">${n}</button>`).join('')}</div>
+        ${isLinks && mode !== 'board' ? `<div class="seg link-show" role="group" aria-label="Какие ссылки показать">${[['todo', 'Прочитать', unread], ['all', 'Все', X().itemsOfType(doc, ty).length]].map(([v, n, k]) => `<button type="button" class="${(c.show === 'all') === (v === 'all') ? 'on' : ''}" aria-pressed="${(c.show === 'all') === (v === 'all')}" data-act="link-show" data-show="${v}">${n}<span class="count">${k}</span></button>`).join('')}</div>` : ''}
         ${mode === 'board' && selectDefs(ty).length > 1 ? `<select id="coll-by" class="tpl-select" data-ty="${esc(ty.id)}" aria-label="Доска по полю">${selectDefs(ty).map((d) => `<option value="${esc(d.key)}" ${d.key === boardDef(ty, c).key ? 'selected' : ''}>По «${esc(d.label)}»</option>`).join('')}</select>` : ''}
         <label class="search notes-search">${icon('search', 16)}<input id="coll-q" type="search" value="${esc(collQ)}" placeholder="Найти в «${esc(ty.name)}»" autocomplete="off" aria-label="Найти в коллекции «${esc(ty.name)}»"></label>
         ${isVault() ? '' : `<button type="button" class="btn" data-act="coll-csv" data-ty="${esc(ty.id)}" title="Скачать коллекцию в CSV для Excel">CSV</button>`}
@@ -803,11 +814,15 @@ import { makeFields } from './fields.js';
     const exp = ty.defs.some((d) => d.expires) ? X().expiring(doc, today(), 14).filter((x) => x.ty.id === ty.id) : [];
     const expLine = exp.length ? `<p class="coll-exp" role="status">${icon('clock', 15)}<span>${exp.map((x) => `<button type="button" class="chip ${x.ex.state}" data-act="coll-open-id" data-id="${esc(x.item.id)}">${esc(itemTitle(x.item))}: ${esc(x.ex.text)}</button>`).join(' ')}</span></p>` : '';
     let body;
-    if (!X().itemsOfType(doc, ty).length) body = `<p class="empty">В «${esc(ty.name)}» пока пусто${S.spaces().length > 1 && !isVault() ? ' в этом спейсе' : ''}. ${BASE_HINT[ty.base]}</p>`;
-    else if (!rows.length) body = `<p class="empty">По запросу «${esc(collQ)}» ничего не нашлось.</p>`;
-    else if (mode === 'cards') body = collCards(doc, ty, rows, ctx);
+    if (!X().itemsOfType(doc, ty).length) {
+      body = isLinks ? `<p class="empty">Ссылок пока нет${S.spaces().length > 1 && !isVault() ? ' в этом спейсе' : ''}. Вставьте адрес в строку выше или просто на эту страницу (Ctrl+V)${isVault() ? '' : ': заголовок и картинка подтянутся сами'}. Повтор не сохранится.</p>`
+        : `<p class="empty">В «${esc(ty.name)}» пока пусто${S.spaces().length > 1 && !isVault() ? ' в этом спейсе' : ''}. ${BASE_HINT[ty.base]}</p>`;
+    } else if (!rows.length) body = `<p class="empty">По запросу «${esc(collQ)}» ничего не нашлось.</p>`;
+    else if (!shown.length) body = `<p class="empty">Всё прочитано. Прочитанные ссылки — в «Все».</p>`;
+    else if (mode === 'cards') body = isLinks ? linkCards(shown) : collCards(doc, ty, shown, ctx);
     else if (mode === 'board') body = collBoard(doc, ty, c, ctx);
-    else body = collTable(ty, rows, c, ctx);
+    else body = collTable(ty, shown, c, ctx);
+    if (isLinks) metaSoon(doc, rows);
     return tabs + tools + expLine + body;
   }
   const NUM_KINDS = new Set(['number', 'money', 'rating']);
@@ -842,6 +857,116 @@ import { makeFields } from './fields.js';
       </article>`;
     }).join('')}</div>`;
   }
+  // ---------- ссылки (этап 7) ----------
+  const L$ = () => MS.links;
+  const savedDay = (t) => (t ? new Date(t).toLocaleDateString('ru-RU', { day: 'numeric', month: 'short', ...(new Date(t).getFullYear() !== new Date().getFullYear() ? { year: 'numeric' } : {}) }) : '');
+  // Строка ссылки: картинка страницы (через сервер ссылок, по подписи), заголовок, сайт, описание, заметка.
+  // Открывается ссылка в новой вкладке без адреса MSync (noreferrer); «Прочитано» — переключатель.
+  function linkCards(rows) {
+    const L = L$();
+    return `<ul class="lcards">${rows.map((it) => {
+      const url = L.normUrl(L.urlOf(it)), h = L.host(url || L.urlOf(it)), m = it.meta || {};
+      const img = isVault() ? '' : L.imgSrc(it), read = L.isRead(it);
+      const site = m.site && m.site.toLowerCase() !== h.toLowerCase() ? `${m.site} · ${h}` : h;
+      const note = it.fields && typeof it.fields.note === 'string' ? it.fields.note.trim() : '';
+      const a = (cls, inner, extra = '') => (url ? `<a class="${cls}" href="${esc(url)}" target="_blank" rel="noopener noreferrer"${extra}>${inner}</a>` : `<span class="${cls}"${extra}>${inner}</span>`);
+      return `<li class="lcard${read ? ' is-read' : ''}" data-id="${esc(it.id)}">
+        ${a('lc-pic', `<span class="lc-letter">${esc((h[0] || '?').toUpperCase())}</span>${img ? `<img src="${esc(img)}" alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer">` : ''}`, ' tabindex="-1" aria-hidden="true"')}
+        <div class="lc-body">
+          ${a('lc-title', esc(itemTitle(it)))}
+          <p class="lc-site">${url ? icon('external', 13) : ''}<span>${esc(site || L.urlOf(it))}</span>${it.createdAt ? `<span class="lc-date">${esc(savedDay(it.createdAt))}</span>` : ''}</p>
+          ${m.desc ? `<p class="lc-desc">${esc(m.desc)}</p>` : ''}
+          ${note ? `<p class="lc-note">${esc(note)}</p>` : ''}
+        </div>
+        <div class="lc-acts">
+          <button type="button" class="btn lc-read${read ? ' on' : ''}" data-act="link-read" aria-pressed="${read}">${icon('done', 15)}<span>Прочитано</span></button>
+          <button type="button" class="icon-btn" data-act="coll-open" aria-label="Заметка и поля: «${esc(itemTitle(it))}»" title="Заметка и поля">${icon('edit', 16)}</button>
+        </div>
+      </li>`;
+    }).join('')}</ul>`;
+  }
+  // Перерисовать раздел, когда пришло описание страницы, — если это ничему не помешает. Пустая строка адреса
+  // не мешает: фокус в неё вернётся. Если человек печатает в другом поле, описание покажется при следующей отрисовке.
+  function repaintLinks() {
+    if (view !== 'coll' || query || document.body.classList.contains('sheet-open')) return;
+    const a = document.activeElement;
+    const typing = a && a.closest && a.closest('#content') && a.matches('input, textarea, select');
+    if (typing && !(a.matches('[data-link-add] input') && !a.value)) return;
+    if (typing) focusAfter = '[data-link-add] input';
+    renderMain();
+  }
+  // Описания для ссылок без него (сохранены без связи, на другом устройстве и т. п.): по одной, раз за сеанс.
+  const metaTried = new Set();
+  let metaBusy = false;
+  function metaSoon(doc, rows) {
+    if (metaBusy || isVault() || !doc) return;
+    const todo = rows.filter((it) => !it.meta && !metaTried.has(it.id)).slice(0, 8);
+    if (!todo.length) return;
+    metaBusy = true;
+    const from = doc.id;
+    setTimeout(async () => {
+      let got = 0;
+      for (const it of todo) {
+        metaTried.add(it.id);
+        const d = S.doc(from);
+        if (!d) break;
+        const r = await L$().enrich(d, it.id);
+        if (r === 'nokey') break;
+        if (r === 'ok') got++;
+      }
+      metaBusy = false;
+      if (got) repaintLinks();
+    }, 0);
+  }
+  // Сохранить ссылку. Ответ — как у MS.links.add: { item } | { dup } | { error }.
+  let metaHint = false;
+  function saveLink(doc, text) {
+    const L = L$();
+    if (!doc) return { error: 'no-doc' };
+    const r = L.add(doc, text, isVault() ? [doc] : S.spaces());
+    if (r.error) { toast(r.error); return r; }
+    if (r.dup) {
+      const d = r.dup.doc, it = r.dup.item;
+      const what = `Эта ссылка уже сохранена${L.isRead(it) ? ' и прочитана' : ''}`;
+      if (d.id === doc.id) { toast(what); openItem(it.id); }
+      else toast(`${what} — в спейсе «${d.name}»`, () => { moneyGo(d.id); openItem(it.id); }, 'Открыть');
+      return r;
+    }
+    const it = r.item, from = doc.id;
+    if (MS.cfg.collType !== L.TYPE_ID) { MS.cfg.collType = L.TYPE_ID; S.saveCfg(); }
+    toast('Ссылка сохранена', () => { const d = S.doc(from) || (cur() && cur().id === from ? cur() : null); if (d) { S.remove(d, it.id, true); render(); } });
+    if (!isVault()) {
+      metaTried.add(it.id);
+      L.enrich(doc, it.id).then((res) => {
+        if (res === 'ok') repaintLinks();
+        if (res === 'nokey' && !metaHint) { metaHint = true; toast('Заголовок не подтянуть: нет ключа к серверу ссылок (share.json в репозитории данных). Ссылка сохранена'); }
+      });
+    }
+    return r;
+  }
+  // Открыть «Ссылки» (кнопка в пустом разделе, команда палитры): тип создаётся при первом обращении.
+  function linksGo() {
+    const ty = L$().ensureType();
+    if (ty && ty.archived) X().archiveType(ty.id, false);
+    query = ''; $('#search').value = ''; collQ = '';
+    MS.cfg.collType = L$().TYPE_ID; S.saveCfg();
+    view = 'coll'; focusAfter = '[data-link-add] input';
+    render();
+  }
+  // Над полями ссылки: описание, картинка, «Открыть» и «Обновить описание».
+  function linkPrevHtml(r) {
+    const L = L$(), url = L.normUrl(L.urlOf(r)), m = r.meta || {}, img = isVault() ? '' : L.imgSrc(r);
+    if (!url && !m.desc) return '';
+    return `<div class="lprev">
+        ${img ? `<img class="lp-img" src="${esc(img)}" alt="" loading="lazy" referrerpolicy="no-referrer">` : ''}
+        ${m.desc ? `<p class="lp-desc">${esc(m.desc)}</p>` : ''}
+        <p class="lp-acts">
+          ${url ? `<a class="btn" href="${esc(url)}" target="_blank" rel="noopener noreferrer">${icon('external', 15)} Открыть ${esc(L.host(url))}</a>` : ''}
+          ${isVault() || !url ? '' : `<button type="button" class="btn" id="rs-meta">${icon('sync', 15)} Обновить описание</button>`}
+        </p>
+      </div>`;
+  }
+
   function collBoard(doc, ty, c, ctx) {
     const b = collBoardCols(doc, ty, c), def = b.def;
     const valOf = (it) => { const v = X().valueOf(it, def); return def.options.includes(v) ? v : ''; };
@@ -879,6 +1004,7 @@ import { makeFields } from './fields.js';
   // «+ Новая …» в коллекции: запись и заметка открываются пустыми, задача создаётся в первом списке.
   function collAdd(doc, ty) {
     if (!doc || !ty) return;
+    if (ty.id === L$().TYPE_ID) { linksGo(); return; }
     if (ty.base === 'record') { recordSheet(null, ty.id); return; }
     if (ty.base === 'note') { noteSheet(null, { kind: ty.id }); return; }
     const l = listsOf(doc)[0];
@@ -1076,10 +1202,18 @@ import { makeFields } from './fields.js';
     const fresh = !r;
     const ty = X().typeById(fresh ? tyId : r.kind);
     if (fresh) { if (!ty) return; r = X().blank(ty); }
-    const save = () => { const d = cur(); if (d) { S.put(d, r); panelLive(); } };
+    const save = () => {
+      const d = cur();
+      if (!d) return;
+      // Описание страницы могло прийти, пока окно открыто: не затираем его.
+      const now = d.items[r.id];
+      if (now && now.meta && (!r.meta || (now.meta.at || 0) > (r.meta.at || 0))) r.meta = now.meta;
+      S.put(d, r); panelLive();
+    };
     openSheet(`
-      <p class="sheet-kicker">${icon(r.kind === MS.money.TYPE_ID ? 'wallet' : 'table', 15)}<span>${esc(ty ? ty.name : 'Запись')}${ty && ty.archived ? ' · тип в архиве' : ''}${r.sub ? ` · по подписке${doc.items[r.sub] && !doc.items[r.sub].deleted ? ` «${esc(doc.items[r.sub].title || '')}»` : ''}` : ''}</span></p>
+      <p class="sheet-kicker">${icon(r.kind === MS.money.TYPE_ID ? 'wallet' : r.kind === L$().TYPE_ID ? 'link' : 'table', 15)}<span>${esc(ty ? ty.name : 'Запись')}${ty && ty.archived ? ' · тип в архиве' : ''}${r.sub ? ` · по подписке${doc.items[r.sub] && !doc.items[r.sub].deleted ? ` «${esc(doc.items[r.sub].title || '')}»` : ''}` : ''}</span></p>
       <textarea class="sheet-title" id="rs-title" rows="1" placeholder="Название" aria-label="Название записи" ${fresh ? 'autofocus' : ''}>${esc(r.title || '')}</textarea>
+      ${!fresh && L$().isLink(r) ? linkPrevHtml(r) : ''}
       <div id="rs-fields">${ty ? TF.formHtml(ty, r, fctx(doc, r.id)) : '<p class="hint">Тип этой записи удалён, поля не показать.</p>'}</div>
       ${fresh ? '' : `<details class="hist"><summary>История версий</summary><div id="rs-hist">${histHtml(doc, r.id)}</div></details>`}
       <div class="sheet-foot">
@@ -1089,7 +1223,15 @@ import { makeFields } from './fields.js';
         <button type="button" class="btn primary" data-close>Готово</button>
       </div>`,
     (sh) => {
-      $('#rs-title', sh).addEventListener('input', (e) => { r.title = oneLine(e.target.value).slice(0, 300); save(); });
+      $('#rs-title', sh).addEventListener('input', (e) => { r.title = oneLine(e.target.value).slice(0, 300); delete r.titleAuto; save(); });
+      const mb = $('#rs-meta', sh);
+      if (mb) mb.addEventListener('click', async () => {
+        mb.disabled = true;
+        const res = await L$().enrich(cur(), r.id);
+        if (res === 'ok') { toast('Описание обновлено'); if (document.body.contains(mb)) recordSheet(r.id); return; }
+        mb.disabled = false;
+        toast(res === 'nokey' ? 'Нет ключа к серверу ссылок: нужен share.json в репозитории данных' : 'Сайт не ответил. Попробуйте позже');
+      });
       $('#rs-title', sh).addEventListener('keydown', titleEnter);
       bindFields($('#rs-fields', sh), () => r, save);
       const tb = $('#rs-type', sh);
@@ -1122,15 +1264,16 @@ import { makeFields } from './fields.js';
     const used = old ? X().usage(old.id) : 0;
     const kindOpts = (k) => X().KINDS.map(([v, n]) => `<option value="${v}" ${v === k ? 'selected' : ''}>${n}</option>`).join('');
     // У «Расходов» сумма, дата и категория — основа экрана «Расходы»: вид у них не меняется, убрать нельзя.
-    const locked = (f) => !!old && old.id === MS.money.TYPE_ID && MS.money.LOCKED.has(f.key);
+    const locked = (f) => !!old && ((old.id === MS.money.TYPE_ID && MS.money.LOCKED.has(f.key)) || (old.id === L$().TYPE_ID && L$().LOCKED.has(f.key)));
+    const lockWhy = old && old.id === L$().TYPE_ID ? 'Поле нужно разделу «Ссылки»' : 'Поле нужно экрану «Расходы»';
     const defsHtml = () => d.defs.map((f, i) => `
       <li class="tf-def" data-i="${i}">
         <input class="tfd-label" value="${esc(f.label)}" maxlength="60" placeholder="Название поля" aria-label="Название поля ${i + 1}" autocomplete="off">
-        <select class="tfd-kind" aria-label="Вид поля ${i + 1}" ${locked(f) ? 'disabled title="Поле нужно экрану «Расходы»"' : ''}>${kindOpts(f.kind)}</select>
+        <select class="tfd-kind" aria-label="Вид поля ${i + 1}" ${locked(f) ? `disabled title="${lockWhy}"` : ''}>${kindOpts(f.kind)}</select>
         <span class="tfd-btns">
           <button type="button" class="icon-btn" data-tfd="up" ${i === 0 ? 'disabled' : ''} aria-label="Поле ${i + 1} выше" title="Выше">${icon('up', 16)}</button>
           <button type="button" class="icon-btn" data-tfd="down" ${i === d.defs.length - 1 ? 'disabled' : ''} aria-label="Поле ${i + 1} ниже" title="Ниже">${icon('down', 16)}</button>
-          <button type="button" class="icon-btn" data-tfd="del" ${locked(f) ? 'disabled aria-label="Поле нужно экрану «Расходы»" title="Поле нужно экрану «Расходы»"' : `aria-label="Убрать поле ${i + 1}" title="Убрать поле"`}>${icon('x', 16)}</button>
+          <button type="button" class="icon-btn" data-tfd="del" ${locked(f) ? `disabled aria-label="${lockWhy}" title="${lockWhy}"` : `aria-label="Убрать поле ${i + 1}" title="Убрать поле"`}>${icon('x', 16)}</button>
         </span>
         ${X().hasOptions(f.kind) ? `<input class="tfd-opts" value="${esc((f.options || []).join(', '))}" placeholder="Варианты через запятую: Хочу, Начал, Готово" aria-label="Варианты поля ${i + 1}" autocomplete="off">` : ''}
         ${f.kind === 'money' ? `<label class="tfd-curl">Валюта<input class="tfd-cur" value="${esc(f.currency || '₽')}" maxlength="5" aria-label="Валюта поля ${i + 1}" autocomplete="off"></label>` : ''}
@@ -1222,6 +1365,7 @@ import { makeFields } from './fields.js';
         }
         const saved = X().saveType({ ...d, defs });
         if (saved.id === MS.money.TYPE_ID) MS.money.ensureType();
+        if (saved.id === L$().TYPE_ID) L$().ensureType();
         if (!old || saved.vault !== old.vault) { MS.cfg.collType = saved.id; S.saveCfg(); }
         closeSheet();
         toast(old ? 'Тип сохранён' : `Тип «${saved.name}» создан`);
@@ -3435,6 +3579,7 @@ import { makeFields } from './fields.js';
     add('Действия', 'Новый тип с полями', () => typeSheet());
     if (!hidden('money')) add('Действия', 'Записать расход', () => { query = ''; $('#search').value = ''; view = 'money'; focusAfter = '[data-money-add] input'; render(); });
     if (!hidden('money') && !isVault()) add('Действия', 'Новая подписка', () => subSheet());
+    if (!hidden('coll')) add('Действия', 'Сохранить ссылку', linksGo);
     if (!hidden('coll')) myTypes().forEach((t) => add('Коллекции', t.name, () => { query = ''; $('#search').value = ''; view = 'coll'; collQ = ''; MS.cfg.collType = t.id; S.saveCfg(); render(); }));
     if (!hidden('timer') || MS.time.running()) add('Действия', MS.time.running() ? 'Остановить учёт времени' : 'Начать учёт времени', toggleTimer);
     if (!hidden('timer') && !isVault()) add('Действия', 'Добавить время вручную', () => timeSheet(cur()));
@@ -3533,9 +3678,9 @@ import { makeFields } from './fields.js';
     });
   }
 
-  function toast(msg, undo) {
+  function toast(msg, undo, label = 'Отменить') {
     const el = $('#toast');
-    el.innerHTML = `<span>${esc(msg)}</span>${undo ? '<button data-undo>Отменить</button>' : ''}`;
+    el.innerHTML = `<span>${esc(msg)}</span>${undo ? `<button data-undo>${esc(label)}</button>` : ''}`;
     el.classList.add('on');
     const b = $('[data-undo]', el);
     if (b) b.onclick = () => { undo(); el.classList.remove('on'); };
@@ -3752,6 +3897,17 @@ import { makeFields } from './fields.js';
           return;
         }
         if (a === 'coll-add') { collAdd(doc, X().typeById(act.dataset.ty)); return; }
+        if (a === 'coll-links') { linksGo(); return; }
+        if (a === 'link-show') { setCollCfg(L$().TYPE_ID, { show: act.dataset.show }); renderMain(); const b = $(`[data-act="link-show"][data-show="${act.dataset.show}"]`); if (b) b.focus(); return; }
+        if (a === 'link-read') {
+          const it = li && doc.items[li.dataset.id];
+          if (!L$().isLink(it)) return;
+          const on = !L$().isRead(it), from = doc.id;
+          L$().setRead(doc, it.id, on);
+          renderMain();
+          if (on) toast('Отмечено: прочитано', () => { const d = cur(); if (d && d.id === from) { L$().setRead(d, it.id, false); renderMain(); } });
+          return;
+        }
         if (a === 'coll-open') { openItem(li.dataset.id); return; }
         if (a === 'rel-open') { openItem(act.dataset.rel); return; }
         if (a === 'coll-move') { if (act.dataset.to !== undefined && !act.disabled) collSetVal(doc, li.dataset.id, act.dataset.to, act.closest('.cboard').dataset.by); return; }
@@ -3880,11 +4036,26 @@ import { makeFields } from './fields.js';
       if (cell) { calDay = cell.dataset.day; renderMain(); }
     });
 
+    c.addEventListener('error', (e) => {
+      const t = e.target;
+      if (t && t.tagName === 'IMG' && t.parentElement && t.parentElement.classList.contains('lc-pic')) t.remove();
+      else if (t && t.tagName === 'IMG' && t.classList.contains('lp-img')) t.remove();
+    }, true);
+
     c.addEventListener('submit', (e) => {
       e.preventDefault();
       const f = e.target;
       if (f.dataset.gate) { submitGate(f); return; }
       if (f.matches('[data-vault-fix]')) { fixVault(f, f.elements.p1.value); return; }
+      if (f.matches('[data-link-add]')) {
+        const q = f.elements.q.value.trim();
+        if (!q) return;
+        const r = saveLink(cur(), q);
+        if (r.error) { f.elements.q.focus(); return; }
+        f.elements.q.value = '';
+        if (r.item) { focusAfter = '[data-link-add] input'; render(); }
+        return;
+      }
       if (f.matches('[data-money-add]')) {
         const q = f.elements.q.value.trim();
         if (!q) return;
@@ -4076,6 +4247,20 @@ import { makeFields } from './fields.js';
     document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') remindTick(); });
     // Окно сузили: панели больше нет места, закрываем её (правки уже сохранены).
     wideMQ.addEventListener('change', (e) => { if (!e.matches) closePanel(); });
+
+    // В «Ссылках» адрес можно вставить прямо на страницу (Ctrl+V), не попадая в строку.
+    document.addEventListener('paste', (e) => {
+      if (view !== 'coll' || query || palOpen() || document.body.classList.contains('sheet-open')) return;
+      const t = e.target;
+      if (t && t.closest && t.closest('input, textarea, select, [contenteditable="true"]')) return;
+      const ty = collType();
+      if (!ty || ty.id !== L$().TYPE_ID) return;
+      const text = (e.clipboardData && e.clipboardData.getData('text/plain')) || '';
+      if (!L$().extractUrl(text)) return;
+      e.preventDefault();
+      const r = saveLink(cur(), text);
+      if (r.item) render();
+    });
 
     document.addEventListener('keydown', (e) => {
       if (palOpen()) return; // клавиши палитры обрабатывает она сама

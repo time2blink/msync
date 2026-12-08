@@ -1688,3 +1688,58 @@ button.chip { cursor: pointer; }
 .coll-table td.k-secret { white-space: nowrap; }
 .tf-secret + .tf-copy { display: inline-grid; place-items: center; }
 :is(.sheet, .panel) .tf-gen input[type='range'] { height: auto; padding: 0; border: 0; background: none; box-shadow: none; }
+
+/* ---------- Ссылки (этап 7) ---------- */
+.link-add {
+  display: flex; align-items: center; gap: 0.5rem; margin-bottom: 0.75rem; padding: 0.3rem 0.35rem 0.3rem 0.75rem;
+  background: var(--surface); border-radius: var(--r-lg); box-shadow: var(--shadow-card); border: 1px solid transparent;
+}
+.link-add:focus-within { box-shadow: var(--shadow-card), 0 0 0 3px color-mix(in srgb, var(--accent) 30%, transparent); }
+.link-input { flex: 1; min-width: 0; display: flex; align-items: center; gap: 0.55rem; color: var(--text-3); }
+.link-add:focus-within .link-input { color: var(--accent); }
+.link-input input { flex: 1; min-width: 0; height: 2.5rem; border: 0; background: none; outline: none; color: var(--text); font-size: 1rem; }
+.link-input input::placeholder { color: var(--text-3); }
+.link-show button { display: inline-flex; align-items: center; gap: 0.35rem; }
+.link-show .count { font-size: 0.76rem; font-weight: 500; color: var(--text-3); font-variant-numeric: tabular-nums; }
+
+/* Строки ссылок: картинка страницы, заголовок, сайт и дата, описание, заметка; справа — «Прочитано». */
+.lcards { display: flex; flex-direction: column; background: var(--surface); border-radius: var(--r-lg); box-shadow: var(--shadow-card); border: 1px solid transparent; overflow: hidden; }
+.lcard { display: grid; grid-template-columns: 8.5rem minmax(0, 1fr) auto; gap: 0.9rem; align-items: start; padding: 0.85rem 0.9rem 0.85rem 1rem; }
+.lcard + .lcard { border-top: 1px solid var(--line); }
+.lc-pic {
+  position: relative; display: grid; place-items: center; aspect-ratio: 1.91 / 1; border-radius: 9px; overflow: hidden;
+  background: var(--hover); color: var(--text-3); font-size: 1.35rem; font-weight: 700; text-decoration: none;
+}
+.lc-pic img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.lc-body { min-width: 0; display: flex; flex-direction: column; gap: 0.2rem; }
+.lc-title {
+  color: var(--text); font-size: 1rem; font-weight: 600; line-height: 1.3; letter-spacing: -0.01em; text-decoration: none; overflow-wrap: anywhere;
+  display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
+}
+@media (hover: hover) { a.lc-title:hover { color: var(--accent-text); text-decoration: underline; text-underline-offset: 2px; } }
+.lc-site { display: flex; align-items: center; gap: 0.35rem; min-width: 0; font-size: 0.8rem; color: var(--text-3); }
+.lc-site .ico { width: 13px; height: 13px; flex: none; }
+.lc-site > span:not(.lc-date) { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.lc-date { flex: none; }
+.lc-date::before { content: '·'; margin-right: 0.35rem; }
+.lc-desc, .lc-note { font-size: 0.86rem; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; }
+.lc-desc { color: var(--text-2); }
+.lc-note { margin-top: 0.15rem; padding-left: 0.6rem; border-left: 2px solid var(--line); color: var(--text); }
+.lc-acts { display: flex; align-items: center; gap: 0.2rem; }
+.lc-read { --btn-h: 2rem; --btn-pad: 0 0.7rem; --btn-gap: 0.3rem; font-size: 0.84rem; }
+.lc-read .ico { width: 15px; height: 15px; }
+.lc-read.on { color: var(--accent-text); background: color-mix(in srgb, var(--accent) 13%, transparent); }
+.lcard.is-read .lc-title { color: var(--text-2); }
+.lcard.is-read .lc-pic { opacity: 0.65; }
+@media (max-width: 560px) {
+  .lcard { grid-template-columns: 5.25rem minmax(0, 1fr); gap: 0.45rem 0.75rem; padding: 0.75rem; }
+  .lc-acts { grid-column: 2; margin-left: -0.35rem; }
+  .lc-title { font-size: 0.95rem; }
+}
+
+/* Окно ссылки: картинка, описание, «Открыть» и «Обновить описание» над полями. */
+.lprev { display: flex; flex-direction: column; gap: 0.6rem; margin: 0.35rem 0 1rem; }
+.lp-img { display: block; width: 100%; max-height: 13rem; object-fit: cover; border-radius: var(--r-md); background: var(--hover); }
+.lp-desc { color: var(--text-2); font-size: 0.9rem; overflow-wrap: anywhere; }
+.lp-acts { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+.lp-acts .btn { text-decoration: none; }
