@@ -1150,13 +1150,13 @@ import { mdEdit, mdIndent } from './md-edit.js';
         <button class="btn" id="ts-move-go">Перенести</button></div>` : ''}
       <details class="hist"><summary>История версий</summary><div id="ts-hist">${histHtml(doc, id)}</div></details>
       <div class="sheet-foot">
-        <button class="btn danger" id="ts-del">${icon('trash', 16)} Удалить задачу</button>
+        <button class="btn danger" id="ts-del">${icon('trash', 16)} Удалить задачу</button>
         ${t.done ? '' : `<button class="btn ${t.plan ? 'on' : ''}" id="ts-plan" aria-pressed="${!!t.plan}">${t.plan ? 'В плане на сегодня' : 'На сегодня'}</button>`}
         <span class="grow"></span>
         <button class="btn primary" data-close>Готово</button>
       </div>
       <div class="panel-art" aria-hidden="true"></div>`,
-    (sh) => {
+    (sh) => {
       const tmv = $('#ts-move-go', sh);
       if (tmv) tmv.addEventListener('click', () => { if (moveTasksTo([t.id], $('#ts-move', sh).value)) closeSheet(); });
       const planBtn = $('#ts-plan', sh);
@@ -1753,7 +1753,7 @@ import { mdEdit, mdIndent } from './md-edit.js';
       <h3>Экспорт работы</h3>
       <p class="hint">Текущая работа в файл .md: задачи по спискам и заметки.</p>
       <div class="sheet-foot"><button class="btn" id="md-space">Скачать работу в .md</button></div>`,
-    (sh) => {
+    (sh) => {
       $('#open-trash', sh).addEventListener('click', () => { closeSheet(); view = 'trash'; query = ''; $('#search').value = ''; render(); });
       $('#remind-on', sh).addEventListener('change', async (e) => {
         MS.cfg.remind = e.target.checked; S.saveCfg();
