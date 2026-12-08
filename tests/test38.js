@@ -35,6 +35,14 @@ const check = (n, ok, x = '') => res.push((ok ? 'PASS  ' : 'FAIL  ') + n + '  ' 
   });
   check('свёрнуто: «Задачи», «План дня», «Доска», «Заметки», «Календарь», «Ещё»', s1.shown.join() === 'Задачи,План дня,Доска,Заметки,Календарь,Ещё' && s1.more === 'false', JSON.stringify(s1.shown));
   check('«Настройки» на экране даже с 8 закреплёнными', s1.setBottom <= s1.vh, JSON.stringify(s1));
+  // Подложка у низа панели — только когда панель листается: иначе на стеклянной панели был тёмный прямоугольник.
+  const fb = async () => page.evaluate(() => { const s = document.querySelector('.sidebar'); return { over: s.scrollHeight > s.clientHeight + 1, cls: s.classList.contains('is-over'), bg: getComputedStyle(document.querySelector('#foot')).backgroundColor }; });
+  await page.setViewport({ width: 1366, height: 1400 }); await sleep(250);
+  const fb1 = await fb();
+  await page.setViewport({ width: 1366, height: 520 }); await sleep(250);
+  const fb2 = await fb();
+  await page.setViewport({ width: 1366, height: 768 }); await sleep(250);
+  check('низ панели без подложки, пока панель не листается; с подложкой — когда листается', !fb1.over && !fb1.cls && /rgba\(0, 0, 0, 0\)|transparent/.test(fb1.bg) && fb2.over && fb2.cls && !/rgba\(0, 0, 0, 0\)/.test(fb2.bg), JSON.stringify({ fb1, fb2 }));
   await page.click('[data-act="more-views"]'); await sleep(200);
   const s2 = await page.evaluate(() => ({ shown: [...document.querySelectorAll('#views .view')].filter((b) => b.getBoundingClientRect().height > 0).map((b) => b.textContent.trim()), cfg: MS.cfg.sideMore, exp: document.querySelector('[data-act="more-views"]').getAttribute('aria-expanded'), ctx: !document.querySelector('#ctx') || document.querySelector('#ctx').hidden }));
   check('«Ещё» раскрывает группу на месте, без меню; запоминается', s2.shown.join() === 'Задачи,План дня,Доска,Заметки,Календарь,Ещё,Коллекции,Расходы,Теги,Итоги,Корзина' && s2.cfg === true && s2.exp === 'true' && s2.ctx, JSON.stringify(s2));
@@ -61,6 +69,14 @@ const check = (n, ok, x = '') => res.push((ok ? 'PASS  ' : 'FAIL  ') + n + '  ' 
   }));
   check('четыре вкладки, открыта «Вид»', g1.tabs === 'Вид*,Синхронизация,Данные и копии,Дополнительно' && g1.panes === 'stp-view', JSON.stringify(g1));
   check('разделы по вкладкам: тема, GitHub, копия, учёт времени', g1.theme && g1.gh && g1.exp && g1.tm, JSON.stringify(g1));
+  // Вкладки не уезжают за край: в одну строку, а в узком окне — два ряда, все видны без прокрутки вбок.
+  const tabsFit = () => page.evaluate(() => { const t = document.querySelector('.set-tabs'), r = t.getBoundingClientRect(); const b = [...t.querySelectorAll('button')].map((x) => x.getBoundingClientRect()); return { inside: b.every((x) => x.left >= r.left - 0.5 && x.right <= r.right + 0.5), rows: new Set(b.map((x) => Math.round(x.top))).size, scroll: t.scrollWidth - t.clientWidth }; });
+  const tf1 = await tabsFit();
+  await page.evaluate(() => { document.querySelector('#sheet').style.width = '360px'; }); await sleep(250);
+  const tf2 = await tabsFit();
+  await page.evaluate(() => { document.querySelector('#sheet').style.width = ''; }); await sleep(250);
+  const tf3 = await tabsFit();
+  check('вкладки настроек: одна строка; узкое окно — два ряда; все видны', tf1.inside && tf1.rows === 1 && tf1.scroll <= 1 && tf2.inside && tf2.rows === 2 && tf2.scroll <= 1 && tf3.rows === 1, JSON.stringify({ tf1, tf2, tf3 }));
   await page.click('[data-set-tab="data"]'); await sleep(100);
   check('вкладка «Данные и копии»: видна, остальные скрыты', await page.evaluate(() => [...document.querySelectorAll('.set-pane')].filter((p) => !p.hidden).map((p) => p.id).join() === 'stp-data' && document.querySelector('#exp').offsetHeight > 0));
   await page.focus('[data-set-tab="data"]'); await page.keyboard.press('ArrowRight'); await sleep(100);

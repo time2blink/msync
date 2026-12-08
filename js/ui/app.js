@@ -215,6 +215,12 @@ import { makeFields } from './fields.js';
       ${MS.vault ? `<button class="foot-btn" data-act="lock" title="Заблокировать сейф">${icon('lock', 18)}<span class="foot-label">Заблокировать сейф</span></button>` : ''}
       ${hidden('timer') && !MS.time.running() ? '' : `<button class="foot-btn timer-btn ${MS.time.running() ? 'on' : ''}" data-act="timer" title="Учёт времени по работе">${icon('cal', 18)}<span class="foot-label">${MS.time.running() ? 'Идёт учёт времени · стоп' : 'Учёт времени: старт'}</span></button>`}
       <button class="foot-btn" data-act="settings" title="Настройки">${icon('gear', 18)}<span class="foot-label">Настройки</span></button>`;
+    sideFit();
+  }
+  // Панель листается (много спейсов, «Ещё» раскрыт, низкое окно) — низу панели нужна подложка (см. styles.css).
+  function sideFit() {
+    const s = $('.sidebar');
+    s.classList.toggle('is-over', s.scrollHeight > s.clientHeight + 1);
   }
 
   function renderMain() {
@@ -4113,6 +4119,19 @@ import { makeFields } from './fields.js';
         e.preventDefault();
         showTab(ids[(to + ids.length) % ids.length], true);
       });
+      // Не влезают в строку (узкое окно, крупный шрифт темы) — два ряда по две, все видны сразу, без прокрутки вбок.
+      const fitTabs = () => {
+        tabs.classList.remove('two-rows');
+        tabs.classList.toggle('two-rows', tabs.scrollWidth > tabs.clientWidth + 1);
+      };
+      fitTabs();
+      let tabsW = tabs.clientWidth;
+      new ResizeObserver(() => {
+        if (tabs.clientWidth === tabsW) return; // высота меняется от самого переключения рядов — это не повод
+        tabsW = tabs.clientWidth;
+        requestAnimationFrame(fitTabs);
+      }).observe(tabs);
+      if (document.fonts) document.fonts.ready.then(fitTabs);
       $('#open-trash', sh).addEventListener('click', () => { closeSheet(); view = 'trash'; query = ''; $('#search').value = ''; render(); });
       bindFilesSettings(sh);
       bindSharedSettings(sh);
@@ -4544,6 +4563,8 @@ import { makeFields } from './fields.js';
     window.addEventListener('blur', () => closeCtx(false));
     window.addEventListener('resize', () => closeCtx(false));
     window.addEventListener('resize', cornerArt, { passive: true });
+    window.addEventListener('resize', sideFit, { passive: true });
+    if (document.fonts) document.fonts.ready.then(sideFit);
     $('.main').addEventListener('scroll', cornerArt, { passive: true });
     // Список меняет размер и после отрисовки (тема сужает колонку, подгружаются обложки, переносятся строки):
     // перепроверяем картинку в углу при каждом изменении размера содержимого.

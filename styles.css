@@ -2030,7 +2030,10 @@ button.chip { cursor: pointer; }
   /* Быстрый доступ сжимается первым и листается внутри себя; если и так не влезло — низ панели прилипает к краю. */
   .quick:not(:empty) { flex: 0 1 auto; min-height: 4.6rem; overflow-y: auto; scrollbar-width: thin; }
   .quick-item { flex: none; }
-  .side-foot { position: sticky; bottom: -1rem; z-index: 1; margin-bottom: -1rem; padding: 0.4rem 0 1rem; background: inherit; }
+  .side-foot { position: sticky; bottom: -1rem; z-index: 1; margin-bottom: -1rem; padding: 0.4rem 0 1rem; }
+  /* Подложка — только когда панель правда листается и список уходит под низ. Иначе её не видно,
+     а на стеклянной панели («Оушен-драйв») она легла бы вторым слоем — тёмный прямоугольник. */
+  .sidebar.is-over .side-foot { background: inherit; }
 }
 
 /* «Где остановился»: пока пусто — тонкая строка с рамкой, не большой цветной блок. */
@@ -2090,10 +2093,12 @@ button.chip { cursor: pointer; }
   .task:not(.is-pinned) > .pin { display: none; }
 }
 
-/* Настройки по вкладкам: полоса вкладок во всю ширину окна (на узком экране листается вбок). */
+/* Настройки по вкладкам: полоса вкладок во всю ширину окна. */
 .seg.set-tabs { display: flex; flex: none; overflow-x: auto; scrollbar-width: none; }
-.seg.set-tabs button { flex: 1 0 auto; white-space: nowrap; }
+.seg.set-tabs button { flex: 1 0 auto; padding-inline: 0.6rem; justify-content: center; text-align: center; white-space: nowrap; }
 .set-pane { display: flex; flex-direction: column; gap: var(--sheet-gap, 0.85rem); }
 .set-pane > h3:first-child { margin-top: 0.2rem; }
 /* Телефон: четыре вкладки не помещаются в строку — два ряда по две, все видны сразу. */
+/* Не влезают в строку (узкое окно, крупный шрифт темы) — два ряда по две, все видны сразу: класс ставит app.js. */
+.seg.set-tabs.two-rows { display: grid; grid-template-columns: 1fr 1fr; overflow: visible; }
 @media (max-width: 560px) { .seg.set-tabs { display: grid; grid-template-columns: 1fr 1fr; } }
