@@ -67,9 +67,21 @@ function sanitize(doc, expectId) {
       if (rel.length) it.rel = rel; else delete it.rel;
     }
     if ('fields' in it) { const f = cleanFields(it.fields); if (f) it.fields = f; else delete it.fields; }
+    // Файлы (этап 10): имя и тип попадают в страницу, ключ — в расшифровку.
+    if ('files' in it) { const f = cleanFiles(it.files); if (f.length) it.files = f; else delete it.files; }
   }
   if ('hist' in doc) doc.hist = sanitizeHist(doc.hist);
   return doc;
+}
+// Файлы записи (этап 10, js/core/files.js): { id, name, size, type, k: ключ AES в base64, s: 'gh' | 's3', at }.
+const B64K = /^[A-Za-z0-9+/]{43}=$/;
+const fileName = (n) => String(n || 'файл').replace(/[\u0000-\u001f\u007f/\\]/g, '_').trim().slice(0, 200) || 'файл';
+const fileType = (t) => (/^[\w.+-]{1,60}\/[\w.+-]{1,100}$/.test(String(t || '')) ? String(t).toLowerCase() : '');
+function cleanFiles(list) {
+  if (!Array.isArray(list)) return [];
+  return list.filter((f) => isObj(f) && ID.test(String(f.id)) && B64K.test(String(f.k)) && (f.s === 'gh' || f.s === 's3'))
+    .slice(0, 50)
+    .map((f) => ({ id: f.id, name: fileName(f.name), size: Math.max(0, Math.min(num(f.size), 100 * 1024 * 1024)), type: fileType(f.type), k: f.k, s: f.s, at: num(f.at) }));
 }
 // Значения полей своего типа: только строки, числа, флажки и списки строк, с ограничением длины.
 function cleanFields(f) {
@@ -317,6 +329,9 @@ const store = {
     if (MS.onChange) MS.onChange(id);
   },
 
+  cleanFiles,
+  fileName,
+  fileType,
   saveCfg() { write(LS.cfg, MS.cfg); },
   saveMeta() { write(LS.meta, MS.meta); },
   saveData() { write(LS.data, MS.data); },

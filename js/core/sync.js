@@ -195,6 +195,18 @@ import './history.js';
     const r = await readContent(path);
     return r ? MS.unb64(r.content) : null;
   }
+  // Удалить файл (этап 10, файлы у записей). sha берём ответом «object»: он приходит и у файлов больше 1 МБ.
+  async function delBinary(path) {
+    const r = await api(path, {}, 'application/vnd.github.object+json');
+    if (!r || typeof r.sha !== 'string') return false;
+    await api(path, { method: 'DELETE', body: JSON.stringify({ message: 'MSync: удалить ' + path, sha: r.sha }) });
+    return true;
+  }
+  // Файлы папки: [{ key: 'папка/имя', size }]. Нет папки — пустой список.
+  async function listDir(dir) {
+    const list = await api(dir);
+    return Array.isArray(list) ? list.filter((f) => f.type === 'file').map((f) => ({ key: dir + '/' + f.name, size: f.size || 0 })) : [];
+  }
 
   // История спейса: файл history/<спейс>.json. Сейф пока хранит историю только на этом компьютере.
   async function syncHistory(id) {
@@ -294,5 +306,5 @@ import './history.js';
     return { files: files.sort((a, b) => b.size - a.size), repoKb: repo && Number.isFinite(repo.size) ? repo.size : null };
   }
 
-  MS.sync = { state, configured, now, schedule, putBinary, getBinary, resolveVault, sizes };
+  MS.sync = { state, configured, now, schedule, putBinary, getBinary, delBinary, listDir, resolveVault, sizes };
 

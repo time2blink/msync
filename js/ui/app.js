@@ -15,6 +15,8 @@ import '../core/links.js';
 import '../core/rels.js';
 import '../core/plan.js';
 import '../core/report.js';
+import '../core/s3.js';
+import '../core/files.js';
 import './ripple.js';
 import { mdEdit, mdIndent } from './md-edit.js';
 import { makeFields } from './fields.js';
@@ -77,6 +79,8 @@ import { makeFields } from './fields.js';
     repeat: '<path d="M4 12v-3a3 3 0 0 1 3 -3h13m-3 -3l3 3l-3 3"/><path d="M20 12v3a3 3 0 0 1 -3 3h-13m3 3l-3 -3l3 -3"/>', // repeat
     listview: '<path d="M13 5h8"/><path d="M13 9h5"/><path d="M13 15h8"/><path d="M13 19h5"/><path d="M3 4m0 1a1 1 0 0 1 1 -1h4a1 1 0 0 1 1 1v4a1 1 0 0 1 -1 1h-4a1 1 0 0 1 -1 -1z"/><path d="M3 14m0 1a1 1 0 0 1 1 -1h4a1 1 0 0 1 1 1v4a1 1 0 0 1 -1 1h-4a1 1 0 0 1 -1 -1z"/>', // list-details
     stop: '<path d="M5 5m0 2a2 2 0 0 1 2 -2h10a2 2 0 0 1 2 2v10a2 2 0 0 1 -2 2h-10a2 2 0 0 1 -2 -2z"/>', // player-stop
+    clip: '<path d="M15 7l-6.5 6.5a1.5 1.5 0 0 0 3 3l6.5 -6.5a3 3 0 0 0 -6 -6l-6.5 6.5a4.5 4.5 0 0 0 9 9l6.5 -6.5"/>', // paperclip
+    download: '<path d="M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2 -2v-2"/><path d="M7 11l5 5l5 -5"/><path d="M12 4l0 12"/>', // download
     chart: '<path d="M3 13a1 1 0 0 1 1 -1h4a1 1 0 0 1 1 1v6a1 1 0 0 1 -1 1h-4a1 1 0 0 1 -1 -1z"/><path d="M15 9a1 1 0 0 1 1 -1h4a1 1 0 0 1 1 1v10a1 1 0 0 1 -1 1h-4a1 1 0 0 1 -1 -1z"/><path d="M9 5a1 1 0 0 1 1 -1h4a1 1 0 0 1 1 1v14a1 1 0 0 1 -1 1h-4a1 1 0 0 1 -1 -1z"/><path d="M4 20h14"/>', // chart-bar
     codeblock: '<path d="M14.5 4h2.5a3 3 0 0 1 3 3v10a3 3 0 0 1 -3 3h-10a3 3 0 0 1 -3 -3v-5"/><path d="M6 5l-2 2l2 2"/><path d="M10 9l2 -2l-2 -2"/>', // source-code
   };
@@ -306,6 +310,7 @@ import { makeFields } from './fields.js';
       if (subs.length) meta.push(`<button class="chip chip-btn ${open ? 'open' : ''}" data-act="expand" aria-expanded="${open}" aria-label="${open ? 'Скрыть шаги' : 'Показать шаги'}">${icon('right', 12)}${subs.filter((s) => s.d).length}/${subs.length}</button>`);
       if (t.repeat && !t.done) meta.push(`<span class="chip quiet" title="Повтор">↻ ${esc((F().REPEATS.find(([v]) => v === t.repeat) || [, ''])[1])}</span>`);
       if (t.note && dens !== 'detailed') meta.push(`<span class="chip quiet">заметка</span>`);
+      if (t.files && t.files.length) meta.push(`<span class="chip quiet" title="Файлы">${icon('clip', 12)}${t.files.length}</span>`);
       if (opts.list) meta.push(`<span class="chip quiet">${esc(opts.list)}</span>`);
       if (opts.mins) meta.push(`<span class="chip quiet time" title="Учтено времени">${icon('clock', 12)}${MS.time.fmt(opts.mins)}</span>`);
       if (t.kind && t.fields) fieldChips(t).forEach((x) => meta.push(x));
@@ -2039,7 +2044,7 @@ import { makeFields } from './fields.js';
           <h3>${esc(n.title || 'Без названия')}</h3>
           <p class="${isVault() ? 'veiled' : ''}">${esc(F().mdToText(n.body).slice(0, 240))}</p>
         </button>
-        <footer><span>${ago(n.updatedAt)}</span>
+        <footer><span>${ago(n.updatedAt)}</span>${n.files && n.files.length ? `<span class="n-files" title="Файлы">${icon('clip', 13)}${n.files.length}</span>` : ''}
           <button class="icon-btn ${n.pinned ? 'on' : ''}" data-act="pin-note" aria-label="${n.pinned ? 'Открепить' : 'Закрепить'}">${icon('star', 16)}</button>
         </footer>
       </article>`;
@@ -2066,7 +2071,7 @@ import { makeFields } from './fields.js';
             <h3>${esc(n.title || 'Без названия')}</h3>
             <p class="${isVault() ? 'veiled' : ''}">${esc(F().mdToText(n.body).slice(0, 240))}</p>
           </button>
-          <footer><span>${ago(n.updatedAt)}</span>
+          <footer><span>${ago(n.updatedAt)}</span>${n.files && n.files.length ? `<span class="n-files" title="Файлы">${icon('clip', 13)}${n.files.length}</span>` : ''}
             <button class="icon-btn" data-act="copy-note" aria-label="Скопировать текст" title="Скопировать текст">${icon('copy', 16)}</button>
           </footer>
         </article>`).join('')}</div>`
@@ -2224,6 +2229,201 @@ import { makeFields } from './fields.js';
       items.forEach((t) => { md += `- ${t.title}${lists[t.listId] ? ` (${lists[t.listId]})` : ''}\n`; });
     }
     return md;
+  }
+
+  // ---------- файлы у задач и заметок (этап 10) ----------
+  // Файл шифруется на этом устройстве своим ключом и уходит в выбранное хранилище (GitHub или своё S3).
+  // Открыть во вкладке можно только картинки, PDF и текст; остальное скачивается.
+  const FL$ = () => MS.files;
+  function filesBoxHtml(it, busy) {
+    const list = FL$().listOf(it), k = FL$().kind();
+    const where = k === 's3' ? 'своё хранилище' : 'репозиторий GitHub';
+    const rows = list.map((f) => {
+      const view = FL$().viewable(f);
+      return `<li data-file="${esc(f.id)}">
+          <button type="button" class="file-open" data-file-open title="${view ? 'Открыть во вкладке' : 'Скачать'}">${icon(view ? 'external' : 'download', 15)}<span class="file-name">${esc(f.name)}</span></button>
+          <span class="file-size">${FL$().size(f.size)}</span>
+          ${view ? `<button type="button" class="icon-btn" data-file-save aria-label="Скачать «${esc(f.name)}»" title="Скачать">${icon('download', 15)}</button>` : ''}
+          <button type="button" class="icon-btn" data-file-del aria-label="Убрать «${esc(f.name)}»" title="Убрать">${icon('x', 15)}</button></li>`;
+    }).join('') + busy.map((n) => `<li class="file-busy" aria-live="polite"><span class="file-name">${esc(n)}</span><span class="file-size">шифруется и загружается…</span></li>`).join('');
+    return `<header class="files-head"><h3>Файлы${list.length ? ` <span class="count">${list.length}</span>` : ''}</h3>
+        ${FL$().ready() ? `<label class="btn file-add">${icon('clip', 15)} Прикрепить<input type="file" multiple hidden data-files-input></label>` : ''}</header>
+      ${rows ? `<ul class="file-list">${rows}</ul>` : `<p class="hint files-hint">${FL$().ready()
+        ? `Перетащите файлы сюда или нажмите «Прикрепить». Файл шифруется на этом устройстве и уходит в ${where}, до ${FL$().MAX[k] / 1048576} МБ.`
+        : 'Для файлов нужна синхронизация с GitHub или своё хранилище: Настройки → «Файлы».'}</p>`}`;
+  }
+  // get — свежая запись, own — объект открытого окна: его сохранение не должно стереть новые файлы.
+  function bindFilesBox(box, get, own) {
+    if (!box) return;
+    const docId = MS.cfg.space, id = get().id, busy = [];
+    const D = () => S.doc(docId);
+    const syncOwn = () => { const it = D().items[id]; if (own && it && it !== own) { if (it.files) own.files = it.files; else delete own.files; } };
+    const paint = () => { const it = D().items[id] || get(); box.innerHTML = filesBoxHtml(it, busy); };
+    paint();
+    const upload = async (list) => {
+      let n = 0;
+      for (const f of list) {
+        busy.push(f.name); paint();
+        try { await FL$().attach(D(), id, f); n++; syncOwn(); } catch (e) { toast(e.message || 'Не удалось прикрепить файл'); }
+        busy.splice(busy.indexOf(f.name), 1);
+        if (box.isConnected) paint();
+        panelLive();
+      }
+      if (n) toast(n === 1 ? 'Файл прикреплён' : `Прикреплено файлов: ${n}`);
+    };
+    box.addEventListener('change', (e) => {
+      const i = e.target.closest('[data-files-input]');
+      if (!i) return;
+      const l = [...i.files];
+      i.value = '';
+      if (l.length) upload(l);
+    });
+    const hasFiles = (e) => e.dataTransfer && [...(e.dataTransfer.types || [])].includes('Files');
+    box.addEventListener('dragover', (e) => { if (hasFiles(e) && FL$().ready()) { e.preventDefault(); box.classList.add('drop'); } });
+    box.addEventListener('dragleave', (e) => { if (!box.contains(e.relatedTarget)) box.classList.remove('drop'); });
+    box.addEventListener('drop', (e) => {
+      box.classList.remove('drop');
+      if (!hasFiles(e) || !e.dataTransfer.files.length || !FL$().ready()) return;
+      e.preventDefault();
+      upload([...e.dataTransfer.files]);
+    });
+    box.addEventListener('click', async (e) => {
+      const li = e.target.closest('li[data-file]');
+      if (!li) return;
+      const f = FL$().listOf(D().items[id]).find((x) => x.id === li.dataset.file);
+      if (!f) return;
+      if (e.target.closest('[data-file-del]')) {
+        const ent = FL$().detach(D(), id, f.id);
+        if (!ent) return;
+        syncOwn(); paint(); panelLive();
+        const b = $('.file-add', box);
+        if (b) b.focus();
+        let undone = false;
+        toast(`Файл «${clip(f.name)}» убран`, () => { undone = true; FL$().reattach(D(), id, ent); syncOwn(); if (box.isConnected) paint(); panelLive(); });
+        // Из хранилища файл удаляется, когда отменить уже нельзя (и если на него не ссылается другая запись).
+        setTimeout(() => { if (!undone) FL$().purge(ent).catch(() => {}); }, 7000);
+        return;
+      }
+      const openIt = e.target.closest('[data-file-open]'), saveIt = e.target.closest('[data-file-save]');
+      if (!openIt && !saveIt) return;
+      const asTab = !!openIt && FL$().viewable(f);
+      // Вкладку открываем сразу по нажатию: после ожидания браузер счёл бы её всплывающим окном.
+      const win = asTab ? window.open('', '_blank') : null;
+      li.classList.add('loading');
+      try {
+        const bytes = await FL$().bytes(f);
+        const url = URL.createObjectURL(new Blob([bytes], { type: asTab ? f.type : 'application/octet-stream' }));
+        if (win) win.location.href = url;
+        else { const a = document.createElement('a'); a.href = url; a.download = f.name; a.click(); }
+        setTimeout(() => URL.revokeObjectURL(url), 60000);
+      } catch (err) {
+        if (win) win.close();
+        toast(err.message || 'Не удалось открыть файл');
+      } finally { li.classList.remove('loading'); }
+    });
+  }
+
+  // Настройки → «Файлы»: где хранить, своё хранилище с проверкой, уборка ненужных файлов.
+  function filesSettingsHtml() {
+    const c = MS.cfg.files || {}, s3 = c.s3 || {}, k = FL$().kind(), wantS3 = c.store === 's3';
+    const cors = JSON.stringify([{ AllowedOrigins: [location.origin], AllowedMethods: ['GET', 'PUT', 'DELETE'], AllowedHeaders: ['*'], MaxAgeSeconds: 3600 }], null, 2);
+    return `
+      <h3>Файлы</h3>
+      <p class="hint">Файлы у задач и заметок шифруются на этом устройстве своим ключом: хранилище видит только шифр. В GitHub — до 20 МБ на файл, и удалённые файлы остаются в истории репозитория. Своё хранилище — до 100 МБ: Cloudflare R2, Backblaze B2, Wasabi, Tigris или Storj. Ключи хранилища хранятся в этом браузере, как токен GitHub.</p>
+      <div class="seg size-seg" id="fs-seg" role="group" aria-label="Где хранить новые файлы">
+        <button type="button" class="${k === 'gh' && !wantS3 ? 'on' : ''}" data-fs-set="gh" aria-pressed="${k === 'gh' && !wantS3}">GitHub</button>
+        <button type="button" class="${k === 's3' || wantS3 ? 'on' : ''}" data-fs-set="s3" aria-pressed="${k === 's3' || wantS3}">Своё хранилище</button>
+      </div>
+      <form id="s3-form" ${k === 's3' || wantS3 ? '' : 'hidden'}>
+        <label>Адрес хранилища<input name="endpoint" value="${esc(s3.endpoint || '')}" placeholder="https://<аккаунт>.r2.cloudflarestorage.com" inputmode="url" autocomplete="off" spellcheck="false"></label>
+        <label>Бакет<input name="bucket" value="${esc(s3.bucket || '')}" placeholder="msync-files" autocomplete="off" spellcheck="false"></label>
+        <label>Регион<input name="region" value="${esc(s3.region || '')}" placeholder="Подставится сам для R2, B2, Wasabi, Tigris, Storj" autocomplete="off" spellcheck="false"></label>
+        <label>Access Key ID<input name="keyId" value="${esc(s3.keyId || '')}" autocomplete="off" spellcheck="false"></label>
+        <label>Secret Access Key<input name="secret" type="password" value="${esc(s3.secret || '')}" autocomplete="off"></label>
+        <details class="s3-cors"><summary>Правило CORS для бакета</summary>
+          <p class="hint">Без него браузер не пустит MSync к бакету. Вставьте в настройках CORS бакета:</p>
+          <pre class="cors-json">${esc(cors)}</pre>
+          <button type="button" class="btn" id="s3-cors-copy">${icon('copy', 15)} Скопировать</button></details>
+        <div class="sheet-foot"><button class="btn primary">Проверить и сохранить</button>
+          ${FL$().s3cfg() ? '<button type="button" class="btn" id="s3-off">Забыть хранилище</button>' : ''}</div>
+        <p class="hint s3-status" id="s3-status" role="status"></p>
+      </form>
+      <div class="sheet-foot"><button type="button" class="btn" id="fs-orphans">Найти ненужные файлы</button></div>
+      <div id="fs-orphans-list" role="status"></div>`;
+  }
+  function bindFilesSettings(sh) {
+    const seg = $('#fs-seg', sh), form = $('#s3-form', sh), status = $('#s3-status', sh);
+    if (!seg) return;
+    const setSeg = (v) => $$('[data-fs-set]', seg).forEach((b) => { const on = b.dataset.fsSet === v; b.classList.toggle('on', on); b.setAttribute('aria-pressed', String(on)); });
+    seg.addEventListener('click', (e) => {
+      const b = e.target.closest('[data-fs-set]');
+      if (!b) return;
+      const v = b.dataset.fsSet;
+      MS.cfg.files = { ...(MS.cfg.files || {}), store: v };
+      S.saveCfg();
+      setSeg(v);
+      form.hidden = v !== 's3';
+      if (v === 's3' && !FL$().s3cfg()) { status.textContent = 'Заполните поля и нажмите «Проверить и сохранить». Пока хранилище не проверено, файлы идут в GitHub.'; form.elements.endpoint.focus(); }
+      else if (v === 's3') status.textContent = 'Новые файлы пойдут в своё хранилище.';
+      else status.textContent = '';
+      if (v === 'gh') toast('Новые файлы пойдут в GitHub. Старые остаются там, где лежат');
+    });
+    form.elements.endpoint.addEventListener('change', (e) => {
+      const r = MS.s3.guessRegion(e.target.value.trim());
+      if (r && !form.elements.region.value.trim()) form.elements.region.value = r;
+    });
+    form.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const f = form.elements;
+      const cfg = { endpoint: f.endpoint.value.trim().replace(/\/+$/, ''), bucket: f.bucket.value.trim(), region: f.region.value.trim(), keyId: f.keyId.value.trim(), secret: f.secret.value.trim() };
+      if (!cfg.region) cfg.region = MS.s3.guessRegion(cfg.endpoint) || 'auto';
+      const bad = MS.s3.checkEndpoint(cfg.endpoint) || (!/^[a-z0-9][a-z0-9.-]{1,61}[a-z0-9]$/.test(cfg.bucket) ? 'Название бакета: строчные латинские буквы, цифры, точки и дефисы' : '')
+        || (!cfg.keyId || !cfg.secret ? 'Нужны оба ключа: Access Key ID и Secret Access Key' : '');
+      if (bad) { status.textContent = bad; return; }
+      status.textContent = 'Проверяю: кладу, читаю и удаляю маленький файл…';
+      const btn = $('.btn.primary', form);
+      btn.disabled = true;
+      try {
+        await FL$().test(cfg);
+        MS.cfg.files = { store: 's3', s3: cfg };
+        S.saveCfg();
+        f.region.value = cfg.region;
+        status.textContent = 'Готово: хранилище отвечает. Новые файлы пойдут туда.';
+        setSeg('s3');
+      } catch (err) {
+        status.textContent = err.message || 'Хранилище не ответило';
+      } finally { btn.disabled = false; }
+    });
+    const off = $('#s3-off', sh);
+    if (off) off.addEventListener('click', () => {
+      if (!confirm('Забыть ключи хранилища на этом устройстве? Файлы в нём останутся, но открыть их здесь будет нельзя, пока не введёте ключи снова.')) return;
+      MS.cfg.files = { store: 'gh' };
+      S.saveCfg();
+      settingsSheet();
+    });
+    const copy = $('#s3-cors-copy', sh);
+    if (copy) copy.addEventListener('click', () => copyText($('.cors-json', sh).textContent));
+    $('#fs-orphans', sh).addEventListener('click', async (e) => {
+      const out = $('#fs-orphans-list', sh), b = e.currentTarget;
+      b.disabled = true;
+      out.innerHTML = '<p class="hint">Смотрю хранилища…</p>';
+      try {
+        const list = await FL$().orphans();
+        const total = list.reduce((a, x) => a + x.size, 0);
+        out.innerHTML = list.length
+          ? `<p class="hint">Файлов без записи: ${list.length}, ${FL$().size(total)}. Это файлы удалённых записей и прерванных загрузок.</p>
+            <div class="sheet-foot"><button type="button" class="btn danger" id="fs-orphans-del">Удалить их</button></div>`
+          : '<p class="hint">Ненужных файлов нет.</p>';
+        const del = $('#fs-orphans-del', out);
+        if (del) del.addEventListener('click', async () => {
+          if (!confirm(`Удалить ${list.length} ${plural(list.length, 'файл', 'файла', 'файлов')} из хранилища? Вернуть будет нельзя.`)) return;
+          del.disabled = true;
+          try { const n = await FL$().removeOrphans(list); out.innerHTML = `<p class="hint">Удалено файлов: ${n}.</p>`; } catch (err) { out.innerHTML = `<p class="hint">${esc(err.message)}</p>`; }
+        });
+      } catch (err) {
+        out.innerHTML = `<p class="hint">${esc(err.message || 'Хранилище не ответило')}</p>`;
+      } finally { b.disabled = false; }
+    });
   }
 
   // ---------- итоги года (этап 9) ----------
@@ -2831,6 +3031,7 @@ import { makeFields } from './fields.js';
       <textarea id="ts-note" rows="4" placeholder="Заметка к задаче">${esc(t.note || '')}</textarea>
       ${F().linksOf(t.note).length ? `<div class="links">${F().linksOf(t.note).map((l) => `<a href="${esc(l)}" target="_blank" rel="noopener">${esc(l)}</a>`).join(' ')}</div>` : ''}
       <section class="rels" id="ts-rels" aria-label="Связи"></section>
+      <section class="files" id="ts-files" aria-label="Файлы"></section>
       ${!isVault() && (!hidden('timer') || MS.time.minutesByTask(doc)[t.id]) ? `<div class="ts-timebox" id="ts-timebox">${taskTimeHtml(doc, t)}</div>` : ''}
       ${moveTargets().length ? `<div class="move-row"><label>Перенести в<select id="ts-move">${moveTargets().map(([sid, name]) => `<option value="${esc(sid)}">${esc(name)}</option>`).join('')}</select></label>
         <button class="btn" id="ts-move-go">Перенести</button></div>` : ''}
@@ -2847,6 +3048,7 @@ import { makeFields } from './fields.js';
 
 
       bindRelBox($('#ts-rels', sh), () => cur().items[id] || t);
+      bindFilesBox($('#ts-files', sh), () => cur().items[id] || t, t);
       const tbox = $('#ts-timebox', sh);
       if (tbox) {
         const paintTT = () => { tbox.innerHTML = taskTimeHtml(cur(), t); };
@@ -3035,6 +3237,7 @@ import { makeFields } from './fields.js';
       <div class="md-view" id="ns-view" ${startRead ? '' : 'hidden'}></div>
       ${fresh ? '' : `<div class="backlinks" id="ns-back">${backlinksHtml(doc, n)}</div>`}
       ${fresh ? '' : '<section class="rels" id="ns-rels" aria-label="Связи"></section>'}
+      ${fresh ? '' : '<section class="files" id="ns-files" aria-label="Файлы"></section>'}
       ${fresh || !moveOpts ? '' : `<div class="move-row"><label>Перенести в<select id="ns-move">${moveOpts}</select></label>
         <button class="btn" id="ns-move-go">Перенести</button></div>`}
       <details class="hist"><summary>История версий</summary><div id="ns-hist">${fresh ? '' : histHtml(doc, n.id)}</div></details>
@@ -3051,6 +3254,7 @@ import { makeFields } from './fields.js';
     (sh) => {
       $('#ns-wide', sh).addEventListener('click', () => setNoteWide(!noteWide()));
       if (!fresh) bindRelBox($('#ns-rels', sh), () => cur().items[n.id] || n);
+      if (!fresh) bindFilesBox($('#ns-files', sh), () => cur().items[n.id] || n, n);
       const nk = $('#ns-kind', sh);
       if (nk) nk.addEventListener('change', (e) => {
         if (e.target.value) n.kind = e.target.value; else delete n.kind;
@@ -3498,6 +3702,7 @@ import { makeFields } from './fields.js';
         <div class="sheet-foot"><button class="btn primary">Сохранить и синхронизировать</button>
           ${gh.token ? '<button type="button" class="btn" id="gh-off">Отключить</button>' : ''}</div>
       </form>
+      ${filesSettingsHtml()}
       <h3>Общие ссылки</h3>
       <p class="hint">Заметки, которыми вы поделились. Просроченные удаляются сами. Ссылки идут через сервер ссылок, если он подключён (файл share.json в репозитории данных), иначе через gist — тогда токену нужно право Gists: Read and write.</p>
       <div id="shares"><button type="button" class="btn" id="shares-load">Показать мои ссылки</button></div>
@@ -3539,6 +3744,7 @@ import { makeFields } from './fields.js';
 
 
       $('#open-trash', sh).addEventListener('click', () => { closeSheet(); view = 'trash'; query = ''; $('#search').value = ''; render(); });
+      bindFilesSettings(sh);
       $('#remind-on', sh).addEventListener('change', async (e) => {
         MS.cfg.remind = e.target.checked; S.saveCfg();
         if (!e.target.checked) return;
@@ -4456,7 +4662,10 @@ import { makeFields } from './fields.js';
           const id = act.closest('[data-trash]').dataset.trash;
           if (a === 'trash-back') { F().restoreFromTrash(doc, id); render(); toast('Возвращено'); return; }
           if (!confirm('Удалить навсегда? Вернуть будет нельзя.')) return;
-          F().forget(doc, id); render(); return;
+          const gone = MS.files.listOf(doc.items[id]);
+          F().forget(doc, id); render();
+          gone.forEach((f) => MS.files.purge(f).catch(() => {})); // файлы записи — из хранилища тоже
+          return;
         }
         if (a === 'trash-empty') {
           const all = F().trashOf(doc);
