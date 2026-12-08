@@ -9,6 +9,7 @@ import '../core/images.js';
 import '../core/time.js';
 import '../core/schema.js';
 import '../core/money.js';
+import '../core/secrets.js';
 import '../core/share.js';
 import './ripple.js';
 import { mdEdit, mdIndent } from './md-edit.js';
@@ -67,6 +68,7 @@ import { makeFields } from './fields.js';
     up: '<path d="M6 15l6 -6l6 6"/>', // chevron-up
     down: '<path d="M6 9l6 6l6 -6"/>', // chevron-down
     table: '<path d="M3 5a2 2 0 0 1 2 -2h14a2 2 0 0 1 2 2v14a2 2 0 0 1 -2 2h-14a2 2 0 0 1 -2 -2v-14z"/><path d="M3 10h18"/><path d="M10 3v18"/>', // table
+    key: '<path d="M16.555 3.843l3.602 3.602a2.877 2.877 0 0 1 0 4.069l-2.643 2.643a2.877 2.877 0 0 1 -4.069 0l-.301 -.301l-6.558 6.558a2 2 0 0 1 -1.239 .578l-.175 .008h-1.172a1 1 0 0 1 -.993 -.883l-.007 -.117v-1.172a2 2 0 0 1 .467 -1.284l.119 -.13l.414 -.414h2v-2h2v-2l2.144 -2.144l-.301 -.301a2.877 2.877 0 0 1 0 -4.069l2.643 -2.643a2.877 2.877 0 0 1 4.069 0z"/><path d="M15 9h.01"/>', // key
     wallet: '<path d="M17 8v-3a1 1 0 0 0 -1 -1h-10a2 2 0 0 0 0 4h12a1 1 0 0 1 1 1v3m0 4v3a1 1 0 0 1 -1 1h-12a2 2 0 0 1 -2 -2v-12"/><path d="M20 12v4h-4a2 2 0 0 1 0 -4h4"/>', // wallet
     repeat: '<path d="M4 12v-3a3 3 0 0 1 3 -3h13m-3 -3l3 3l-3 3"/><path d="M20 12v3a3 3 0 0 1 -3 3h-13m3 3l-3 -3l3 -3"/>', // repeat
     listview: '<path d="M13 5h8"/><path d="M13 9h5"/><path d="M13 15h8"/><path d="M13 19h5"/><path d="M3 4m0 1a1 1 0 0 1 1 -1h4a1 1 0 0 1 1 1v4a1 1 0 0 1 -1 1h-4a1 1 0 0 1 -1 -1z"/><path d="M3 14m0 1a1 1 0 0 1 1 -1h4a1 1 0 0 1 1 1v4a1 1 0 0 1 -1 1h-4a1 1 0 0 1 -1 -1z"/>', // list-details
@@ -695,14 +697,38 @@ import { makeFields } from './fields.js';
   // Вид коллекции — на этом устройстве: карточки, таблица или доска, сортировка, поле доски.
   const collCfg = (id) => ({ mode: 'table', sort: '', dir: 1, by: '', ...(((MS.cfg.collView || {})[id]) || {}) });
   function setCollCfg(id, patch) { MS.cfg.collView = { ...(MS.cfg.collView || {}), [id]: { ...collCfg(id), ...patch } }; S.saveCfg(); }
-  const collType = () => { const all = X().types(); return all.find((t) => t.id === MS.cfg.collType) || all[0] || null; };
+  // Типы «только в сейфе» в обычных спейсах не показываются; в сейфе они идут первыми (этап 6).
+  const myTypes = (o = {}) => X().types({ ...o, vault: isVault() });
+  const tplList = () => (isVault() ? [...X().VAULT_TEMPLATES, ...X().TYPE_TEMPLATES] : X().TYPE_TEMPLATES);
+  const collType = () => { const all = myTypes(); return all.find((t) => t.id === MS.cfg.collType) || all[0] || null; };
   const selectDefs = (ty) => ty.defs.filter((d) => d.kind === 'select' && (d.options || []).length);
   const boardDef = (ty, c) => { const sd = selectDefs(ty); return sd.find((d) => d.key === c.by) || sd[0] || null; };
   // Записи для полей-связей: задачи, заметки и записи этого спейса.
   const relOpts = (doc, skip) => Object.values(doc.items)
     .filter((it) => !it.deleted && (it.type === 'task' || it.type === 'note' || it.type === 'record') && it.id !== skip)
     .map((it) => [it.id, X().titleIn(doc, it.id)]).sort((a, b) => a[1].localeCompare(b[1], 'ru')).slice(0, 500);
-  const fctx = (doc, skip) => ({ vault: isVault(), rels: relOpts(doc, skip), lookup: (id) => X().titleIn(doc, id) });
+  const fctx = (doc, skip) => ({ vault: isVault(), rels: relOpts(doc, skip), lookup: (id) => X().titleIn(doc, id), suggest: suggester(doc), today: today() });
+  // Подсказки при наборе (этап 6): прошлые значения этого поля в спейсе, у почты — все адреса из полей-почт.
+  // Свежие первыми, не больше 12. Секреты не предлагаются: у них нет подсказок вовсе.
+  function suggester(doc) {
+    const cache = new Map();
+    return (d) => {
+      if (cache.has(d.key)) return cache.get(d.key);
+      const seen = new Map();
+      const keys = new Set([d.key]);
+      if (d.kind === 'email') for (const t of X().types({ all: true })) for (const x of t.defs) if (x.kind === 'email') keys.add(x.key);
+      for (const it of Object.values(doc.items)) {
+        if (it.deleted || !it.fields) continue;
+        for (const k of keys) {
+          const v = it.fields[k];
+          if (typeof v === 'string' && v.trim() && v.length <= 200) seen.set(v, Math.max(seen.get(v) || 0, it.updatedAt || 0));
+        }
+      }
+      const out = [...seen.entries()].sort((a, b) => b[1] - a[1]).map(([v]) => v).slice(0, 12);
+      cache.set(d.key, out);
+      return out;
+    };
+  }
   const itemTitle = (it) => it.title || (it.body ? F().mdToText(it.body).slice(0, 80) : '') || 'Без названия';
   const typedEverywhere = (id) => [...S.spaces(), ...(MS.vault && S.doc(MS.VAULT) ? [S.doc(MS.VAULT)] : [])]
     .flatMap((d) => Object.values(d.items).filter((it) => !it.deleted && it.kind === id));
@@ -749,11 +775,11 @@ import { makeFields } from './fields.js';
   }
 
   function collView(doc) {
-    const all = X().types();
+    const all = myTypes();
     if (!all.length) {
       return `<div class="coll-empty">
-        <p class="empty">Коллекция — записи одного типа со своими полями: контакты, книги, клиенты. Своего типа бывают и задачи с заметками: у ошибки — важность и версия, у встречи — дата и участники. Типы общие для всех спейсов.</p>
-        <div class="coll-starts">${X().TYPE_TEMPLATES.map((t, i) => `<button type="button" class="btn" data-act="coll-tpl" data-i="${i}">${esc(t.name)}<small>${esc(baseName(t.base))}</small></button>`).join('')}
+        <p class="empty">${isVault() ? 'В сейфе — логины, почтовые ящики, токены и серверы. Пароли и ключи хранятся здесь зашифрованными, на экране скрыты, копируются в буфер на 30 секунд.' : 'Коллекция — записи одного типа со своими полями: контакты, книги, клиенты. Своего типа бывают и задачи с заметками: у ошибки — важность и версия, у встречи — дата и участники. Типы общие для всех спейсов.'}</p>
+        <div class="coll-starts">${tplList().map((t, i) => `<button type="button" class="btn" data-act="coll-tpl" data-i="${i}">${esc(t.name)}<small>${t.vault ? 'для сейфа' : esc(baseName(t.base))}</small></button>`).join('')}
           <button type="button" class="btn primary" data-act="coll-new-type">${icon('plus', 16)} Свой тип</button></div>
       </div>`;
     }
@@ -772,14 +798,17 @@ import { makeFields } from './fields.js';
         ${isVault() ? '' : `<button type="button" class="btn" data-act="coll-csv" data-ty="${esc(ty.id)}" title="Скачать коллекцию в CSV для Excel">CSV</button>`}
         <button type="button" class="icon-btn" data-act="coll-edit-type" data-ty="${esc(ty.id)}" aria-label="Поля типа «${esc(ty.name)}»" title="Поля типа">${icon('gear', 18)}</button>
       </div>`;
-    const ctx = { lookup: (id) => X().titleIn(doc, id) };
+    const ctx = { lookup: (id) => X().titleIn(doc, id), today: today() };
+    // Срок действия (токены и т. п.): что истекло и что скоро — строкой над записями.
+    const exp = ty.defs.some((d) => d.expires) ? X().expiring(doc, today(), 14).filter((x) => x.ty.id === ty.id) : [];
+    const expLine = exp.length ? `<p class="coll-exp" role="status">${icon('clock', 15)}<span>${exp.map((x) => `<button type="button" class="chip ${x.ex.state}" data-act="coll-open-id" data-id="${esc(x.item.id)}">${esc(itemTitle(x.item))}: ${esc(x.ex.text)}</button>`).join(' ')}</span></p>` : '';
     let body;
     if (!X().itemsOfType(doc, ty).length) body = `<p class="empty">В «${esc(ty.name)}» пока пусто${S.spaces().length > 1 && !isVault() ? ' в этом спейсе' : ''}. ${BASE_HINT[ty.base]}</p>`;
     else if (!rows.length) body = `<p class="empty">По запросу «${esc(collQ)}» ничего не нашлось.</p>`;
     else if (mode === 'cards') body = collCards(doc, ty, rows, ctx);
     else if (mode === 'board') body = collBoard(doc, ty, c, ctx);
     else body = collTable(ty, rows, c, ctx);
-    return tabs + tools + body;
+    return tabs + tools + expLine + body;
   }
   const NUM_KINDS = new Set(['number', 'money', 'rating']);
   function collTable(ty, rows, c, ctx) {
@@ -890,8 +919,12 @@ import { makeFields } from './fields.js';
     };
     // Ссылка, почта, телефон, связь и картинка: кнопка рядом с полем зависит от значения — строка перерисовывается.
     const repaint = (row) => {
+      // Строка уже перерисовывается: убирая поле с фокусом, браузер шлёт ещё одно «change» (blur) — второй
+      // перерисовки не нужно, иначе в окне окажется две копии строки.
+      if (!row.isConnected || row._repaint) return;
       const def = defOf(row);
       if (!def) return;
+      row._repaint = true;
       const had = row.contains(document.activeElement);
       const tmp = document.createElement('div');
       tmp.innerHTML = TF.rowHtml(def, X().valueOf(get(), def), fctx(cur(), get().id));
@@ -900,8 +933,13 @@ import { makeFields } from './fields.js';
       hydrateImgs(fresh);
       if (had) { const f = $('[data-tf]:not([type="hidden"]), button', fresh); if (f) f.focus(); }
     };
-    box.addEventListener('input', (e) => { const row = e.target.closest('.tf-row'); if (row && !e.target.matches('[data-tf-file]')) apply(row, false); });
+    box.addEventListener('input', (e) => {
+      if (e.target.closest('.tf-gen')) { genPaint(e.target.closest('.tf-gen'), true); return; }
+      const row = e.target.closest('.tf-row');
+      if (row && !e.target.matches('[data-tf-file]')) apply(row, false);
+    });
     box.addEventListener('change', async (e) => {
+      if (e.target.closest('.tf-gen')) return;
       const row = e.target.closest('.tf-row');
       if (!row) return;
       if (e.target.matches('[data-tf-file]')) {
@@ -917,6 +955,11 @@ import { makeFields } from './fields.js';
         return;
       }
       if (apply(row, true) && /^(url|email|phone|relation)$/.test(row.dataset.kind)) repaint(row);
+      const exp = $('.tf-exp', row);
+      if (exp) {
+        const ex = X().expiry(X().valueOf(get(), defOf(row) || {}), today());
+        exp.hidden = !ex; exp.className = 'tf-exp ' + (ex ? ex.state : ''); exp.textContent = ex ? ex.text : '';
+      }
     });
     box.addEventListener('click', (e) => {
       const row = e.target.closest('.tf-row');
@@ -928,21 +971,101 @@ import { makeFields } from './fields.js';
         apply(row, true);
         return;
       }
+      const g = e.target.closest('[data-g]');
+      if (g && g.closest('.tf-gen')) {
+        const box2 = g.closest('.tf-gen');
+        if (g.dataset.g === 'again') genPaint(box2, true);
+        if (g.dataset.g === 'use') {
+          const inp = $('[data-tf]', row), had = !!inp.value;
+          inp.value = $('.tfg-out', box2).textContent;
+          if (!apply(row, true)) return;
+          box2.remove();
+          const gb = $('[data-tf-act="gen"]', row);
+          if (gb) { gb.setAttribute('aria-expanded', 'false'); gb.focus(); }
+          toast(had ? 'Пароль заменён. Прежний — в «Истории версий»' : 'Пароль вставлен');
+        }
+        return;
+      }
       const b = e.target.closest('[data-tf-act], [data-act="rel-open"]');
       if (!b) return;
       if (b.dataset.act === 'rel-open') { openItem(b.dataset.rel); return; }
       const inp = $('[data-tf]', row), k = b.dataset.tfAct;
       if (k === 'reveal') {
         const show = inp.type === 'password';
-        inp.type = show ? 'text' : 'password';
-        b.setAttribute('aria-label', show ? 'Скрыть' : 'Показать'); b.title = show ? 'Скрыть' : 'Показать';
-        b.innerHTML = icon(show ? 'eyeoff' : 'eye', 16);
-      } else if (k === 'copy') copyText(inp.value);
+        const set = (on) => {
+          inp.type = on ? 'text' : 'password';
+          b.setAttribute('aria-label', on ? 'Скрыть' : 'Показать'); b.title = on ? 'Скрыть' : 'Показать';
+          b.innerHTML = icon(on ? 'eyeoff' : 'eye', 16);
+        };
+        set(show);
+        // Открытый секрет сам прячется через 30 секунд: экран не держит пароль на виду, если про него забыли.
+        clearTimeout(b._hide);
+        if (show) b._hide = setTimeout(() => { if (inp.isConnected && inp.type === 'text') set(false); }, MS.revealMs || 30000);
+      } else if (k === 'copy') { if (row.dataset.kind === 'secret') copySecret(inp.value); else copyText(inp.value); }
+      else if (k === 'gen') {
+        const open = $('.tf-gen', row);
+        if (open) { open.remove(); b.setAttribute('aria-expanded', 'false'); return; }
+        b.setAttribute('aria-expanded', 'true');
+        row.insertAdjacentHTML('beforeend', genHtml());
+        genPaint($('.tf-gen', row), true);
+        $('[data-g="use"]', row).focus();
+      }
       else if (k === 'img-add') $('[data-tf-file]', row).click();
       else if (k === 'img-del') { inp.value = ''; apply(row, true); repaint(row); }
     });
     hydrateImgs(box);
   }
+
+  // Генератор пароля под полем-секретом: длина, цифры, символы. Выбор запоминается на этом устройстве.
+  const genOpts = () => ({ length: MS.secrets.clampLen(MS.cfg.genLen || 20), digits: MS.cfg.genDigits !== false, symbols: MS.cfg.genSymbols !== false });
+  function genHtml() {
+    const o = genOpts();
+    return `<div class="tf-gen" role="group" aria-label="Генератор пароля">
+      <output class="tfg-out" aria-live="polite"></output>
+      <div class="tfg-opts">
+        <label class="tfg-len">Длина <input type="range" min="${MS.secrets.MIN_LEN}" max="${MS.secrets.MAX_LEN}" value="${o.length}" data-g="len" aria-label="Длина пароля"><b>${o.length}</b></label>
+        <label class="check-row"><input type="checkbox" data-g="digits" ${o.digits ? 'checked' : ''}> Цифры</label>
+        <label class="check-row"><input type="checkbox" data-g="symbols" ${o.symbols ? 'checked' : ''}> Символы</label>
+        <span class="tfg-bits"></span>
+      </div>
+      <div class="tfg-btns"><button type="button" class="btn" data-g="again">Другой</button><button type="button" class="btn primary" data-g="use">Вставить</button></div>
+    </div>`;
+  }
+  function genPaint(box, fresh) {
+    const len = $('[data-g="len"]', box), dg = $('[data-g="digits"]', box), sy = $('[data-g="symbols"]', box);
+    const o = { length: +len.value, digits: dg.checked, symbols: sy.checked };
+    MS.cfg.genLen = o.length;
+    if (o.digits) delete MS.cfg.genDigits; else MS.cfg.genDigits = false;
+    if (o.symbols) delete MS.cfg.genSymbols; else MS.cfg.genSymbols = false;
+    S.saveCfg();
+    $('b', len.parentElement).textContent = o.length;
+    const bits = MS.secrets.bits(o);
+    $('.tfg-bits', box).textContent = `≈ ${bits} бит · ${bits >= 100 ? 'очень надёжно' : bits >= 70 ? 'надёжно' : 'слабовато'}`;
+    if (fresh) $('.tfg-out', box).textContent = MS.secrets.genPassword(o);
+  }
+  // Секрет в буфер обмена на 30 секунд. Потом буфер очищается, если там всё ещё он (браузер разрешил прочитать)
+  // или вслепую (не разрешил). Окно без фокуса писать в буфер не может — тогда очищаем при возврате в окно.
+  let clipTimer = 0, clipVal = '', clipAt = 0;
+  async function copySecret(text) {
+    if (!text) { toast('Поле пустое'); return; }
+    try { await navigator.clipboard.writeText(text); } catch { toast('Браузер не дал доступ к буферу обмена'); return; }
+    clipVal = text; clipAt = Date.now();
+    clearTimeout(clipTimer);
+    const ms = MS.clipClearMs || 30000;
+    clipTimer = setTimeout(clearClip, ms);
+    toast(`Скопировано. Буфер очистится через ${Math.round(ms / 1000)} с`);
+  }
+  async function clearClip() {
+    clearTimeout(clipTimer); clipTimer = 0;
+    if (!clipVal) return;
+    if (Date.now() - clipAt > 10 * 60000) { clipVal = ''; return; } // давно: в буфере уже наверняка другое
+    try {
+      const p = navigator.permissions && await navigator.permissions.query({ name: 'clipboard-read' });
+      if (p && p.state === 'granted' && (await navigator.clipboard.readText()) !== clipVal) { clipVal = ''; return; }
+    } catch { /* разрешения на чтение нет: очищаем вслепую */ }
+    try { await navigator.clipboard.writeText(''); clipVal = ''; } catch { /* окно без фокуса: попробуем при возврате */ }
+  }
+  window.addEventListener('focus', () => { if (clipVal && !clipTimer) clearClip(); });
 
   // Окно записи (основа «Запись»): название и поля типа.
   function recordSheet(id, tyId) {
@@ -993,8 +1116,9 @@ import { makeFields } from './fields.js';
     const old = id ? X().typeById(id) : null;
     if (id && !old) return;
     const d = old
-      ? { id: old.id, name: old.name, base: old.base, archived: old.archived, defs: old.defs.map((f) => ({ ...f, ...(f.options ? { options: [...f.options] } : {}) })) }
-      : { name: '', base: 'record', defs: [{ key: X().newKey(), label: '', kind: 'text' }] };
+      ? { id: old.id, name: old.name, base: old.base, archived: old.archived, vault: old.vault, defs: old.defs.map((f) => ({ ...f, ...(f.options ? { options: [...f.options] } : {}) })) }
+      : { name: '', base: 'record', vault: isVault(), defs: [{ key: X().newKey(), label: '', kind: 'text' }] };
+    const tpls = tplList();
     const used = old ? X().usage(old.id) : 0;
     const kindOpts = (k) => X().KINDS.map(([v, n]) => `<option value="${v}" ${v === k ? 'selected' : ''}>${n}</option>`).join('');
     // У «Расходов» сумма, дата и категория — основа экрана «Расходы»: вид у них не меняется, убрать нельзя.
@@ -1010,17 +1134,19 @@ import { makeFields } from './fields.js';
         </span>
         ${X().hasOptions(f.kind) ? `<input class="tfd-opts" value="${esc((f.options || []).join(', '))}" placeholder="Варианты через запятую: Хочу, Начал, Готово" aria-label="Варианты поля ${i + 1}" autocomplete="off">` : ''}
         ${f.kind === 'money' ? `<label class="tfd-curl">Валюта<input class="tfd-cur" value="${esc(f.currency || '₽')}" maxlength="5" aria-label="Валюта поля ${i + 1}" autocomplete="off"></label>` : ''}
+        ${f.kind === 'date' ? `<label class="tfd-curl tfd-expl"><input type="checkbox" class="tfd-exp" ${f.expires ? 'checked' : ''}> Срок действия — показывать, сколько осталось</label>` : ''}
       </li>`).join('') || '<li class="hint tf-def-none">Полей нет: у записей будет только название.</li>';
     openSheet(`
       <h2>${old ? `Тип «${esc(old.name)}»` : 'Новый тип'}</h2>
       ${old ? `<p class="hint">${esc(baseName(old.base))} · записей: ${used}${old.archived ? ' · в архиве' : ''}. Переименование поля данные не трогает.</p>`
-        : `<div class="ty-tpls"><span class="hint">Начать с готового:</span> ${X().TYPE_TEMPLATES.map((t, i) => `<button type="button" class="chip-btn" data-ty-tpl="${i}">${esc(t.name)}</button>`).join('')}</div>`}
+        : `<div class="ty-tpls"><span class="hint">Начать с готового:</span> ${tpls.map((t, i) => `<button type="button" class="chip-btn" data-ty-tpl="${i}">${esc(t.name)}</button>`).join('')}</div>`}
       <form id="ty-form" novalidate>
         <div class="fields">
           <label>Название<input name="name" value="${esc(d.name)}" maxlength="60" placeholder="Например, Клиенты" autocomplete="off" ${old ? '' : 'autofocus'}></label>
           <label>Основа<select name="base" ${old ? 'disabled' : ''}>${X().BASES.map(([b, n]) => `<option value="${b}" ${b === d.base ? 'selected' : ''}>${n}</option>`).join('')}</select></label>
         </div>
         <p class="hint" id="ty-base-hint">${BASE_HINT[d.base]}</p>
+        <label class="check-row ty-vault"><input type="checkbox" name="vault" ${d.vault ? 'checked' : ''}> Только в сейфе — в спейсах этого типа не видно</label>
         <h3>Поля</h3>
         <ol class="tf-defs" id="ty-defs">${defsHtml()}</ol>
         <div><button type="button" class="btn" id="ty-add">${icon('plus', 16)} Поле</button></div>
@@ -1042,9 +1168,10 @@ import { makeFields } from './fields.js';
       if (tpl) tpl.addEventListener('click', (e) => {
         const b = e.target.closest('[data-ty-tpl]');
         if (!b) return;
-        const t = X().TYPE_TEMPLATES[+b.dataset.tyTpl];
+        const t = tpls[+b.dataset.tyTpl];
         d.name = t.name; d.base = t.base; d.defs = t.defs.map(X().normDef);
-        f.elements.name.value = d.name; f.elements.base.value = d.base;
+        if (t.vault) d.vault = true;
+        f.elements.name.value = d.name; f.elements.base.value = d.base; f.elements.vault.checked = !!d.vault;
         $('#ty-base-hint', sh).textContent = BASE_HINT[d.base];
         paint();
       });
@@ -1059,6 +1186,7 @@ import { makeFields } from './fields.js';
       });
       list.addEventListener('change', (e) => {
         const li = e.target.closest('[data-i]');
+        if (li && e.target.matches('.tfd-exp')) { d.defs[+li.dataset.i].expires = e.target.checked; return; }
         if (!li || !e.target.matches('.tfd-kind')) return;
         const x = d.defs[+li.dataset.i];
         x.kind = e.target.value;
@@ -1080,6 +1208,7 @@ import { makeFields } from './fields.js';
       f.addEventListener('submit', (e) => {
         e.preventDefault();
         d.name = f.elements.name.value.trim();
+        d.vault = f.elements.vault.checked;
         if (!d.name) { toast('Назовите тип'); f.elements.name.focus(); return; }
         // Новое поле без названия не создаётся; у старого остаётся прежнее название.
         const was = new Map((old ? old.defs : []).map((x) => [x.key, x]));
@@ -1093,7 +1222,7 @@ import { makeFields } from './fields.js';
         }
         const saved = X().saveType({ ...d, defs });
         if (saved.id === MS.money.TYPE_ID) MS.money.ensureType();
-        if (!old) { MS.cfg.collType = saved.id; S.saveCfg(); }
+        if (!old || saved.vault !== old.vault) { MS.cfg.collType = saved.id; S.saveCfg(); }
         closeSheet();
         toast(old ? 'Тип сохранён' : `Тип «${saved.name}» создан`);
         render();
@@ -1118,7 +1247,7 @@ import { makeFields } from './fields.js';
   function typeRows() {
     const list = X().types({ all: true });
     if (!list.length) return '<p class="hint">Своих типов пока нет.</p>';
-    return list.map((t) => `<div class="hist-row"><span>${esc(t.name)} · ${esc(baseName(t.base).toLowerCase())}, полей: ${t.defs.length}${t.archived ? ' · в архиве' : ''}</span>
+    return list.map((t) => `<div class="hist-row"><span>${esc(t.name)} · ${esc(baseName(t.base).toLowerCase())}, полей: ${t.defs.length}${t.vault ? ' · только в сейфе' : ''}${t.archived ? ' · в архиве' : ''}</span>
       <button type="button" class="btn" data-ty-edit="${esc(t.id)}" aria-label="Изменить тип «${esc(t.name)}»">Изменить</button></div>`).join('');
   }
 
@@ -1806,6 +1935,8 @@ import { makeFields } from './fields.js';
       else await MS.vaultApi.unlock(p1);
       armAutoLock();
       render();
+      const exp = X().expiring(MS.vault && MS.vault.doc, today(), 14);
+      if (exp.length) toast(`Срок: «${itemTitle(exp[0].item)}» — ${exp[0].ex.text}${exp.length > 1 ? `, и ещё ${exp.length - 1}` : ''}. Подробнее — в «Коллекциях»`);
       MS.sync.now();
     } catch (e) {
       btn.disabled = false;
@@ -1840,6 +1971,7 @@ import { makeFields } from './fields.js';
   function lockVault() {
     if (!MS.vault) return;
     clearTimeout(lockTimer);
+    if (clipVal) clearClip(); // сейф закрыт — скопированный из него секрет в буфере не остаётся
     MS.vaultApi.lock(); // последнее состояние дописывается в очередь записи сейфа
     // Открытое окно могло показывать запись сейфа: закрываем и стираем его содержимое из страницы.
     closeSheet();
@@ -2076,7 +2208,7 @@ import { makeFields } from './fields.js';
     const lists = listsOf(doc);
     const save = () => { const d = cur(); if (d && d.items[id] && !d.items[id].deleted) { S.put(d, t); panelLive(); } };
     // Свой тип задачи: выбор появляется, когда есть типы с основой «Задача».
-    const tKinds = X().types({ base: 'task' }), tTy = t.kind ? X().typeById(t.kind) : null;
+    const tKinds = myTypes({ base: 'task' }), tTy = t.kind ? X().typeById(t.kind) : null;
     if (tTy && !tKinds.some((k) => k.id === tTy.id)) tKinds.push(tTy);
     const subsHtml = () => (t.subs || []).map((s, n) => `
       <li class="sub ${s.d ? 'is-done' : ''}">
@@ -2280,7 +2412,7 @@ import { makeFields } from './fields.js';
     let n = id ? doc.items[id] : null;
     const fresh = !n;
     if (fresh) n = { id: MS.uid(), type: 'note', title: '', body: '', createdAt: Date.now(), ...(preset || {}) };
-    const nKinds = X().types({ base: 'note' }), nTy = n.kind ? X().typeById(n.kind) : null;
+    const nKinds = myTypes({ base: 'note' }), nTy = n.kind ? X().typeById(n.kind) : null;
     if (nTy && !nKinds.some((k) => k.id === nTy.id)) nKinds.push(nTy);
     // Существующая заметка открывается на «Читать», новая — сразу на «Править».
     const startRead = !fresh;
@@ -3303,7 +3435,7 @@ import { makeFields } from './fields.js';
     add('Действия', 'Новый тип с полями', () => typeSheet());
     if (!hidden('money')) add('Действия', 'Записать расход', () => { query = ''; $('#search').value = ''; view = 'money'; focusAfter = '[data-money-add] input'; render(); });
     if (!hidden('money') && !isVault()) add('Действия', 'Новая подписка', () => subSheet());
-    if (!hidden('coll')) X().types().forEach((t) => add('Коллекции', t.name, () => { query = ''; $('#search').value = ''; view = 'coll'; collQ = ''; MS.cfg.collType = t.id; S.saveCfg(); render(); }));
+    if (!hidden('coll')) myTypes().forEach((t) => add('Коллекции', t.name, () => { query = ''; $('#search').value = ''; view = 'coll'; collQ = ''; MS.cfg.collType = t.id; S.saveCfg(); render(); }));
     if (!hidden('timer') || MS.time.running()) add('Действия', MS.time.running() ? 'Остановить учёт времени' : 'Начать учёт времени', toggleTimer);
     if (!hidden('timer') && !isVault()) add('Действия', 'Добавить время вручную', () => timeSheet(cur()));
     add('Действия', 'Новый спейс', () => $('[data-act="new-space"]').click());
@@ -3591,12 +3723,19 @@ import { makeFields } from './fields.js';
         if (a === 'coll-type') { MS.cfg.collType = act.dataset.ty; S.saveCfg(); collQ = ''; renderMain(); return; }
         if (a === 'coll-new-type') { typeSheet(); return; }
         if (a === 'coll-tpl') {
-          const ty = X().saveType(X().TYPE_TEMPLATES[+act.dataset.i]);
+          const ty = X().saveType(tplList()[+act.dataset.i]);
           MS.cfg.collType = ty.id; S.saveCfg(); render();
           toast(`Тип «${ty.name}» создан. Поля меняются кнопкой с шестерёнкой`);
           return;
         }
         if (a === 'coll-edit-type') { typeSheet(act.dataset.ty); return; }
+        if (a === 'coll-open-id') { openItem(act.dataset.id); return; }
+        if (a === 'secret-copy') {
+          const it = li && doc && doc.items[li.dataset.id];
+          const v = it && it.fields ? it.fields[act.dataset.key] : '';
+          copySecret(typeof v === 'string' ? v : '');
+          return;
+        }
         if (a === 'coll-mode') { setCollCfg(act.dataset.ty, { mode: act.dataset.mode }); renderMain(); return; }
         if (a === 'coll-sort') {
           // Первое нажатие — по возрастанию, второе — по убыванию, третье — обычный порядок.

@@ -38,6 +38,10 @@ export function normDef(f) {
     d.options = uniq((Array.isArray(f.options) ? f.options : []).map((o) => str(o, 60).trim()).filter(Boolean)).slice(0, MAX_OPTS);
   }
   if (kind === 'money') d.currency = str(f.currency, 5).trim() || '₽';
+  // Подсказка в пустом поле (этап 6) и «срок действия» у даты: показывается, сколько осталось.
+  const hint = str(f.hint, 80).trim();
+  if (hint) d.hint = hint;
+  if (kind === 'date' && f.expires) d.expires = true;
   return d;
 }
 
@@ -50,6 +54,7 @@ export function normType(it) {
     base: BASES.some(([b]) => b === it.base) ? it.base : 'record',
     color: COLOR.test(String(it.color)) ? it.color : '',
     defs, archived: !!it.archived, order: Number.isFinite(it.order) ? it.order : 0,
+    vault: !!it.vault, // тип только для сейфа: в обычных спейсах не показывается
   };
 }
 
@@ -57,8 +62,9 @@ export function normType(it) {
 export function types(opts = {}) {
   const st = S().settings();
   if (!st) return [];
-  return Object.values(st.items).map(normType).filter((t) => t && (opts.all || !t.archived) && (!opts.base || t.base === opts.base))
-    .sort((a, b) => a.order - b.order || a.name.localeCompare(b.name, 'ru'));
+  // opts.vault: false — без типов сейфа (обычный спейс), true — типы сейфа первыми (открыт сейф).
+  return Object.values(st.items).map(normType).filter((t) => t && (opts.all || !t.archived) && (!opts.base || t.base === opts.base) && (opts.vault !== false || !t.vault))
+    .sort((a, b) => (opts.vault ? (b.vault ? 1 : 0) - (a.vault ? 1 : 0) : 0) || a.order - b.order || a.name.localeCompare(b.name, 'ru'));
 }
 export function typeById(id) {
   const st = S().settings();
@@ -76,6 +82,7 @@ export function saveType(draft) {
   if (prev && prev.base) t.base = normType(prev).base;
   const out = { id, type: 'schema', name: t.name, base: t.base, defs: t.defs, order };
   if (t.color) out.color = t.color;
+  if (t.vault) out.vault = true;
   if (draft.archived) out.archived = true;
   S().put(st, out);
   return normType(out);
@@ -203,6 +210,33 @@ export function compare(def, a, b, dir = 1) {
   return String(x).localeCompare(String(y), 'ru', { numeric: true }) * dir;
 }
 
+// Срок действия (поле-дата с отметкой «срок»): сколько осталось. state: late — истёк, soon — 14 дней и меньше, ok.
+const days$ = (n) => { const a = n % 10, b = n % 100; return a === 1 && b !== 11 ? 'день' : a >= 2 && a <= 4 && (b < 12 || b > 14) ? 'дня' : 'дней'; };
+export function expiry(v, today) {
+  if (typeof v !== 'string' || !DATE.test(v) || !DATE.test(String(today))) return null;
+  const days = Math.round((Date.parse(v + 'T00:00:00Z') - Date.parse(today + 'T00:00:00Z')) / 864e5);
+  const state = days < 0 ? 'late' : days <= 14 ? 'soon' : 'ok';
+  const text = days < 0 ? `истёк ${-days} ${days$(-days)} назад` : days === 0 ? 'истекает сегодня' : days === 1 ? 'истекает завтра' : `истекает через ${days} ${days$(days)}`;
+  return { days, state, text };
+}
+// Записи спейса, у которых срок истёк или подходит (within дней): [{ item, ty, def, ex }] по возрастанию срока.
+export function expiring(doc, today, within = 14) {
+  if (!doc) return [];
+  const tys = new Map(types({ all: true }).map((t) => [t.id, t]));
+  const out = [];
+  for (const it of Object.values(doc.items)) {
+    if (it.deleted || !it.kind || !it.fields) continue;
+    const ty = tys.get(it.kind);
+    if (!ty) continue;
+    for (const def of ty.defs) {
+      if (!def.expires) continue;
+      const ex = expiry(valueOf(it, def), today);
+      if (ex && ex.days <= within) out.push({ item: it, ty, def, ex });
+    }
+  }
+  return out.sort((a, b) => a.ex.days - b.ex.days);
+}
+
 // Итог колонки: сумма чисел и денег, средняя оценка, сколько флажков. null — итога нет.
 export function total(def, values) {
   if (def.kind === 'number' || def.kind === 'money') {
@@ -290,9 +324,20 @@ export const TYPE_TEMPLATES = [
   { name: 'Встречи', base: 'note', defs: [{ label: 'Дата', kind: 'date' }, { label: 'Участники', kind: 'text' }, sel('Итог', ['Договорились', 'Перенесли', 'Без решения'])] },
 ];
 
+// Типы для сейфа (этап 6): пароли, ключи и токены — в зашифрованном сейфе. В описании типа (settings.json)
+// только названия полей, значения лежат в сейфе.
+const sec = (label, hint) => ({ label, kind: 'secret', ...(hint ? { hint } : {}) });
+const note = { label: 'Заметка', kind: 'longtext' };
+export const VAULT_TEMPLATES = [
+  { name: 'Логины', base: 'record', vault: true, defs: [{ label: 'Сайт', kind: 'url', hint: 'example.com' }, { label: 'Логин', kind: 'text', hint: 'Имя или почта для входа' }, sec('Пароль'), { label: 'Почта', kind: 'email', hint: 'Куда приходят письма' }, sec('Резервные коды', 'Коды двухфакторного входа'), note] },
+  { name: 'Почтовые ящики', base: 'record', vault: true, defs: [{ label: 'Адрес', kind: 'email', hint: 'name@example.com' }, sec('Пароль'), sec('Пароль приложения', 'Для почтовых программ'), { label: 'IMAP', kind: 'text', hint: 'imap.example.com:993' }, { label: 'SMTP', kind: 'text', hint: 'smtp.example.com:465' }, note] },
+  { name: 'Токены', base: 'record', vault: true, defs: [{ label: 'Сервис', kind: 'url', hint: 'github.com' }, sec('Токен'), { label: 'Действует до', kind: 'date', expires: true }, { label: 'Права', kind: 'text', hint: 'repo, read:user' }, note] },
+  { name: 'Серверы', base: 'record', vault: true, defs: [{ label: 'Хост', kind: 'text', hint: 'IP или домен' }, { label: 'Порт', kind: 'number', hint: '22' }, { label: 'Пользователь', kind: 'text', hint: 'root' }, sec('Пароль'), { label: 'Ключ SSH', kind: 'text', hint: 'Где лежит: ~/.ssh/id_ed25519' }, { label: 'Панель', kind: 'url', hint: 'https://panel.example.com' }, note] },
+];
+
 export const schema = {
   KINDS, BASES, MAX_DEFS, kindName, hasOptions, newKey, normDef, normType, types, typeById, saveType, archiveType, usage, removeType,
   parseNum, coerce, setValue, valueOf, display, sortKey, compare, total, fieldsText, fmtMoney, fmtDate,
-  itemsOfType, blank, titleIn, collectionCsv, TYPE_TEMPLATES,
+  itemsOfType, blank, titleIn, collectionCsv, TYPE_TEMPLATES, VAULT_TEMPLATES, expiry, expiring,
 };
 MS.schema = schema;

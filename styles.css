@@ -1652,3 +1652,39 @@ img.broken { visibility: hidden; }
   .mx-meta { order: 3; flex-basis: 100%; justify-content: flex-start; }
   .money-add .btn { padding: 0 0.8rem; }
 }
+
+/* ---------- Сейф: типы записей (этап 6) ---------- */
+.chip.soon { background: color-mix(in srgb, #d97706 16%, transparent); color: color-mix(in srgb, #d97706 72%, var(--text)); }
+button.chip { cursor: pointer; }
+.tf-secret + .tf-copy { width: 1.7rem; height: 1.7rem; margin-left: 0.3rem; vertical-align: middle; color: var(--text-3); }
+@media (hover: hover) { .tf-secret + .tf-copy:hover { color: var(--text); } }
+.tf-exp { font-size: 0.8rem; color: var(--text-2); }
+.tf-exp[hidden] { display: none; }
+.tf-exp.soon { color: color-mix(in srgb, #d97706 72%, var(--text)); font-weight: 550; }
+.tf-exp.late { color: var(--danger); font-weight: 550; }
+.coll-exp { display: flex; align-items: flex-start; gap: 0.5rem; margin: 0 0 0.75rem; padding: 0 0.25rem; color: var(--text-2); }
+.coll-exp > svg { flex: none; margin-top: 0.3rem; }
+.coll-exp > span { display: flex; flex-wrap: wrap; gap: 0.35rem; }
+.ty-vault { margin: -0.25rem 0 0.25rem; font-size: 0.9rem; }
+.tfd-expl { font-size: 0.86rem; }
+.tf-gen {
+  display: flex; flex-direction: column; gap: 0.55rem; margin-top: 0.5rem; padding: 0.75rem 0.85rem;
+  border-radius: var(--r-md); background: var(--hover);
+}
+.tfg-out {
+  display: block; padding: 0.5rem 0.65rem; border-radius: var(--r-sm); background: var(--surface);
+  font-family: ui-monospace, 'Cascadia Mono', Consolas, monospace; font-size: 0.95rem; letter-spacing: 0.02em;
+  overflow-wrap: anywhere; user-select: all;
+}
+.tfg-opts { display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem 1rem; font-size: 0.88rem; }
+.tfg-len { display: inline-flex; align-items: center; gap: 0.5rem; }
+.tfg-len input { width: 8rem; accent-color: var(--accent); }
+.tfg-len b { min-width: 1.4rem; font-variant-numeric: tabular-nums; }
+.tfg-opts .check-row { display: inline-flex; align-items: center; gap: 0.35rem; }
+.tfg-bits { color: var(--text-3); font-size: 0.8rem; }
+.tfg-btns { display: flex; justify-content: flex-end; gap: 0.5rem; }
+:is(.sheet, .panel) .tf-gen label:not(.btn) { flex-direction: row; align-items: center; gap: 0.45rem; font-size: 0.88rem; color: var(--text); }
+:is(.sheet, .panel) .tf-gen .tfg-len input { width: 8rem; font-size: 0.88rem; }
+.coll-table td.k-secret { white-space: nowrap; }
+.tf-secret + .tf-copy { display: inline-grid; place-items: center; }
+:is(.sheet, .panel) .tf-gen input[type='range'] { height: auto; padding: 0; border: 0; background: none; box-shadow: none; }
