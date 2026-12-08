@@ -202,7 +202,7 @@ const check = (n, ok, x = '') => res.push((ok ? 'PASS  ' : 'FAIL  ') + n + '  ' 
     return { hidden: p.hidden, time: p.querySelector('.tp-time').textContent, title: document.title, label: p.getAttribute('aria-label') };
   });
   check('таймер идёт: пилюля и время во вкладке', !run.hidden && /^0:0\d$/.test(run.time) && /^● 0:00 — MSync$/.test(run.title) && /остановить/.test(run.label), JSON.stringify(run));
-  await page.evaluate(() => localStorage.setItem('ms:timer', JSON.stringify({ space: 'work-1', start: Date.now() - 8.5 * 3600e3 })));
+  await page.evaluate(() => { MS.store.settings().items.timer.start = Date.now() - 8.5 * 3600e3; });
   await sleep(1200);
   const long = await page.evaluate(() => ({
     long: document.querySelector('#timer-pill').classList.contains('long'),
@@ -222,16 +222,20 @@ const check = (n, ok, x = '') => res.push((ok ? 'PASS  ' : 'FAIL  ') + n + '  ' 
   check('нажатие на пилюлю останавливает и записывает время', stopped.hidden && stopped.title === 'MSync' && !stopped.running && stopped.rec, JSON.stringify(stopped));
   // Таймер запустили в другой вкладке: событие storage показывает пилюлю без перезагрузки.
   await page.evaluate(() => {
-    localStorage.setItem('ms:timer', JSON.stringify({ space: 'work-2', start: Date.now() - 65e3 }));
-    window.dispatchEvent(new StorageEvent('storage', { key: 'ms:timer' }));
+    const it = { id: 'timer', type: 'timer', space: 'work-2', task: '', start: Date.now() - 65e3, updatedAt: Date.now(), by: 'другая-вкладка' };
+    localStorage.setItem('ms:timer', JSON.stringify(it));
+    window.dispatchEvent(new StorageEvent('storage', { key: 'ms:timer', newValue: JSON.stringify(it) }));
   });
   await sleep(300);
   const other = await page.evaluate(() => ({ hidden: document.querySelector('#timer-pill').hidden, space: document.querySelector('.tp-space').textContent, btn: document.querySelector('.timer-btn').classList.contains('on') }));
   check('таймер из другой вкладки виден сразу, с названием спейса', !other.hidden && other.space === 'Работа 2' && other.btn, JSON.stringify(other));
 
   // ---- Телефон: пилюля второй строкой шапки, заголовок не обрезан.
+  // puppeteer перезагружает страницу при смене на телефон; таймер «из другой вкладки» жил только в памяти — запускаем снова.
   await page.setViewport({ width: 390, height: 800, isMobile: true, hasTouch: true });
   await sleep(400);
+  await page.evaluate(() => { MS.time.start('work-2'); window.dispatchEvent(new StorageEvent('storage', { key: 'ms:timer', newValue: localStorage.getItem('ms:timer') })); });
+  await sleep(300);
   const phone = await page.evaluate(() => {
     const h = document.querySelector('#title'), p = document.querySelector('#timer-pill');
     return { cut: h.scrollWidth > h.clientWidth, below: p.getBoundingClientRect().top >= h.getBoundingClientRect().bottom - 2, stop: getComputedStyle(p.querySelector('.tp-stop-t')).display };

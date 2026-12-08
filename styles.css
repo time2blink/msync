@@ -465,19 +465,24 @@ kbd {
 .chip.now { background: var(--accent); color: #fff; font-weight: 600; }
 .chip.late { background: color-mix(in srgb, var(--danger) 14%, transparent); color: var(--danger); }
 
-.pin, .grip {
+.pin, .grip, .play {
   flex: none; display: grid; place-items: center; width: 2rem; height: 2.3rem;
   color: var(--text-3); opacity: 0; transition: opacity 160ms, color 160ms;
 }
 .grip { cursor: grab; touch-action: none; }
 @media (hover: hover) {
-  .task:hover .pin, .task:hover .grip { opacity: 1; }
-  .pin:hover { color: var(--accent); }
+  .task:hover .pin, .task:hover .grip, .task:hover .play { opacity: 1; }
+  .pin:hover, .play:hover { color: var(--accent); }
 }
-.pin:focus-visible, .task.dragging .grip { opacity: 1; }
+.pin:focus-visible, .play:focus-visible, .task.dragging .grip { opacity: 1; }
+/* Идёт учёт по задаче: кнопка «стоп» видна всегда, строка чуть подсвечена. */
+.is-timing .play { opacity: 1; color: var(--accent); }
+.task.is-timing { background: color-mix(in srgb, var(--accent) 7%, var(--surface)); }
+.chip.time { display: inline-flex; align-items: center; gap: 0.2rem; }
+.chip.time .ico { width: 12px; height: 12px; flex: none; }
 .is-pinned .pin { opacity: 1; color: var(--accent); }
 .is-pinned .pin .ico { fill: currentColor; }
-@media (hover: none) { .pin, .grip, .list-head .icon-btn, .list-date:not(.set) { opacity: 1; } }
+@media (hover: none) { .pin, .grip, .play, .list-head .icon-btn, .list-date:not(.set) { opacity: 1; } }
 
 .add {
   display: flex; align-items: center; gap: 0.15rem;
@@ -1162,6 +1167,29 @@ body.board-dragging, body.board-dragging * { cursor: grabbing !important; }
 .timer-btn.on { color: var(--accent-text); font-weight: 600; }
 .timebox { background: var(--surface); border-radius: 14px; padding: 0.8rem 1rem; margin-bottom: 1rem; }
 .timebox h3 { font-size: 0.95rem; margin-bottom: 0.4rem; }
+.timebox .tb-head { display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; margin-bottom: 0.4rem; }
+.timebox .tb-head h3 { margin: 0; }
+.time-log summary { cursor: pointer; margin-top: 0.5rem; font-size: 0.88rem; color: var(--text-2); }
+.time-log ul { list-style: none; margin: 0.35rem 0 0; padding: 0; }
+.time-entry {
+  display: grid; grid-template-columns: 5.5rem minmax(0, 1fr) auto; gap: 0.6rem; width: 100%; text-align: left;
+  padding: 0.4rem 0.5rem; border-radius: 8px; font-size: 0.9rem; transition: background-color 150ms;
+}
+@media (hover: hover) { .time-entry:hover { background: var(--hover); } }
+.te-date { color: var(--text-3); white-space: nowrap; }
+.te-what { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.te-min { color: var(--text-2); font-variant-numeric: tabular-nums; white-space: nowrap; }
+/* Окно задачи: время на задаче. */
+.ts-timebox { margin: 0.2rem 0 0.4rem; }
+.tt-row { display: flex; align-items: center; gap: 0.5rem; flex-wrap: wrap; }
+.tt-total { flex: 1 1 auto; display: inline-flex; align-items: center; gap: 0.4rem; color: var(--text-2); font-size: 0.92rem; }
+.tt-btns { display: flex; gap: 0.5rem; }
+/* Сильнее общего «:is(.sheet, .panel) form» (столбиком): тут поле, дата и кнопка в строку. */
+:is(.sheet, .panel) form.tt-form { display: flex; flex-direction: row; align-items: center; gap: 0.5rem; flex-wrap: wrap; margin-top: 0.55rem; }
+:is(.sheet, .panel) form.tt-form[hidden] { display: none; }
+.tt-form input[name='d'] { flex: 1 1 8rem; min-width: 0; }
+.tt-form input[type='date'] { flex: 0 1 10rem; }
+.te-field { margin-top: 0.6rem; }
 
 /* Панель оформления: одинаковые кнопки, без фона в покое, подсветка только при наведении и нажатии.
    Кнопки собраны в группы (текст, заголовки, списки, вставка), между группами — короткая черта.

@@ -899,9 +899,15 @@ export function tasksCsv(doc) {
 // Записи учёта времени по спейсам, по датам. Часы — с запятой, как ждёт русский Excel.
 export function timeCsv(docs) {
   const all = [];
-  for (const d of docs) for (const it of S().items(d, 'time')) all.push([it.date || '', d.name, Math.round(it.minutes || 0)]);
+  for (const d of docs) {
+    for (const it of S().items(d, 'time')) {
+      const t = it.task && d.items[it.task] && !d.items[it.task].deleted ? d.items[it.task].title || '' : '';
+      all.push([it.date || '', d.name, Math.round(it.minutes || 0), t, it.note || '']);
+    }
+  }
   all.sort((a, b) => (a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : a[1].localeCompare(b[1], 'ru')));
-  return toCsv([['Дата', 'Спейс', 'Минуты', 'Часы'], ...all.map(([date, name, m]) => [date, name, m, (m / 60).toFixed(2).replace('.', ',')])]);
+  return toCsv([['Дата', 'Спейс', 'Минуты', 'Часы', 'Задача', 'Заметка'],
+    ...all.map(([date, name, m, t, note]) => [date, name, m, (m / 60).toFixed(2).replace('.', ','), t, note])]);
 }
 
 // ---------- место ----------

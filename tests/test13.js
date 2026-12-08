@@ -30,7 +30,7 @@ const check = (n, ok, x = '') => res.push((ok ? 'PASS  ' : 'FAIL  ') + n + '  ' 
     // Учёт времени: старт и стоп пишут запись минут.
     const d = MS.store.doc('work-1');
     MS.time.start('work-1');
-    localStorage.setItem('ms:timer', JSON.stringify({ space: 'work-1', start: Date.now() - 5 * 60000 }));
+    MS.store.settings().items.timer.start = Date.now() - 5 * 60000; // таймер — запись в общих настройках
     out.stop = MS.time.stop();
     out.byDay = Object.values(MS.time.minutesByDay(d)).reduce((s, m) => s + m, 0);
     out.running = MS.time.running();

@@ -53,6 +53,8 @@ import { mdEdit, mdIndent } from './md-edit.js';
     quote: '<path d="M10 11h-4a1 1 0 0 1 -1 -1v-3a1 1 0 0 1 1 -1h3a1 1 0 0 1 1 1v6c0 2.667 -1.333 4.333 -4 5"/><path d="M19 11h-4a1 1 0 0 1 -1 -1v-3a1 1 0 0 1 1 -1h3a1 1 0 0 1 1 1v6c0 2.667 -1.333 4.333 -4 5"/>', // quote
     hr: '<path d="M3 12l0 .01"/><path d="M7 12l10 0"/><path d="M21 12l0 .01"/>', // separator
     code: '<path d="M7 8l-4 4l4 4"/><path d="M17 8l4 4l-4 4"/><path d="M14 4l-4 16"/>', // code
+    play: '<path d="M7 4v16l13 -8z"/>', // player-play
+    clock: '<path d="M3 12a9 9 0 1 0 18 0a9 9 0 0 0 -18 0"/><path d="M12 7v5l3 3"/>', // clock
     filter: '<path d="M4 4h16v2.172a2 2 0 0 1 -.586 1.414l-4.414 4.414v7l-6 2v-8.5l-4.48 -4.928a2 2 0 0 1 -.52 -1.345v-2.227z"/>', // filter
     up: '<path d="M6 15l6 -6l6 6"/>', // chevron-up
     down: '<path d="M6 9l6 6l6 -6"/>', // chevron-down
@@ -121,6 +123,8 @@ import { mdEdit, mdIndent } from './md-edit.js';
   const HIDEABLE = () => [...VIEWS.filter(([id]) => id !== 'tasks').map(([id, name]) => [id, name]), ['vault', 'Сейф'], ['timer', 'Учёт времени']];
   const hidden = (id) => Array.isArray(MS.cfg.hidden) && MS.cfg.hidden.includes(id);
   const shownViews = () => VIEWS.filter(([id]) => !hidden(id));
+  // Учёт времени «по задачам» (на этом устройстве): у задач кнопка ▶, время копится на задаче.
+  const timeMode = () => MS.cfg.timeMode === 'task';
   let tagFilter = '';
   const F = () => MS.features;
 
@@ -267,12 +271,13 @@ import { mdEdit, mdIndent } from './md-edit.js';
       if (t.repeat && !t.done) meta.push(`<span class="chip quiet" title="Повтор">↻ ${esc((F().REPEATS.find(([v]) => v === t.repeat) || [, ''])[1])}</span>`);
       if (t.note && dens !== 'detailed') meta.push(`<span class="chip quiet">заметка</span>`);
       if (opts.list) meta.push(`<span class="chip quiet">${esc(opts.list)}</span>`);
+      if (opts.mins) meta.push(`<span class="chip quiet time" title="Учтено времени">${icon('clock', 12)}${MS.time.fmt(opts.mins)}</span>`);
       if (dens === 'detailed') F().tagsOf((t.title || '') + ' ' + (t.note || '')).forEach((g) => meta.push(`<span class="chip quiet">#${esc(g)}</span>`));
     }
     const notePeek = dens === 'detailed' && t.note ? `<p class="t-note">${esc(F().mdToText(t.note).slice(0, 220))}</p>` : '';
     const mark = opts.style === 'num' ? `<span class="n">${opts.n || ''}</span>` : opts.style === 'bullet' ? '<span class="dotm"></span>' : '';
     return `
-      <li class="task d-${dens} ${t.done ? 'is-done' : ''} ${t.pinned ? 'is-pinned' : ''}" data-id="${esc(t.id)}">
+      <li class="task d-${dens} ${t.done ? 'is-done' : ''} ${t.pinned ? 'is-pinned' : ''} ${opts.timing ? 'is-timing' : ''}" data-id="${esc(t.id)}">
         <button class="check ${opts.style ? 'st-' + opts.style : ''}" data-act="toggle" aria-label="${t.done ? 'Вернуть в работу' : 'Отметить выполненной'}">${mark}${icon('done', 14)}</button>
         <div class="t-main">
           <button class="t-body" data-act="open"><span class="t-title">${esc(t.title)}</span></button>
@@ -280,6 +285,7 @@ import { mdEdit, mdIndent } from './md-edit.js';
           ${meta.length ? `<div class="t-meta">${meta.join('')}</div>` : ''}
         </div>
         ${opts.plain ? '' : `
+        ${opts.play && !t.done ? `<button class="play" data-act="play" aria-pressed="${!!opts.timing}" aria-label="${opts.timing ? 'Остановить учёт времени' : 'Учёт времени по задаче'}" title="${opts.timing ? 'Остановить учёт' : 'Учёт времени по задаче'}">${icon(opts.timing ? 'stop' : 'play', 15)}</button>` : ''}
         <button class="pin" data-act="pin" aria-label="${t.pinned ? 'Открепить' : 'Закрепить'}" title="${t.pinned ? 'Открепить' : 'Закрепить'}">${icon('star', 17)}</button>
         <span class="grip" data-grip role="button" tabindex="0" aria-label="Переставить задачу. Стрелки вверх и вниз" title="Перетащить или переставить стрелками">${icon('grip', 16)}</span>`}
         ${open ? `
@@ -309,6 +315,9 @@ import { mdEdit, mdIndent } from './md-edit.js';
     const dens = DENSITIES.some(([k]) => k === l.density) ? l.density : '';
     const cols = F().boardCols(doc);
     const doingCol = (t) => { const c = cols.find((x) => x.id === F().statusOf(t, cols)); return c && c.kind === 'doing' ? c : null; };
+    const mins = MS.time.minutesByTask(doc), run = MS.time.running();
+    const play = timeMode() && !hidden('timer') && !isVault();
+    const timing = (t) => !!run && run.space === doc.id && run.task === t.id;
     const late = l.date && l.date < today() && rows.length;
     return `
       <section class="list" data-list="${esc(l.id)}">
@@ -322,7 +331,7 @@ import { mdEdit, mdIndent } from './md-edit.js';
           <button class="icon-btn" data-act="list-view" data-id="${esc(l.id)}" aria-haspopup="menu" aria-label="Вид списка «${esc(l.name)}»" title="Вид списка">${icon('listview', 16)}</button>
           ${canDelete ? `<button class="icon-btn" data-act="del-list" data-id="${esc(l.id)}" aria-label="Удалить список" title="Удалить список">${icon('trash', 16)}</button>` : ''}
         </header>
-        <ul class="tasks ${style ? 'style-' + style : ''}">${rows.map((t, i) => taskRow(t, { style, n: i + 1, density: dens, col: doingCol(t) })).join('')}</ul>
+        <ul class="tasks ${style ? 'style-' + style : ''}">${rows.map((t, i) => taskRow(t, { style, n: i + 1, density: dens, col: doingCol(t), mins: mins[t.id], play, timing: timing(t) })).join('')}</ul>
         <form class="add" data-add="${esc(l.id)}">
           <span class="add-plus">${icon('plus', 16)}</span>
           <input name="title" placeholder="Новая задача" autocomplete="off" aria-label="Новая задача в списке ${esc(l.name)}">
@@ -648,6 +657,80 @@ import { mdEdit, mdIndent } from './md-edit.js';
     }).join('')}</div>`;
   }
 
+  // ---------- учёт времени: запись вручную ----------
+  const hm = (m) => `${Math.floor(m / 60)}:${pad(m % 60)}`;
+  const DUR_HELP = 'Не понял, сколько времени: например 1:30, 45 мин или 2ч (до 24 часов)';
+  function timeSheet(doc, id, taskId) {
+    if (!doc || isVault()) return;
+    const e = id ? doc.items[id] : null;
+    if (id && (!e || e.deleted || e.type !== 'time')) return;
+    const sel = e ? e.task || '' : taskId || '';
+    const tasks = tasksOf(doc).filter((t) => !t.done || t.id === sel).sort((a, b) => (a.title || '').localeCompare(b.title || '', 'ru')).slice(0, 400);
+    openSheet(`
+      <h2>${e ? 'Запись времени' : 'Добавить время'}</h2>
+      <form id="te-form">
+        <div class="fields">
+          <label>Сколько<input name="d" value="${e ? esc(hm(e.minutes)) : ''}" placeholder="1:30, 45 мин, 2ч" required autocomplete="off" autofocus></label>
+          <label>Дата<input name="date" type="date" value="${esc(e ? e.date : today())}" required></label>
+        </div>
+        <label class="te-field">Задача<select name="task"><option value="">Без задачи — работа «${esc(doc.name)}»</option>${tasks.map((t) => `<option value="${esc(t.id)}" ${t.id === sel ? 'selected' : ''}>${esc(t.title)}</option>`).join('')}</select></label>
+        <label class="te-field">Заметка<input name="note" value="${esc((e && e.note) || '')}" maxlength="200" placeholder="Что делали, необязательно" autocomplete="off"></label>
+        <div class="sheet-foot">
+          ${e ? `<button type="button" class="btn danger" id="te-del">${icon('trash', 16)} Удалить</button>` : ''}
+          <span class="grow"></span>
+          <button class="btn primary">${e ? 'Сохранить' : 'Добавить'}</button>
+        </div>
+      </form>`,
+    (sh) => {
+      $('#te-form', sh).addEventListener('submit', (ev) => {
+        ev.preventDefault();
+        const f = ev.target.elements;
+        const m = MS.time.parseDuration(f.d.value);
+        if (!m || m > 1440) { toast(DUR_HELP); f.d.focus(); return; }
+        const data = { date: f.date.value, minutes: m, task: f.task.value, note: f.note.value };
+        if (!(e ? MS.time.editEntry(doc, e.id, data) : MS.time.addEntry(doc, data))) { toast('Проверьте дату'); f.date.focus(); return; }
+        closeSheet();
+        toast(e ? 'Запись времени сохранена' : `Добавлено: ${MS.time.fmt(m)}`);
+      });
+      const del = $('#te-del', sh);
+      if (del) del.addEventListener('click', () => {
+        const was = { ...e };
+        MS.time.removeEntry(doc, e.id);
+        closeSheet();
+        toast('Запись времени удалена', () => { S.put(doc, was); render(); });
+      });
+    }, render);
+  }
+  // Время на задаче в её окне: сколько учтено, ▶/■ и «+ Время» (поле прямо тут, без второго окна).
+  function taskTimeHtml(doc, t) {
+    const m = MS.time.minutesByTask(doc)[t.id] || 0;
+    const r = MS.time.running(), on = !!r && r.space === doc.id && r.task === t.id;
+    return `<div class="tt-row">
+        <span class="tt-total">${icon('clock', 16)}<span>${m ? 'Учтено ' + MS.time.fmt(m) : 'Время не учтено'}</span></span>
+        <span class="tt-btns">
+          ${t.done ? '' : `<button type="button" class="btn ${on ? 'on' : ''}" data-tt="play" aria-pressed="${on}">${icon(on ? 'stop' : 'play', 15)} ${on ? 'Стоп' : 'Учёт'}</button>`}
+          <button type="button" class="btn" data-tt="add" aria-expanded="false">${icon('plus', 15)} Время</button>
+        </span>
+      </div>
+      <form class="tt-form" hidden>
+        <input name="d" placeholder="1:30, 45 мин, 2ч" aria-label="Сколько времени" autocomplete="off">
+        <input name="date" type="date" value="${today()}" aria-label="Дата">
+        <button class="btn primary">Добавить</button>
+      </form>`;
+  }
+  // ▶ у задачи: учёт по ней. Идёт по ней же — стоп. Идёт по другому — тот записывается, этот начинается.
+  function playTask(doc, id) {
+    const t = doc && doc.items[id];
+    if (!t || t.deleted || isVault()) return;
+    const r = MS.time.running();
+    if (r && r.space === doc.id && r.task === id) { toggleTimer(); return; }
+    const prev = r ? MS.time.stop() : null;
+    MS.time.start(doc.id, id);
+    toast(`Учёт: «${t.title}»` + (prev ? `. Прошлое записано: ${MS.time.fmt(prev.minutes)}` : ''));
+    render();
+    showTimer();
+  }
+
   // ---------- колонки доски: окно настройки ----------
   // Правки идут в черновик и применяются по «Сохранить». map — куда переходят задачи из колонок,
   // которых больше нет (после шаблона — по месту колонки); без записи в map — в первую колонку.
@@ -968,9 +1051,17 @@ import { mdEdit, mdIndent } from './md-edit.js';
         ${usedTags.length || jTag ? `<select id="j-tag" class="tpl-select" aria-label="Отчёт по тегу"><option value="">Все теги</option>${usedTags.map((g) => `<option value="${esc(g)}" ${jTag === g ? 'selected' : ''}>#${esc(g)}</option>`).join('')}</select>` : ''}`;
     const days = period === 'week' ? 7 : period === 'month' ? 30 : 3650;
     const spent = MS.time.totalSince(S.spaces(), days).filter((r) => r.minutes > 0);
-    const timeHtml = spent.length
-      ? `<section class="timebox"><h3>Время за период</h3>${spent.map((r) => `<div class="hist-row"><span>${esc(r.name)}</span><span>${Math.floor(r.minutes / 60)} ч ${r.minutes % 60} мин</span></div>`).join('')}</section>`
-      : '';
+    // Записи времени этой работы за период: нажатие открывает правку; «+ Время» — добавить вручную.
+    const log = isVault() ? [] : MS.time.entries(doc, days);
+    const taskTitle = (id) => (id && doc.items[id] && !doc.items[id].deleted ? doc.items[id].title : '');
+    const timeHtml = isVault() || (hidden('timer') && !spent.length) ? '' : `<section class="timebox">
+        <header class="tb-head"><h3>Время за период</h3><button type="button" class="btn" data-act="time-add">${icon('plus', 15)} Время</button></header>
+        ${spent.length ? spent.map((r) => `<div class="hist-row"><span>${esc(r.name)}</span><span>${MS.time.fmt(r.minutes)}</span></div>`).join('') : '<p class="hint">За этот период время не учтено.</p>'}
+        ${log.length ? `<details class="time-log"><summary>Записи «${esc(doc.name)}»: ${log.length}</summary><ul>${log.slice(0, 300).map((it) => `
+          <li><button type="button" class="time-entry" data-act="time-edit" data-time-id="${esc(it.id)}" aria-label="${esc(dueLabel(it.date))}, ${esc(taskTitle(it.task) || it.note || 'без задачи')}, ${MS.time.fmt(it.minutes)}. Изменить">
+            <span class="te-date">${esc(dueLabel(it.date))}</span><span class="te-what">${esc(taskTitle(it.task) || it.note || 'Без задачи')}</span><span class="te-min">${MS.time.fmt(it.minutes)}</span>
+          </button></li>`).join('')}</ul></details>` : ''}
+      </section>`;
     return `
       ${timeHtml}
       <div class="row-actions">
@@ -1366,6 +1457,7 @@ import { mdEdit, mdIndent } from './md-edit.js';
       <form class="add inline" id="ts-sub-add"><span class="add-plus">${icon('plus', 16)}</span><input name="t" placeholder="Добавить шаг" autocomplete="off" aria-label="Добавить шаг"></form>
       <textarea id="ts-note" rows="4" placeholder="Заметка к задаче">${esc(t.note || '')}</textarea>
       ${F().linksOf(t.note).length ? `<div class="links">${F().linksOf(t.note).map((l) => `<a href="${esc(l)}" target="_blank" rel="noopener">${esc(l)}</a>`).join(' ')}</div>` : ''}
+      ${!isVault() && (!hidden('timer') || MS.time.minutesByTask(doc)[t.id]) ? `<div class="ts-timebox" id="ts-timebox">${taskTimeHtml(doc, t)}</div>` : ''}
       ${moveTargets().length ? `<div class="move-row"><label>Перенести в<select id="ts-move">${moveTargets().map(([sid, name]) => `<option value="${esc(sid)}">${esc(name)}</option>`).join('')}</select></label>
         <button class="btn" id="ts-move-go">Перенести</button></div>` : ''}
       <details class="hist"><summary>История версий</summary><div id="ts-hist">${histHtml(doc, id)}</div></details>
@@ -1380,6 +1472,29 @@ import { mdEdit, mdIndent } from './md-edit.js';
     (sh) => {
 
 
+      const tbox = $('#ts-timebox', sh);
+      if (tbox) {
+        const paintTT = () => { tbox.innerHTML = taskTimeHtml(cur(), t); };
+        tbox.addEventListener('click', (e) => {
+          const b = e.target.closest('[data-tt]');
+          if (!b) return;
+          if (b.dataset.tt === 'play') { playTask(cur(), t.id); paintTT(); return; }
+          const f = $('.tt-form', tbox);
+          f.hidden = !f.hidden;
+          b.setAttribute('aria-expanded', String(!f.hidden));
+          if (!f.hidden) f.elements.d.focus();
+        });
+        tbox.addEventListener('submit', (e) => {
+          e.preventDefault();
+          const f = e.target.elements;
+          const m = MS.time.parseDuration(f.d.value);
+          if (!m || m > 1440) { toast(DUR_HELP); f.d.focus(); return; }
+          if (!MS.time.addEntry(cur(), { date: f.date.value || today(), minutes: m, task: t.id })) { toast('Проверьте дату'); return; }
+          paintTT();
+          renderMain();
+          toast(`Добавлено: ${MS.time.fmt(m)}`);
+        });
+      }
       const tmv = $('#ts-move-go', sh);
       if (tmv) tmv.addEventListener('click', () => { if (moveTasksTo([t.id], $('#ts-move', sh).value)) closeSheet(); });
       const planBtn = $('#ts-plan', sh);
@@ -1958,6 +2073,11 @@ import { mdEdit, mdIndent } from './md-edit.js';
       <div class="seg size-seg" id="dens-seg" role="group" aria-label="Плотность задач">
         ${DENSITIES.map(([id, n]) => `<button type="button" class="${density() === id ? 'on' : ''}" data-dens-set="${id}" aria-pressed="${density() === id}">${n}</button>`).join('')}
       </div>
+      <h3>Учёт времени</h3>
+      <p class="hint">По работе — таймер на весь спейс, кнопка внизу боковой панели. По задачам — ещё кнопка ▶ у каждой задачи: время копится на задаче и видно в списке. Таймер один на все устройства: идущий видно и можно остановить на другом.</p>
+      <div class="seg size-seg" id="tm-seg" role="group" aria-label="Учёт времени">
+        ${[['', 'По работе'], ['task', 'По задачам']].map(([id, n]) => `<button type="button" class="${(timeMode() ? 'task' : '') === id ? 'on' : ''}" data-tm-set="${id}" aria-pressed="${(timeMode() ? 'task' : '') === id}">${n}</button>`).join('')}
+      </div>
       <h3>Разделы</h3>
       <p class="hint">Снимите отметку с того, чем не пользуетесь на этом устройстве: раздел пропадёт из меню и палитры. Данные остаются, раздел можно вернуть.</p>
       <div class="check-grid" id="hide-views">
@@ -2030,6 +2150,14 @@ import { mdEdit, mdIndent } from './md-edit.js';
         if (!b) return;
         setPlates(b.dataset.platesSet);
         $$('[data-plates-set]', sh).forEach((x) => { const on = x === b; x.classList.toggle('on', on); x.setAttribute('aria-pressed', String(on)); });
+      });
+      $('#tm-seg', sh).addEventListener('click', (e) => {
+        const b = e.target.closest('[data-tm-set]');
+        if (!b) return;
+        if (b.dataset.tmSet) MS.cfg.timeMode = b.dataset.tmSet; else delete MS.cfg.timeMode;
+        S.saveCfg();
+        $$('[data-tm-set]', sh).forEach((x) => { const on = x === b; x.classList.toggle('on', on); x.setAttribute('aria-pressed', String(on)); });
+        renderMain();
       });
       $('#dens-seg', sh).addEventListener('click', (e) => {
         const b = e.target.closest('[data-dens-set]');
@@ -2504,6 +2632,7 @@ import { mdEdit, mdIndent } from './md-edit.js';
     add('Действия', 'Синхронизировать', () => $('[data-act="sync"]').click());
     if (!isVault() && !hidden('board')) add('Действия', 'Колонки доски', () => boardSheet(cur()));
     if (!hidden('timer') || MS.time.running()) add('Действия', MS.time.running() ? 'Остановить учёт времени' : 'Начать учёт времени', toggleTimer);
+    if (!hidden('timer') && !isVault()) add('Действия', 'Добавить время вручную', () => timeSheet(cur()));
     add('Действия', 'Новый спейс', () => $('[data-act="new-space"]').click());
     add('Действия', 'Настройки', () => $('[data-act="settings"]').click());
     add('Действия', 'Горячие клавиши', keysSheet, '?');
@@ -2626,14 +2755,14 @@ import { mdEdit, mdIndent } from './md-edit.js';
   function toggleTimer() {
     if (MS.time.running()) {
       const done = MS.time.stop();
-      toast(done ? `Записано: ${done.minutes} мин` : 'Слишком коротко, не записано');
+      toast(done ? `Записано: ${MS.time.fmt(done.minutes)}` : 'Слишком коротко, не записано');
     } else if (isVault()) {
       toast('Учёт времени не ведётся в сейфе');
     } else {
       MS.time.start(MS.cfg.space);
       toast('Учёт времени запущен');
     }
-    renderSide();
+    render();
     showTimer();
   }
   // Идущий таймер виден всегда: пилюля в шапке с живым временем и точкой цвета спейса,
@@ -2658,7 +2787,9 @@ import { mdEdit, mdIndent } from './md-edit.js';
     if (!pill.firstChild) pill.innerHTML = `<span class="tp-dot" aria-hidden="true"></span><span class="tp-time"></span><span class="tp-space"></span><span class="tp-stop" aria-hidden="true">${icon('stop', 14)}<span class="tp-stop-t">Стоп</span></span>`;
     pill.hidden = false;
     pill.style.setProperty('--sc', d ? d.color : MS.COLORS[0]);
-    $('.tp-space', pill).textContent = d && d.id !== MS.cfg.space ? d.name : '';
+    const task = r.task && d && d.items[r.task] && !d.items[r.task].deleted ? d.items[r.task] : null;
+    $('.tp-space', pill).textContent = task ? task.title : d && d.id !== MS.cfg.space ? d.name : '';
+    pill.classList.toggle('remote', MS.time.elsewhere(r));
     tickTimer();
     if (!timerTick) timerTick = setInterval(tickTimer, 1000);
   }
@@ -2670,7 +2801,8 @@ import { mdEdit, mdIndent } from './md-edit.js';
     const long = ms > LONG_MS;
     $('.tp-time', pill).textContent = clock(ms, true);
     pill.classList.toggle('long', long);
-    const label = `Идёт учёт времени${d ? ` в «${d.name}»` : ''}: ${clock(ms, true)}. Нажмите, чтобы остановить и записать`;
+    const task = r.task && d && d.items[r.task] && !d.items[r.task].deleted ? d.items[r.task] : null;
+    const label = `Идёт учёт времени${task ? ` по задаче «${task.title}»` : ''}${d ? ` в «${d.name}»` : ''}${MS.time.elsewhere(r) ? ', запущен на другом устройстве' : ''}: ${clock(ms, true)}. Нажмите, чтобы остановить и записать`;
     pill.title = label; pill.setAttribute('aria-label', label);
     document.title = `● ${clock(ms)} — MSync`;
     if (long && !longWarned) { longWarned = true; toast('Учёт времени идёт больше 8 часов. Не забыли остановить?'); }
@@ -2682,7 +2814,7 @@ import { mdEdit, mdIndent } from './md-edit.js';
 
     $('#timer-pill').addEventListener('click', toggleTimer);
     // Таймер запустили или остановили в другой вкладке: показываем сразу, без перезагрузки.
-    window.addEventListener('storage', (e) => { if (e.key === 'ms:timer') { renderSide(); showTimer(); } });
+    window.addEventListener('storage', (e) => { if (e.key === 'ms:timer') { MS.time.fromMirror(e.newValue); render(); showTimer(); } });
     $('.sidebar').addEventListener('click', (e) => {
       const ed = e.target.closest('[data-edit-space]');
       if (ed) { spaceSheet(ed.dataset.editSpace); return; }
@@ -2764,6 +2896,8 @@ import { mdEdit, mdIndent } from './md-edit.js';
           return;
         }
         if (a === 'board-setup') { boardSheet(doc); return; }
+        if (a === 'time-add') { timeSheet(doc); return; }
+        if (a === 'time-edit') { timeSheet(doc, act.dataset.timeId); return; }
         if (a === 'today-unplan') {
           const tdoc = S.doc(li.dataset.space), t = tdoc && tdoc.items[li.dataset.id];
           if (t) { F().togglePlan(tdoc, t, today()); render(); toast('Убрано из «Сегодня»', () => { F().togglePlan(tdoc, t, today()); render(); }); }
@@ -2837,6 +2971,7 @@ import { mdEdit, mdIndent } from './md-edit.js';
           render();
         } else if (a === 'open') taskSheet(li.dataset.id);
         else if (a === 'pin') pinTask(doc, li.dataset.id);
+        else if (a === 'play') playTask(doc, li.dataset.id);
         else if (a === 'add-list') {
           const l = S.put(doc, { id: MS.uid(), type: 'list', name: 'Новый список', order: Math.max(0, ...listsOf(doc).map((x) => x.order || 0)) + 1 });
           render();
@@ -3095,6 +3230,9 @@ import { mdEdit, mdIndent } from './md-edit.js';
     MS.onChange = () => MS.sync.schedule();
     MS.onSync = (changed) => {
       if (changed) F().scrubPurgedBackups(); // синхронизация могла принести записи, ушедшие в сейф
+      // Таймер могли запустить или остановить на другом устройстве.
+      MS.time.refreshMirror();
+      showTimer();
       renderSide();
       if (MS.sync.state.status === 'ok') MS.share.cleanupExpired().catch(() => { /* нет права на gists или нет связи: попробуем позже */ });
       const typing = /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement.tagName);
@@ -3124,6 +3262,7 @@ import { mdEdit, mdIndent } from './md-edit.js';
   // ---------- запуск ----------
   S.init();
   F().migrateTemplates();
+  MS.time.init();
   F().backupIfDue(today());
   F().scrubPurgedBackups();
   bind();
