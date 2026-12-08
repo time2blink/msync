@@ -69,6 +69,10 @@ function sanitize(doc, expectId) {
       if (rel.length) it.rel = rel; else delete it.rel;
     }
     if ('fields' in it) { const f = cleanFields(it.fields); if (f) it.fields = f; else delete it.fields; }
+    // Валюта записи «Расходов» (этап 14): код попадает в страницу, курс — в расчёт; inc — доход.
+    if ('ccy' in it && !/^[A-Z]{3}$/.test(String(it.ccy))) delete it.ccy;
+    if ('rate' in it && !(typeof it.rate === 'number' && it.rate > 0 && it.rate < 1e7)) delete it.rate;
+    if ('inc' in it && it.inc !== true) delete it.inc;
     // Файлы (этап 10): имя и тип попадают в страницу, ключ — в расшифровку.
     if ('files' in it) { const f = cleanFiles(it.files); if (f.length) it.files = f; else delete it.files; }
   }

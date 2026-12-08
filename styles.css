@@ -1653,6 +1653,51 @@ img.broken { visibility: hidden; }
   .money-add .btn { padding: 0 0.8rem; }
 }
 
+/* ---------- Валюты и доходы (этап 14) ---------- */
+.ms-inc { font-size: 0.85rem; color: var(--text-2); font-variant-numeric: tabular-nums; }
+.ms-inc b { font-weight: 650; }
+.ms-inc b.pos { color: #1f8a4c; }
+.ms-inc b.neg { color: var(--danger); }
+.ms-miss {
+  align-self: flex-start; margin-top: 0.3rem; padding: 0.3rem 0.65rem; border-radius: 999px; font-size: 0.82rem; font-weight: 550; text-align: left;
+  background: color-mix(in srgb, #d97706 16%, transparent); color: color-mix(in srgb, #d97706 72%, var(--text));
+}
+@media (hover: hover) { .ms-miss:hover { background: color-mix(in srgb, #d97706 24%, transparent); } }
+.mx-amt { display: flex; flex-direction: column; align-items: flex-end; }
+.mx-conv { font-size: 0.76rem; font-weight: 500; color: var(--text-3); }
+.mx-row.is-inc .mx-amt { color: #1f8a4c; }
+.mx-kind { color: #1f8a4c; }
+.money-setup {
+  display: flex; flex-direction: column; gap: 0.45rem; padding: 1rem 1.15rem;
+  background: var(--surface); border-radius: var(--r-lg); box-shadow: var(--shadow-card); border: 1px solid transparent;
+}
+.money-setup h3 { font-size: 1.05rem; font-weight: 650; letter-spacing: -0.015em; }
+.cur-chips { display: flex; flex-wrap: wrap; gap: 0.4rem; margin-top: 0.2rem; }
+.cur-chips .chip-btn { gap: 0.4rem; height: 2.2rem; padding: 0 0.85rem; border-radius: 999px; background: var(--hover); color: var(--text); font-size: 0.88rem; }
+.cur-chips .chip-btn b { color: var(--accent-text, var(--accent)); font-weight: 650; }
+@media (hover: hover) { .cur-chips .chip-btn:hover { background: var(--tint-strong); } }
+.cur-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 0.15rem; }
+.cur-row { display: grid; grid-template-columns: minmax(0, 1fr) auto auto auto; align-items: center; gap: 0.6rem; padding: 0.35rem 0; border-bottom: 1px solid var(--line); }
+.cur-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 0.92rem; color: var(--text-2); }
+.cur-name b { color: var(--text); font-weight: 650; margin-right: 0.25rem; }
+:is(.sheet, .panel) label.cur-rate { flex-direction: row; align-items: center; gap: 0.35rem; font-size: 0.88rem; white-space: nowrap; }
+#cur-box .cur-rate input { width: 6.5rem; flex: none; text-align: right; font-variant-numeric: tabular-nums; }
+.cur-when { font-size: 0.78rem; color: var(--text-3); white-space: nowrap; min-width: 4.5rem; }
+:is(.sheet, .panel) .cur-add { flex-direction: row; align-items: center; gap: 0.5rem; margin-top: 0.4rem; }
+.cur-add select { flex: 1; min-width: 0; }
+.rs-money { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-items: end; gap: 0.6rem 0.9rem; margin: 0.2rem 0 0.3rem; }
+.rs-money .rs-kind, .rs-money .rs-conv { grid-column: 1 / -1; justify-self: start; }
+.rs-rate-in { display: flex; align-items: center; gap: 0.4rem; color: var(--text-2); }
+#rs-money .rs-rate-in input { flex: 1; width: auto; min-width: 0; text-align: right; font-variant-numeric: tabular-nums; }
+.rs-conv { margin: 0; font-variant-numeric: tabular-nums; }
+.rs-conv:empty { display: none; }
+@media (max-width: 560px) {
+  .cur-row { grid-template-columns: minmax(0, 1fr) auto; }
+  .cur-row .cur-rate { grid-column: 1; }
+  .cur-row .cur-when { grid-column: 1; grid-row: 3; }
+  .cur-row [data-cur-del] { grid-column: 2; grid-row: 1; }
+}
+
 /* ---------- Сейф: типы записей (этап 6) ---------- */
 .chip.soon { background: color-mix(in srgb, #d97706 16%, transparent); color: color-mix(in srgb, #d97706 72%, var(--text)); }
 button.chip { cursor: pointer; }

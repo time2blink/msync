@@ -1072,22 +1072,45 @@ import { makeFields } from './fields.js';
       return `<th scope="col" class="${cls}" aria-sort="${on ? (c.dir > 0 ? 'ascending' : 'descending') : 'none'}"><button type="button" data-act="coll-sort" data-ty="${esc(ty.id)}" data-key="${esc(key)}">${esc(label)}${on ? icon(c.dir > 0 ? 'up' : 'down', 13) : ''}</button></th>`;
     };
     const totals = ty.defs.map((d) => X().total(d, rows.map((it) => X().valueOf(it, d))));
+    const mt = moneyColl(ty);
+    if (mt) {
+      const i = ty.defs.findIndex((d) => d.key === 'amount');
+      if (i >= 0) totals[i] = mt.total(rows);
+    }
     return `<div class="coll-table-wrap"><table class="coll-table">
       <thead><tr>${th('title', 'Название', 'c-title')}${task ? th('due', 'Срок') : ''}${ty.defs.map((d) => th(d.key, d.label, NUM_KINDS.has(d.kind) ? 'tnum' : '')).join('')}</tr></thead>
       <tbody>${rows.map((it) => `<tr data-id="${esc(it.id)}" class="${it.done ? 'is-done' : ''}">
         <th scope="row" class="c-title"><button type="button" class="coll-open" data-act="coll-open">${esc(itemTitle(it))}</button></th>
         ${task ? `<td class="${isLate(it) ? 'late' : ''}">${it.due ? esc(dueText(it)) : ''}</td>` : ''}
-        ${ty.defs.map((d) => `<td class="${NUM_KINDS.has(d.kind) ? 'tnum ' : ''}k-${d.kind}">${TF.cell(d, X().valueOf(it, d), ctx)}</td>`).join('')}
+        ${ty.defs.map((d) => `<td class="${NUM_KINDS.has(d.kind) ? 'tnum ' : ''}k-${d.kind}">${mt ? mt.cell(d, it, ctx) : TF.cell(d, X().valueOf(it, d), ctx)}</td>`).join('')}
       </tr>`).join('')}</tbody>
       ${totals.some(Boolean) ? `<tfoot><tr><th scope="row">Итого: ${rows.length}</th>${task ? '<td></td>' : ''}${totals.map((t, i) => `<td class="${NUM_KINDS.has(ty.defs[i].kind) ? 'tnum' : ''}">${t ? esc(t.text) : ''}</td>`).join('')}</tr></tfoot>` : ''}
     </table></div>`;
   }
+  // «Расходы» в «Коллекциях» (этап 14): сумма — в валюте записи, у дохода плюс; итог — траты в основной валюте.
+  function moneyColl(ty) {
+    if (ty.id !== MS.money.TYPE_ID) return null;
+    const M = M$(), C = M.cfg();
+    return {
+      cell: (d, it, ctx) => {
+        if (d.key !== 'amount') return TF.cell(d, X().valueOf(it, d), ctx);
+        const h = TF.cell({ ...d, currency: M.symbolOf(M.ccyOf(it, C)) }, X().valueOf(it, d), ctx);
+        return h && it.inc ? '+' + h : h;
+      },
+      total: (rows) => {
+        let out = 0, inc = 0;
+        for (const it of rows) { const b = M.baseOf(it, C); if (b === null) continue; if (it.inc) inc += b; else out += b; }
+        return out || inc ? { text: `${fmtM(out)}${inc ? ` · +${fmtM(inc)}` : ''}` } : null;
+      },
+    };
+  }
   function collCards(doc, ty, rows, ctx) {
     const img = ty.defs.find((d) => d.kind === 'image');
     const shown = ty.defs.filter((d) => d.kind !== 'image' && d.kind !== 'longtext');
+    const mt = moneyColl(ty);
     return `<div class="coll-cards">${rows.map((it) => {
       const cover = img && X().valueOf(it, img);
-      const props = shown.map((d) => [d, TF.cell(d, X().valueOf(it, d), ctx)]).filter(([, h]) => h).slice(0, 5);
+      const props = shown.map((d) => [d, mt ? mt.cell(d, it, ctx) : TF.cell(d, X().valueOf(it, d), ctx)]).filter(([, h]) => h).slice(0, 5);
       const text = ty.base === 'note' ? F().mdToText(it.body || '').slice(0, 160) : ty.base === 'task' ? (it.note || '').slice(0, 160) : '';
       return `<article class="ccard ${it.done ? 'is-done' : ''}" data-id="${esc(it.id)}">
         ${cover && !isVault() ? `<img class="ccard-cover" data-img="${esc(String(cover).slice(4))}" alt="">` : ''}
@@ -1441,6 +1464,23 @@ import { makeFields } from './fields.js';
     const fresh = !r;
     const ty = X().typeById(fresh ? tyId : r.kind);
     if (fresh) { if (!ty) return; r = X().blank(ty); }
+    const isM = r.kind === MS.money.TYPE_ID;
+    // Запись «Расходов» (этап 14): у суммы — знак валюты записи, над полями — расход или доход, валюта и курс.
+    const tyShow = () => (isM && ty ? { ...ty, defs: ty.defs.map((d) => (d.key === 'amount' ? { ...d, currency: M$().symbolOf(M$().ccyOf(r)) } : d)) } : ty);
+    const convText = () => {
+      const M = M$(), C = M.cfg();
+      if (M.ccyOf(r, C) === C.base) return '';
+      const b = M.baseOf(r, C);
+      return b === null ? 'Курса нет: запись не входит в итоги' : `= ${esc(fmtM(b))}`;
+    };
+    const mbox = () => {
+      const M = M$(), C = M.cfg(), code = M.ccyOf(r, C), list = [...new Set([...M.codes(C), code])];
+      const rate = r.rate > 0 ? r.rate : M.rateOf(code, C);
+      return `<div class="seg rs-kind" role="group" aria-label="Расход или доход"><button type="button" data-rs-inc="0" class="${r.inc ? '' : 'on'}" aria-pressed="${!r.inc}">Расход</button><button type="button" data-rs-inc="1" class="${r.inc ? 'on' : ''}" aria-pressed="${!!r.inc}">Доход</button></div>
+        <label class="rs-ccy">Валюта<select id="rs-ccy">${curOpts(list, code)}</select></label>
+        ${code !== C.base ? `<label class="rs-rate">Курс: 1 ${esc(code)} =<span class="rs-rate-in"><input id="rs-rate" inputmode="decimal" value="${rate ? esc(String(rate).replace('.', ',')) : ''}" placeholder="курс" autocomplete="off"><span>${esc(M.symbolOf(C.base))}</span></span></label>` : ''}
+        <p class="hint rs-conv" id="rs-conv">${convText()}</p>`;
+    };
     const save = () => {
       const d = cur();
       if (!d) return;
@@ -1448,12 +1488,15 @@ import { makeFields } from './fields.js';
       const now = d.items[r.id];
       if (now && now.meta && (!r.meta || (now.meta.at || 0) > (r.meta.at || 0))) r.meta = now.meta;
       S.put(d, r); panelLive();
+      const cv = document.getElementById('rs-conv');
+      if (cv) cv.innerHTML = convText();
     };
     openSheet(`
       <p class="sheet-kicker">${icon(r.kind === MS.money.TYPE_ID ? 'wallet' : r.kind === L$().TYPE_ID ? 'link' : 'table', 15)}<span>${esc(ty ? ty.name : 'Запись')}${ty && ty.archived ? ' · тип в архиве' : ''}${r.sub ? ` · по подписке${doc.items[r.sub] && !doc.items[r.sub].deleted ? ` «${esc(doc.items[r.sub].title || '')}»` : ''}` : ''}</span></p>
       <textarea class="sheet-title" id="rs-title" rows="1" placeholder="Название" aria-label="Название записи" ${fresh ? 'autofocus' : ''}>${esc(r.title || '')}</textarea>
       ${!fresh && L$().isLink(r) ? linkPrevHtml(r) : ''}
-      <div id="rs-fields">${ty ? TF.formHtml(ty, r, fctx(doc, r.id)) : '<p class="hint">Тип этой записи удалён, поля не показать.</p>'}</div>
+      ${isM ? `<div class="rs-money" id="rs-money">${mbox()}</div>` : ''}
+      <div id="rs-fields">${ty ? TF.formHtml(tyShow(), r, fctx(doc, r.id)) : '<p class="hint">Тип этой записи удалён, поля не показать.</p>'}</div>
       ${fresh ? '' : `<details class="hist"><summary>История версий</summary><div id="rs-hist">${histHtml(doc, r.id)}</div></details>`}
       <div class="sheet-foot">
         ${fresh ? '' : `<button type="button" class="btn danger" id="rs-del">${icon('trash', 16)} Удалить</button>`}
@@ -1473,6 +1516,37 @@ import { makeFields } from './fields.js';
       });
       $('#rs-title', sh).addEventListener('keydown', titleEnter);
       bindFields($('#rs-fields', sh), () => r, save);
+      const mbx = $('#rs-money', sh);
+      if (mbx) {
+        const repaintM = () => { mbx.innerHTML = mbox(); const suf = $('.tf-row[data-key="amount"] .tf-suffix', sh); if (suf) suf.textContent = M$().symbolOf(M$().ccyOf(r)); };
+        mbx.addEventListener('click', (e) => {
+          const b = e.target.closest('[data-rs-inc]');
+          if (!b) return;
+          if (b.dataset.rsInc === '1') r.inc = true; else delete r.inc;
+          save(); repaintM();
+        });
+        mbx.addEventListener('input', (e) => {
+          if (e.target.id !== 'rs-rate') return;
+          const v = M$().parseRate(e.target.value);
+          if (v) { r.rate = v; $('#rs-conv', sh).innerHTML = convText(); }
+        });
+        mbx.addEventListener('change', (e) => {
+          if (e.target.id === 'rs-ccy') {
+            M$().setItemCcy(r, e.target.value);
+            save(); repaintM();
+            const ri = $('#rs-rate', sh);
+            if (ri && !ri.value) ri.focus();
+            return;
+          }
+          if (e.target.id !== 'rs-rate' || !e.target.value.trim()) return;
+          const v = M$().parseRate(e.target.value);
+          if (!v) { toast('Курс — число больше нуля, например 17,85'); return; }
+          r.rate = v;
+          save();
+          // Курс, указанный в записи, — и курс по умолчанию, если запись не старее прежнего курса.
+          M$().setRate(r.ccy, v, M$().dateOf(r), false);
+        });
+      }
       const tb = $('#rs-type', sh);
       if (tb) tb.addEventListener('click', () => typeSheet(ty.id));
       const hist = $('#rs-hist', sh);
@@ -1515,7 +1589,7 @@ import { makeFields } from './fields.js';
           <button type="button" class="icon-btn" data-tfd="del" ${locked(f) ? `disabled aria-label="${lockWhy}" title="${lockWhy}"` : `aria-label="Убрать поле ${i + 1}" title="Убрать поле"`}>${icon('x', 16)}</button>
         </span>
         ${X().hasOptions(f.kind) ? `<input class="tfd-opts" value="${esc((f.options || []).join(', '))}" placeholder="Варианты через запятую: Хочу, Начал, Готово" aria-label="Варианты поля ${i + 1}" autocomplete="off">` : ''}
-        ${f.kind === 'money' ? `<label class="tfd-curl">Валюта<input class="tfd-cur" value="${esc(f.currency || '₽')}" maxlength="5" aria-label="Валюта поля ${i + 1}" autocomplete="off"></label>` : ''}
+        ${f.kind === 'money' ? (old && old.id === MS.money.TYPE_ID && f.key === 'amount' ? '<p class="hint tfd-curl">Валюта — кнопкой «Валюты» на экране «Расходы»</p>' : `<label class="tfd-curl">Валюта<input class="tfd-cur" value="${esc(f.currency || '₽')}" maxlength="5" aria-label="Валюта поля ${i + 1}" autocomplete="off"></label>`) : ''}
         ${f.kind === 'date' ? `<label class="tfd-curl tfd-expl"><input type="checkbox" class="tfd-exp" ${f.expires ? 'checked' : ''}> Срок действия — показывать, сколько осталось</label>` : ''}
       </li>`).join('') || '<li class="hint tf-def-none">Полей нет: у записей будет только название.</li>';
     openSheet(`
@@ -1641,7 +1715,7 @@ import { makeFields } from './fields.js';
   // «Все спейсы» — настройка этого устройства. В сейфе и при одном спейсе — только текущий спейс.
   const moneyAll = () => !!MS.cfg.moneyAll && !isVault() && S.spaces().length > 1;
   const moneyDocs = (doc) => (moneyAll() ? S.spaces() : [doc]);
-  const moneyRows = (doc) => moneyDocs(doc).flatMap((d) => M$().expensesOf(d).map((it) => ({ it, space: d.id })));
+  const moneyRows = (doc) => moneyDocs(doc).flatMap((d) => M$().moneyOf(d).map((it) => ({ it, space: d.id })));
   const moneySubs = (doc) => (isVault() ? [] : moneyDocs(doc).flatMap((d) => M$().subsOf(d).map((x) => ({ s: x, space: d.id }))));
   const fmtM = (n) => X().fmtMoney(Math.round(n * 100) / 100, M$().currency());
   const plural = (n, one, few, many) => { const a = n % 10, b = n % 100; return a === 1 && b !== 11 ? one : a >= 2 && a <= 4 && (b < 12 || b > 14) ? few : many; };
@@ -1653,11 +1727,21 @@ import { makeFields } from './fields.js';
     return new Date(yy, mm - 1, dd).toLocaleDateString('ru', { weekday: 'short', day: 'numeric', month: 'long' });
   }
   const shortDay = (d) => { const [yy, mm, dd] = d.split('-').map(Number); return new Date(yy, mm - 1, dd).toLocaleDateString('ru', { day: 'numeric', month: 'short' }).replace('.', ''); };
+  // Сумма записи в её валюте; у другой валюты — ещё в основной (или «нет курса»). Доход — с плюсом.
+  function moneyAmt(it, C) {
+    const M = M$(), code = M.ccyOf(it, C), own = (it.inc ? '+' : '') + M.fmtIn(M.amountOfItem(it), code);
+    if (code === C.base) return esc(own);
+    const b = M.baseOf(it, C);
+    return `${esc(own)}<small class="mx-conv">${b === null ? 'нет курса' : '≈ ' + esc(fmtM(b))}</small>`;
+  }
+  // Варианты выбора валюты: «USD · Доллар США».
+  const curOpts = (list, sel) => list.map((c) => `<option value="${esc(c)}" ${c === sel ? 'selected' : ''}>${esc(c)} · ${esc(M$().nameOf(c))}</option>`).join('');
+  const SETUP_CUR = ['UAH', 'EUR', 'USD', 'MDL', 'RUB', 'INR', 'PLN', 'KZT'];
   function moneyView(doc) {
-    const M = M$(), thisM = today().slice(0, 7), m = moneyM || thisM, year = thisM.slice(0, 4);
+    const M = M$(), C = M.cfg(), thisM = today().slice(0, 7), m = moneyM || thisM, year = thisM.slice(0, 4);
     const all = moneyRows(doc), items = all.map((r) => r.it);
-    const sum = M.summary(items, m), prev = M.summary(items, M.shiftYm(m, -1));
-    const hist = M.months(items, m < thisM ? M.shiftYm(m, Math.min(2, (+thisM.slice(0, 4) - +m.slice(0, 4)) * 12 + (+thisM.slice(5) - +m.slice(5)))) : m, 6);
+    const sum = M.summary(items, m, C), prev = M.summary(items, M.shiftYm(m, -1), C);
+    const hist = M.months(items, m < thisM ? M.shiftYm(m, Math.min(2, (+thisM.slice(0, 4) - +m.slice(0, 4)) * 12 + (+thisM.slice(5) - +m.slice(5)))) : m, 6, C);
     const top = Math.max(1, ...hist.map((x) => x.total));
     const names = Object.fromEntries(S.spaces().map((d) => [d.id, d.name]));
     const many = moneyAll();
@@ -1670,11 +1754,18 @@ import { makeFields } from './fields.js';
       const p = Math.round(((sum.total - prev.total) / prev.total) * 100);
       cmp = ` · ${M.monthIn(M.shiftYm(m, -1), year)} ${fmtM(prev.total)}${sum.total && p ? ` <span class="ms-delta ${p > 0 ? 'up' : 'down'}">${p > 0 ? '+' : '−'}${Math.abs(p)}%</span>` : ''}`;
     }
+    // Первый раз, пока записей нет: какую валюту считать основной.
+    const setup = !C.set && !items.length ? `<section class="money-setup" aria-labelledby="ms-setup-h">
+        <h3 id="ms-setup-h">В какой валюте считать?</h3>
+        <p class="hint">В ней будут все итоги. Другие валюты и их курсы — потом, кнопкой «Валюты».</p>
+        <div class="cur-chips">${SETUP_CUR.map((c) => `<button type="button" class="chip-btn" data-act="money-base" data-code="${c}"><b>${esc(M.symbolOf(c))}</b> ${esc(M.nameOf(c))}</button>`).join('')}<button type="button" class="chip-btn" data-act="money-cur">Другая…</button></div>
+      </section>` : '';
     const head = `<form class="money-add" data-money-add autocomplete="off">
-        <label class="money-input">${icon('wallet', 18)}<input name="q" placeholder="-500 кофе #еда" aria-label="Расход: сумма, на что, #категория" enterkeyhint="done" maxlength="300"></label>
+        <label class="money-input">${icon('wallet', 18)}<input name="q" placeholder="-500 кофе #еда" aria-label="Расход или доход: сумма, на что, #категория" enterkeyhint="done" maxlength="300"></label>
         <button class="btn primary">Записать</button>
       </form>
-      <p class="hint money-tip">Сумма, на что и #категория. Другая дата — «вчера» или 05.12. Так же можно написать в строке новой задачи.</p>
+      <p class="hint money-tip">-500 кофе #еда — расход, +1000 $ зарплата — доход. Валюта: €, грн, лей или код (USD), курс: @17,85. Дата: «вчера» или 05.12.</p>
+      ${setup}
       <div class="money-bar">
         <div class="month-nav">
           <button type="button" class="icon-btn" data-act="money-m" data-to="${M.shiftYm(m, -1)}" aria-label="Прошлый месяц" title="Прошлый месяц">${icon('left', 18)}</button>
@@ -1683,13 +1774,18 @@ import { makeFields } from './fields.js';
         </div>
         ${scopeSeg}
         <span class="grow"></span>
-        ${isVault() ? '' : `<button type="button" class="btn" data-act="money-csv" title="Траты месяца в CSV для Excel">CSV</button>`}
+        <button type="button" class="btn" data-act="money-cur" title="Основная валюта, другие валюты и курсы">Валюты · ${esc(C.base)}</button>
+        ${isVault() ? '' : `<button type="button" class="btn" data-act="money-csv" title="Записи месяца в CSV для Excel">CSV</button>`}
       </div>`;
+    const net = Math.round((sum.income - sum.total) * 100) / 100;
+    const incLine = sum.incCount ? `<span class="ms-inc">Пришло ${fmtM(sum.income)} · остаток <b class="${net < 0 ? 'neg' : 'pos'}">${net < 0 ? '−' : '+'}${fmtM(Math.abs(net))}</b></span>` : '';
+    const missLine = sum.missing ? `<button type="button" class="ms-miss" data-act="money-cur" data-miss="1">Без курса: ${sum.missing} ${plural(sum.missing, 'запись', 'записи', 'записей')} — не в итогах. Указать курс</button>` : '';
     const card = `<section class="money-sum">
         <div class="ms-head">
           <span class="ms-label">${m === thisM ? 'Потрачено в этом месяце' : 'Потрачено ' + M.monthIn(m, year)}</span>
           <strong class="ms-total">${fmtM(sum.total)}</strong>
           <span class="ms-sub">${sum.count ? `${sum.count} ${plural(sum.count, 'трата', 'траты', 'трат')} · ≈ ${fmtM(Math.round(sum.total / days))} в день` : 'Трат нет'}${cmp}</span>
+          ${incLine}${missLine}
         </div>
         <div class="ms-chart" role="group" aria-label="Траты по месяцам">${hist.map((x) => `<button type="button" class="ms-bar ${x.m === m ? 'on' : ''}" data-act="money-m" data-to="${x.m}" ${x.m > thisM ? 'disabled' : ''} aria-label="${M.monthName(x.m)}: ${fmtM(x.total)}" title="${M.monthName(x.m)}: ${fmtM(x.total)}"><span class="ms-col"><span class="ms-fill" style="--h:${x.total ? Math.max(4, Math.round((x.total / top) * 100)) : 0}%"></span></span><span class="ms-mon">${M.monthShort(x.m)}</span></button>`).join('')}</div>
       </section>`;
@@ -1704,43 +1800,101 @@ import { makeFields } from './fields.js';
       .sort((a, b) => M.dateOf(b.it).localeCompare(M.dateOf(a.it)) || (b.it.createdAt || 0) - (a.it.createdAt || 0));
     const groups = [];
     for (const r of shown) { const d = M.dateOf(r.it); const g = groups[groups.length - 1]; if (g && g.d === d) g.rows.push(r); else groups.push({ d, rows: [r] }); }
+    // Сумма дня — только траты, в основной валюте.
+    const daySum = (rows) => rows.reduce((a, r) => { if (r.it.inc) return a; const b = M.baseOf(r.it, C); return b === null ? a : a + b; }, 0);
     const list = !items.length
-      ? '<p class="empty">Расходов пока нет. Впишите первый сверху: «-350 обед #еда». Подписки ниже записываются сами в день списания.</p>'
-      : !shown.length ? `<p class="empty">${moneyCat !== null ? `В «${esc(moneyCat || 'Без категории')}» ` : ''}${M.monthIn(m, year)} трат нет.</p>`
-        : groups.map((g) => `<div class="mx-day"><h4><span>${esc(moneyDay(g.d))}</span><span class="mx-dsum">${fmtM(g.rows.reduce((a, r) => a + M.amountOfItem(r.it), 0))}</span></h4>
-          <ul class="mx-list">${g.rows.map((r) => `<li class="mx-row" data-id="${esc(r.it.id)}" data-sp="${esc(r.space)}"><button type="button" class="mx-open" data-act="money-open">
-            <span class="mx-title">${r.it.sub ? `<span class="mx-sub" title="По подписке">${icon('repeat', 13)}</span>` : ''}${esc(r.it.title || 'Расход')}</span>
-            <span class="mx-meta">${M.catOf(r.it) && moneyCat === null ? `<span class="chip quiet">${esc(M.catOf(r.it))}</span>` : ''}${many ? `<span class="chip quiet">${esc(names[r.space] || '')}</span>` : ''}</span>
-            <span class="mx-amt">${fmtM(M.amountOfItem(r.it))}</span></button></li>`).join('')}</ul></div>`).join('');
+      ? '<p class="empty">Записей пока нет. Впишите первую сверху: «-350 обед #еда» или «+1000 $ зарплата». Подписки ниже записываются сами в день списания.</p>'
+      : !shown.length ? `<p class="empty">${moneyCat !== null ? `В «${esc(moneyCat || 'Без категории')}» ` : ''}${M.monthIn(m, year)} записей нет.</p>`
+        : groups.map((g) => { const ds = daySum(g.rows); return `<div class="mx-day"><h4><span>${esc(moneyDay(g.d))}</span><span class="mx-dsum">${ds ? fmtM(ds) : ''}</span></h4>
+          <ul class="mx-list">${g.rows.map((r) => `<li class="mx-row${r.it.inc ? ' is-inc' : ''}" data-id="${esc(r.it.id)}" data-sp="${esc(r.space)}"><button type="button" class="mx-open" data-act="money-open">
+            <span class="mx-title">${r.it.sub ? `<span class="mx-sub" title="По подписке">${icon('repeat', 13)}</span>` : ''}${esc(r.it.title || (r.it.inc ? 'Доход' : 'Расход'))}</span>
+            <span class="mx-meta">${r.it.inc ? '<span class="chip quiet mx-kind">доход</span>' : ''}${M.catOf(r.it) && moneyCat === null ? `<span class="chip quiet">${esc(M.catOf(r.it))}</span>` : ''}${many ? `<span class="chip quiet">${esc(names[r.space] || '')}</span>` : ''}</span>
+            <span class="mx-amt">${moneyAmt(r.it, C)}</span></button></li>`).join('')}</ul></div>`; }).join('');
     const filter = moneyCat !== null ? `<button type="button" class="chip-btn mc-clear" data-act="money-cat" data-cat="${esc(moneyCat)}" aria-label="Показать все категории">${esc(moneyCat || 'Без категории')} ${icon('x', 12)}</button>` : '';
     let subsHtml = '';
     if (!isVault()) {
       const subs = moneySubs(doc);
-      const monthly = subs.filter((x) => !x.s.paused).reduce((a, x) => a + M.perMonth(x.s), 0);
+      const monthly = subs.filter((x) => !x.s.paused).reduce((a, x) => { const b = M.perMonthBase(x.s, C); return b === null ? a : a + b; }, 0);
       subsHtml = `<section class="money-subs">
         <header class="mb-head"><h3>Подписки</h3>${monthly ? `<span class="hint">≈ ${fmtM(Math.round(monthly))} в месяц</span>` : ''}<span class="grow"></span>
           <button type="button" class="btn" data-act="sub-add">${icon('plus', 15)} Подписка</button></header>
         ${subs.length ? `<ul class="sub-list">${subs.map((x) => `<li class="sub-row ${x.s.paused ? 'paused' : ''}" data-id="${esc(x.s.id)}" data-sp="${esc(x.space)}"><button type="button" class="sub-open" data-act="sub-open">
             <span class="sub-title">${icon('repeat', 14)}${esc(x.s.title)}</span>
-            <span class="sub-meta">${fmtM(x.s.amount)} ${(M.PERIODS.find(([p]) => p === x.s.period) || ['', '', ''])[2]} · ${x.s.paused ? 'на паузе' : 'следующее ' + shortDay(x.s.next)}${many ? ` · ${esc(names[x.space] || '')}` : ''}</span></button></li>`).join('')}</ul>`
+            <span class="sub-meta">${esc(M.fmtIn(x.s.amount, x.s.ccy || C.base))} ${(M.PERIODS.find(([p]) => p === x.s.period) || ['', '', ''])[2]} · ${x.s.paused ? 'на паузе' : 'следующее ' + shortDay(x.s.next)}${many ? ` · ${esc(names[x.space] || '')}` : ''}</span></button></li>`).join('')}</ul>`
           : '<p class="hint">Музыка, облако, связь: впишите один раз — в день списания расход запишется сам, на всех устройствах один раз.</p>'}
       </section>`;
     }
     return `<div class="money">${head}${card}
       <div class="money-cols">
         <section class="money-cats"><header class="mb-head"><h3>По категориям</h3></header>${catRows}</section>
-        <section class="money-list"><header class="mb-head"><h3>Траты</h3>${filter}</header>${list}</section>
+        <section class="money-list"><header class="mb-head"><h3>${items.some((it) => it.inc) ? 'Траты и доходы' : 'Траты'}</h3>${filter}</header>${list}</section>
       </div>
       ${subsHtml}</div>`;
   }
+  // Окно «Валюты»: основная, другие валюты и их курсы по умолчанию. focus — код, у которого поставить курсор в курс.
+  function currencySheet(focus) {
+    const M = M$();
+    const paint = () => {
+      const C = M.cfg(), used = new Set(M.codes(C));
+      const baseOpts = M.CURRENCIES.map(([c, n, sym]) => `<option value="${c}" ${c === C.base ? 'selected' : ''}>${esc(sym === c ? c : `${sym} ${c}`)} · ${esc(n)}</option>`).join('')
+        + (M.CURRENCIES.some(([c]) => c === C.base) ? '' : `<option value="${esc(C.base)}" selected>${esc(C.base)}</option>`);
+      return `
+      <h2>Валюты</h2>
+      <p class="hint">Все итоги — в основной валюте. Запись в другой валюте запоминает курс на день записи: новый курс её не пересчитает. Курс можно написать и прямо в строке: «+1000 $ зарплата @17,85».</p>
+      <label class="te-field">Основная валюта<select id="cur-base">${baseOpts}</select></label>
+      <p class="hint">Смена основной валюты суммы не пересчитывает: «500» станет 500 в новой валюте. Это чтобы выбрать валюту в начале или исправить ошибку.</p>
+      <h3>Другие валюты и курс</h3>
+      ${C.list.length ? `<ul class="cur-list">${C.list.map((c) => {
+        const r = C.rates[c];
+        return `<li class="cur-row" data-code="${esc(c)}">
+          <span class="cur-name"><b>${esc(c)}</b> ${esc(M.nameOf(c))}</span>
+          <label class="cur-rate"><span>1 ${esc(c)} =</span><input inputmode="decimal" value="${r ? esc(String(r.r).replace('.', ',')) : ''}" placeholder="курс" aria-label="Курс: сколько ${esc(C.base)} в 1 ${esc(c)}" autocomplete="off"><span>${esc(M.symbolOf(C.base))}</span></label>
+          <span class="cur-when">${r ? (r.d ? 'с ' + esc(shortDay(r.d)) : '') : 'курса нет'}</span>
+          <button type="button" class="icon-btn" data-cur-del="${esc(c)}" aria-label="Убрать ${esc(c)}" title="Убрать валюту">${icon('x', 16)}</button>
+        </li>`;
+      }).join('')}</ul>` : '<p class="hint">Пока только основная. Добавьте валюту, в которой бывают траты или доходы.</p>'}
+      <form id="cur-add" class="cur-add"><select name="code" aria-label="Валюта, которую добавить"><option value="">Добавить валюту…</option>${M.CURRENCIES.filter(([c]) => !used.has(c)).map(([c, n]) => `<option value="${c}">${c} · ${esc(n)}</option>`).join('')}</select><button class="btn">Добавить</button></form>
+      <div class="sheet-foot"><span class="grow"></span><button type="button" class="btn primary" data-close>Готово</button></div>`;
+    };
+    openSheet(`<div id="cur-box">${paint()}</div>`, (sh) => {
+      const box = $('#cur-box', sh);
+      const again = (sel) => { box.innerHTML = paint(); const el = sel && $(sel, box); if (el) el.focus(); };
+      box.addEventListener('change', (e) => {
+        if (e.target.id === 'cur-base') { M.setBase(e.target.value); toast(`Основная валюта — ${M.nameOf(e.target.value)}`); again('#cur-base'); return; }
+        const row = e.target.closest('.cur-row');
+        if (!row || !e.target.matches('.cur-rate input') || !e.target.value.trim()) return;
+        const r = M.parseRate(e.target.value);
+        if (!r) { toast('Курс — число больше нуля, например 17,85'); e.target.focus(); return; }
+        M.setRate(row.dataset.code, r, today());
+        again(`[data-code="${row.dataset.code}"] .cur-rate input`);
+      });
+      box.addEventListener('click', (e) => {
+        const b = e.target.closest('[data-cur-del]');
+        if (!b) return;
+        M.removeCur(b.dataset.curDel);
+        toast(`${b.dataset.curDel} убрана. Записи в ней остались со своим курсом`);
+        again('#cur-add select');
+      });
+      box.addEventListener('submit', (e) => {
+        e.preventDefault();
+        const code = e.target.elements.code.value;
+        if (!code) return;
+        M.addCur(code);
+        again(`[data-code="${code}"] .cur-rate input`);
+      });
+      if (focus) { const el = $(`[data-code="${focus}"] .cur-rate input`, box); if (el) setTimeout(() => el.focus(), 40); }
+    }, render);
+  }
   // Записать расход строкой. Возвращает запись или показывает подсказку и даёт null.
   function addExpense(doc, text) {
-    const p = M$().parse(text, today());
+    const M = M$(), p = M.parse(text, today());
     if (p.error) { toast(p.error); return null; }
-    const ex = M$().add(doc, p);
-    const from = doc.id;
-    const cat = M$().catOf(ex);
-    toast(`Записано: ${fmtM(p.amount)}${cat ? ' · ' + cat : ''}${p.date !== today() ? ' · ' + shortDay(p.date) : ''}`, () => { const d = S.doc(from); if (d) { S.remove(d, ex.id, true); render(); } });
+    const ex = M.add(doc, p);
+    const from = doc.id, C = M.cfg(), code = M.ccyOf(ex, C);
+    const cat = M.catOf(ex);
+    const b = M.baseOf(ex, C);
+    const conv = code === C.base ? '' : b === null ? ` · курса ${code} нет, в итоги не войдёт` : ` ≈ ${fmtM(b)}`;
+    toast(`${ex.inc ? 'Доход' : 'Записано'}: ${ex.inc ? '+' : ''}${M.fmtIn(p.amount, code)}${conv}${cat ? ' · ' + cat : ''}${p.date !== today() ? ' · ' + shortDay(p.date) : ''}`, () => { const d = S.doc(from); if (d) { S.remove(d, ex.id, true); render(); } });
     return ex;
   }
   // Перейти к записи из другого спейса (на экране «Все спейсы»): спейс меняется, экран остаётся.
@@ -1755,12 +1909,17 @@ import { makeFields } from './fields.js';
     if (id && !s) return;
     const cats = M.cats();
     const cat = s ? s.cat || '' : 'Подписки';
+    const C = M.cfg(), multi = M.codes(C).length > 1 || (s && s.ccy);
+    const sc = s && s.ccy ? s.ccy : C.base;
     openSheet(`
       <h2>${s ? 'Подписка' : 'Новая подписка'}</h2>
       <form id="sub-form" novalidate>
         <label class="te-field">Название<input name="title" value="${esc(s ? s.title : '')}" maxlength="100" placeholder="Музыка, облако, связь" autocomplete="off" ${s ? '' : 'autofocus'}></label>
         <div class="fields">
-          <label>Сумма, ${esc(M.currency())}<input name="amount" value="${s ? esc(String(s.amount).replace('.', ',')) : ''}" inputmode="decimal" placeholder="299" autocomplete="off"></label>
+          <label>Сумма${multi ? '' : ', ' + esc(M.currency())}<input name="amount" value="${s ? esc(String(s.amount).replace('.', ',')) : ''}" inputmode="decimal" placeholder="299" autocomplete="off"></label>
+          ${multi ? `<label>Валюта<select name="ccy">${curOpts([...new Set([...M.codes(C), sc])], sc)}</select></label>` : ''}
+        </div>
+        <div class="fields">
           <label>Как часто<select name="period">${M.PERIODS.map(([p, n]) => `<option value="${p}" ${(s ? s.period : 'month') === p ? 'selected' : ''}>${n}</option>`).join('')}</select></label>
         </div>
         <div class="fields">
@@ -1778,7 +1937,7 @@ import { makeFields } from './fields.js';
       $('#sub-form', sh).addEventListener('submit', (e) => {
         e.preventDefault();
         const f = e.target.elements;
-        const r = M.saveSub(cur(), { id: s ? s.id : '', title: f.title.value, amount: f.amount.value, period: f.period.value, next: f.next.value, cat: f.cat.value });
+        const r = M.saveSub(cur(), { id: s ? s.id : '', title: f.title.value, amount: f.amount.value, period: f.period.value, next: f.next.value, cat: f.cat.value, ccy: f.ccy ? f.ccy.value : '' });
         if (r.error) { toast(r.error); return; }
         const n = M.chargeDue(cur(), today());
         closeSheet();
@@ -4399,6 +4558,7 @@ import { makeFields } from './fields.js';
     if (!isVault() && !hidden('board')) add('Действия', 'Колонки доски', () => boardSheet(cur()));
     add('Действия', 'Новый тип с полями', () => typeSheet());
     if (!hidden('money')) add('Действия', 'Записать расход', () => { query = ''; $('#search').value = ''; view = 'money'; focusAfter = '[data-money-add] input'; render(); });
+    if (!hidden('money')) add('Действия', 'Валюты и курсы', () => currencySheet());
     if (!hidden('money') && !isVault()) add('Действия', 'Новая подписка', () => subSheet());
     if (!hidden('coll')) add('Действия', 'Сохранить ссылку', linksGo);
     if (!hidden('coll')) myTypes().forEach((t) => add('Коллекции', t.name, () => { query = ''; $('#search').value = ''; view = 'coll'; collQ = ''; MS.cfg.collType = t.id; S.saveCfg(); render(); }));
@@ -4680,6 +4840,24 @@ import { makeFields } from './fields.js';
           return;
         }
         if (a === 'sub-add') { subSheet(); return; }
+        if (a === 'money-base') {
+          MS.money.setBase(act.dataset.code);
+          toast(`Считаю в валюте: ${MS.money.nameOf(act.dataset.code)}. Другие валюты — кнопкой «Валюты»`);
+          renderMain();
+          return;
+        }
+        if (a === 'money-cur') {
+          // «Указать курс»: валюты записей без курса попадают в список, курсор — в курс первой.
+          let focus = '';
+          if (act.dataset.miss) {
+            const M = MS.money, C = M.cfg(), m = moneyM || today().slice(0, 7);
+            const miss = [...new Set(moneyRows(doc).map((r) => r.it).filter((it) => M.ym(M.dateOf(it)) === m && M.baseOf(it, C) === null).map((it) => M.ccyOf(it, C)))];
+            for (const c of miss) M.addCur(c);
+            focus = miss[0] || '';
+          }
+          currencySheet(focus);
+          return;
+        }
         if (a === 'money-csv') {
           const m = moneyM || today().slice(0, 7);
           const names = Object.fromEntries(S.spaces().map((d) => [d.id, d.name]));

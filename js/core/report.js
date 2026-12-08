@@ -16,7 +16,7 @@ const zeros = () => Array(12).fill(0);
 const plural = (n, one, few, many) => { const a = n % 10, b = n % 100; return a === 1 && b !== 11 ? one : a >= 2 && a <= 4 && (b < 12 || b > 14) ? few : many; };
 
 // Итоги года по спейсам docs. Задача считается в день закрытия (doneAt), время — в день записи,
-// расход — в день траты, заметка — в день создания. Удалённое (в корзине) не считается.
+// расход — в день траты (в основной валюте; доходы не считаются), заметка — в день создания. Удалённое (в корзине) не считается.
 export function year(docs, y) {
   y = +y;
   const Y = String(y);
@@ -30,6 +30,7 @@ export function year(docs, y) {
     spaces: [],
   };
   const cats = new Map();
+  const mc = M().cfg(); // валюты (этап 14): расходы — в основной валюте, без курса не считаются
   for (const doc of docs) {
     if (!doc || doc.id === MS.VAULT) continue;
     const sp = { id: doc.id, name: doc.name, color: doc.color, tasks: 0, minutes: 0, money: 0 };
@@ -58,7 +59,8 @@ export function year(docs, y) {
       } else if (M().isExpense(it)) {
         const d = M().dateOf(it);
         if (d.slice(0, 4) !== Y) continue;
-        const a = M().amountOfItem(it);
+        const a = M().baseOf(it, mc);
+        if (a === null) continue;
         out.money.months[+d.slice(5, 7) - 1] += a;
         out.money.total += a;
         out.money.count++;

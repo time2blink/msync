@@ -74,7 +74,7 @@ async function fakeGithub(page) {
       year: p('-300 подарок 20.12.2026'),
       tags: p('-90 хлеб #еда #дача'),
       onlySum: p('-700'),
-      noSum: p('кофе'), plus: M.parse('+5000 зарплата', T).error || '', zero: p('-0 воздух'), badDate: p('-500 кофе 31.02'),
+      noSum: p('кофе'), plus: (() => { const r = M.parse('+5000 зарплата', T); return r.error ? 'ERR' : (r.inc ? 'inc' : '') + r.amount; })(), zero: p('-0 воздух'), badDate: p('-500 кофе 31.02'),
       adv: [M.advance('2026-01-31', 'month', 31), M.advance('2026-02-28', 'month', 31), M.advance('2024-02-29', 'year', 29), M.advance('2026-12-29', 'week')],
       week: Math.round(M.perMonth({ period: 'week', amount: 120 }) * 100) / 100,
     };
@@ -86,7 +86,7 @@ async function fakeGithub(page) {
   check('дата без года — прошедшая', pure.past === '300|подарок||2025-12-20' && pure.year === '300|подарок||2026-12-20', pure.past + ' ' + pure.year);
   check('первый тег — категория, остальные в названии', pure.tags === '90|хлеб #дача|еда|2026-12-08', pure.tags);
   check('только сумма', pure.onlySum === '700|||2026-12-08', pure.onlySum);
-  check('без суммы, ноль, «+», 31.02 — ошибка', pure.noSum === 'ERR' && pure.zero === 'ERR' && /Доходы/.test(pure.plus) && pure.badDate === 'ERR', JSON.stringify([pure.noSum, pure.zero, pure.plus, pure.badDate]));
+  check('без суммы, ноль, 31.02 — ошибка; «+» — доход (этап 14)', pure.noSum === 'ERR' && pure.zero === 'ERR' && pure.plus === 'inc5000' && pure.badDate === 'ERR', JSON.stringify([pure.noSum, pure.zero, pure.plus, pure.badDate]));
   check('следующее списание: конец месяца, 29 февраля, неделя', pure.adv.join(',') === '2026-02-28,2026-03-31,2025-02-28,2027-01-05', pure.adv.join(','));
   check('неделя в месяц — 52/12', pure.week === 520, String(pure.week));
 
@@ -94,7 +94,7 @@ async function fakeGithub(page) {
   check('раздел «Расходы» в меню', await A.evaluate(() => !!document.querySelector('.views [data-view="money"]')));
   await A.click('.views [data-view="money"]');
   await sleep(250);
-  check('пустой экран с подсказкой', /Расходов пока нет/.test(await text('.money-list')) && await A.evaluate(() => !MS.schema.typeById('ty-expense')));
+  check('пустой экран с подсказкой', /Записей пока нет/.test(await text('.money-list')) && await A.evaluate(() => !MS.schema.typeById('ty-expense')));
   const T = await A.evaluate(() => {
     const d = new Date(), pad = (n) => String(n).padStart(2, '0');
     const iso = (x) => `${x.getFullYear()}-${pad(x.getMonth() + 1)}-${pad(x.getDate())}`;
@@ -213,8 +213,8 @@ async function fakeGithub(page) {
     return MS.money.csv(rows, () => 'Работа 1');
   }, T);
   const lines = csv.replace(/^\uFEFF/, '').trim().split('\r\n');
-  check('CSV: заголовок', lines[0] === 'Дата;Спейс;Сумма;Валюта;Категория;Описание;Подписка', lines[0]);
-  check('CSV: копейки с запятой, подписка отмечена', lines.some((l) => /;Работа 1;1200,5;₽;Транспорт;такси;$/.test(l)) && lines.some((l) => /;299;₽;Подписки;Музыка;да$/.test(l)), lines.slice(1).join(' | '));
+  check('CSV: заголовок', lines[0] === 'Дата;Спейс;Вид;Сумма;Валюта;Курс;Сумма, RUB;Категория;Описание;Подписка', lines[0]);
+  check('CSV: копейки с запятой, подписка отмечена', lines.some((l) => /;Работа 1;Расход;1200,5;RUB;;1200,5;Транспорт;такси;$/.test(l)) && lines.some((l) => /;299;RUB;;299;Подписки;Музыка;да$/.test(l)), lines.slice(1).join(' | '));
 
   // ---- «Все спейсы»: расход другого спейса виден, по нажатию — переход в его спейс.
   await A.evaluate((T) => MS.money.add(MS.store.doc('personal'), { amount: 5000, title: 'стрижка', cat: 'Здоровье', date: T.today }), T);
