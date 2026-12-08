@@ -217,7 +217,32 @@ import './history.js';
     if (!remote || canon(body) !== canon(remote.json)) await putFile(path, body, remote ? remote.sha : null);
   }
 
+  // Входящие (этап 11): файлы inbox/*.json от расширения браузера. Запись создаётся с постоянным id
+  // (два устройства, забравшие один файл, создадут одну запись), файл удаляется. Файл чужого формата
+  // тоже удаляется, чтобы не разбирать его при каждой синхронизации.
+  async function pullInbox() {
+    if (!MS.inbox) return 0;
+    let list;
+    try { list = await api('inbox'); } catch (e) { if (e.transient) throw e; return 0; }
+    if (!Array.isArray(list)) return 0;
+    let n = 0;
+    const files = list.filter((f) => f.type === 'file' && /^[\w.-]{1,100}\.json$/.test(f.name)).sort((a, b) => a.name.localeCompare(b.name)).slice(0, 50);
+    for (const f of files) {
+      let entry = null;
+      try { const r = await getFile('inbox/' + f.name); entry = r && r.json; } catch (e) { if (e.transient) throw e; }
+      const res = MS.inbox.apply(entry, MS.inbox.idOf(f.name));
+      if (res.item) n++;
+      if (res.error === 'Нет спейса для входящих') continue; // заберём, когда появится спейс
+      try {
+        await api('inbox/' + f.name, { method: 'DELETE', body: JSON.stringify({ message: 'MSync: забрано из входящих', sha: f.sha }) });
+      } catch (e) { if (e.transient) throw e; /* другое устройство успело раньше */ }
+    }
+    return n;
+  }
+
   async function run() {
+    const got = await pullInbox();
+    if (got) state.inbox = (state.inbox || 0) + got;
     const listing = (await api('spaces')) || [];
     const remoteShas = {};
     if (Array.isArray(listing)) {
@@ -226,7 +251,7 @@ import './history.js';
         if (MS.store.ID.test(id)) remoteShas[id] = f.sha; // имя файла становится id спейса
       }
     }
-    let changed = false;
+    let changed = got > 0;
     for (const id of new Set([...Object.keys(MS.data.spaces), ...Object.keys(remoteShas)])) {
       if (await syncSpace(id, remoteShas[id])) changed = true;
     }

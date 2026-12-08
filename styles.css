@@ -1924,3 +1924,9 @@ button.chip { cursor: pointer; }
 .s3-cors summary { cursor: pointer; font-weight: 550; margin: 0.4rem 0; }
 .s3-status:empty { display: none; }
 .file-list li:not(:has([data-file-save])):not(.file-busy) .file-size { margin-right: calc(2rem + 0.4rem); }
+
+/* ---------- Входящие и «Поделиться» (этап 11) ---------- */
+.in-kinds { display: flex; margin: 0.25rem 0 1rem; }
+.in-kinds button { flex: 1; }
+.in-fields { grid-template-columns: minmax(0, 1fr); }
+.in-space-row { display: grid; gap: 0.35rem; max-width: 22rem; }

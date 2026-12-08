@@ -1,0 +1,21 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<title>MSync — настройки расширения</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body class="options">
+  <header class="top"><img src="icons/48.png" width="32" height="32" alt=""><h1>MSync — настройки расширения</h1></header>
+  <p>Расширение кладёт ссылки, задачи и заметки во «Входящие» — папку <code>inbox/</code> в вашем приватном репозитории данных MSync. MSync забирает их при синхронизации, в спейс, выбранный в его настройках («Входящие»).</p>
+  <p>Нужен токен GitHub fine-grained с доступом только к репозиторию данных и правом <b>Contents: Read and write</b> — такой же, как в MSync, или отдельный. Токен хранится только в этом браузере.</p>
+  <form id="form">
+    <label>Репозиторий<input name="repo" placeholder="логин/название-репозитория" autocomplete="off" spellcheck="false" required></label>
+    <label>Токен<input name="token" type="password" placeholder="github_pat_…" autocomplete="off" required></label>
+    <div class="foot"><button class="btn primary" id="go">Проверить и сохранить</button></div>
+    <p class="status" id="status" role="status"></p>
+  </form>
+  <p class="hint">Сохранять можно кнопкой расширения (Alt+Shift+S) или правой кнопкой мыши: страницу, ссылку, выделенный текст заметкой или задачей.</p>
+  <script type="module" src="options.js"></script>
+</body>
+</html>

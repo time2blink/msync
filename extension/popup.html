@@ -1,0 +1,24 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<title>Сохранить в MSync</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body class="popup">
+  <header class="top"><img src="icons/32.png" width="20" height="20" alt=""><h1>Сохранить в MSync</h1></header>
+  <div id="need" class="need" hidden>
+    <p>Укажите репозиторий данных MSync и токен GitHub — один раз на этом браузере.</p>
+    <button type="button" class="btn primary" id="setup">Настроить</button>
+  </div>
+  <form id="form" hidden>
+    <div class="seg" role="radiogroup" aria-label="Что сохранить" id="kinds"></div>
+    <label>Название<input name="title" autocomplete="off" maxlength="300"></label>
+    <label id="url-row">Адрес<input name="url" autocomplete="off" inputmode="url" maxlength="2000" spellcheck="false"></label>
+    <label>Текст<textarea name="text" rows="4" maxlength="20000" placeholder="Необязательно"></textarea></label>
+    <div class="foot"><button class="btn primary" id="go">Сохранить</button><a href="#" id="opts">Настройки</a></div>
+    <p class="status" id="status" role="status"></p>
+  </form>
+  <script type="module" src="popup.js"></script>
+</body>
+</html>

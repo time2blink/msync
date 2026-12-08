@@ -103,13 +103,14 @@ export function findDup(docs, url) {
   return null;
 }
 // Сохранить ссылку. Ответ: { item } | { dup: { doc, item } } | { error }.
-export function add(doc, text, docs) {
+// opts: id — свой id (входящие, этап 11), title — название вместо адреса.
+export function add(doc, text, docs, opts = {}) {
   const url = normUrl(text);
   if (!url) return { error: 'Это не похоже на ссылку: нужен адрес вида example.com или https://…' };
   const dup = findDup(docs || [doc], url);
   if (dup) return { dup };
   ensureType();
-  const item = S().put(doc, { id: MS.uid(), type: 'record', kind: TYPE_ID, title: titleFrom(url), titleAuto: true, createdAt: Date.now(), fields: { url, state: TODO } });
+  const item = S().put(doc, { id: opts.id || MS.uid(), type: 'record', kind: TYPE_ID, title: opts.title || titleFrom(url), titleAuto: !opts.title, createdAt: Date.now(), fields: { url, state: TODO } });
   return { item };
 }
 export function setRead(doc, id, on) {

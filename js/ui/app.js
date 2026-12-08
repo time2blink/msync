@@ -17,6 +17,7 @@ import '../core/plan.js';
 import '../core/report.js';
 import '../core/s3.js';
 import '../core/files.js';
+import '../core/inbox.js';
 import './ripple.js';
 import { mdEdit, mdIndent } from './md-edit.js';
 import { makeFields } from './fields.js';
@@ -2231,6 +2232,51 @@ import { makeFields } from './fields.js';
     return md;
   }
 
+  // ---------- «Поделиться» на телефоне (этап 11) ----------
+  // Установленный MSync стоит в списке «Поделиться» (share_target в manifest.webmanifest): страница
+  // открывается с ?title=&text=&url=. Показываем окно «Сохранить в MSync»: ссылка, задача или заметка, спейс.
+  function inboxSheet(got) {
+    const e0 = MS.inbox.clean({ v: 1, kind: 'note', ...got }) || { title: got.title || '', text: got.text || '', url: '' };
+    let kind = e0.url ? 'link' : 'note';
+    const sp = MS.inbox.space(), spaces = S.spaces();
+    openSheet(`
+      <h2>Сохранить в MSync</h2>
+      <div class="seg in-kinds" role="radiogroup" aria-label="Что сохранить" id="in-kinds"></div>
+      <div class="fields in-fields">
+        <label>Название<input id="in-title" value="${esc(e0.title)}" maxlength="300" autocomplete="off"></label>
+        <label>Адрес<input id="in-url" value="${esc(e0.url)}" maxlength="2000" inputmode="url" autocomplete="off" spellcheck="false"></label>
+        <label>Текст<textarea id="in-text" rows="4" maxlength="20000">${esc(e0.text)}</textarea></label>
+        <label>Спейс<select id="in-space">${spaces.map((d) => `<option value="${esc(d.id)}" ${sp && d.id === sp.id ? 'selected' : ''}>${esc(d.name)}</option>`).join('')}</select></label>
+      </div>
+      <div class="sheet-foot"><button type="button" class="btn primary" id="in-save">Сохранить</button><span class="grow"></span><button type="button" class="btn" data-close>Отмена</button></div>`,
+    (sh) => {
+      const seg = $('#in-kinds', sh);
+      const paint = () => { seg.innerHTML = MS.inbox.KINDS.map(([k, n]) => `<button type="button" role="radio" data-in-kind="${k}" aria-checked="${k === kind}" class="${k === kind ? 'on' : ''}">${n}</button>`).join(''); };
+      paint();
+      seg.addEventListener('click', (e) => { const b = e.target.closest('[data-in-kind]'); if (!b) return; kind = b.dataset.inKind; paint(); $(`[data-in-kind="${kind}"]`, seg).focus(); });
+      seg.addEventListener('keydown', (e) => {
+        if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
+        e.preventDefault();
+        const ks = MS.inbox.KINDS.map(([k]) => k), i = ks.indexOf(kind);
+        kind = ks[(i + (e.key === 'ArrowRight' ? 1 : ks.length - 1)) % ks.length];
+        paint(); $(`[data-in-kind="${kind}"]`, seg).focus();
+      });
+      $('#in-save', sh).addEventListener('click', () => {
+        const spaceId = $('#in-space', sh).value;
+        const r = MS.inbox.apply({ v: 1, kind, title: $('#in-title', sh).value, url: $('#in-url', sh).value, text: $('#in-text', sh).value }, '', spaceId);
+        if (r.dup) { toast(`Такая ссылка уже есть в «${r.dup.doc.name}»`); return; }
+        if (r.error || !r.item) { toast(kind === 'link' ? 'Для ссылки нужен адрес страницы' : 'Нечего сохранять: пустое название и текст'); return; }
+        closeSheet();
+        MS.cfg.space = r.doc.id; S.saveCfg();
+        query = '';
+        if (kind === 'link') { MS.cfg.collType = MS.links.TYPE_ID; S.saveCfg(); view = 'coll'; } else view = kind === 'task' ? 'tasks' : 'notes';
+        render();
+        toast(`Сохранено в «${r.doc.name}»`);
+      });
+      $('#in-title', sh).focus();
+    });
+  }
+
   // ---------- файлы у задач и заметок (этап 10) ----------
   // Файл шифруется на этом устройстве своим ключом и уходит в выбранное хранилище (GitHub или своё S3).
   // Открыть во вкладке можно только картинки, PDF и текст; остальное скачивается.
@@ -3703,6 +3749,9 @@ import { makeFields } from './fields.js';
           ${gh.token ? '<button type="button" class="btn" id="gh-off">Отключить</button>' : ''}</div>
       </form>
       ${filesSettingsHtml()}
+      <h3>Входящие</h3>
+      <p class="hint">Сюда попадает то, что вы сохраняете расширением MSync для Chrome и кнопкой «Поделиться» на телефоне, когда MSync установлен как приложение. Ссылки идут в «Ссылки», задачи — в первый список, заметки — в «Заметки». Расширение лежит в папке <code>extension</code> кода MSync: в Chrome откройте chrome://extensions, включите «Режим разработчика», нажмите «Загрузить распакованное расширение» и укажите в его настройках репозиторий данных и токен.</p>
+      <label class="in-space-row">Спейс для входящих<select id="inbox-space">${S.spaces().map((d) => `<option value="${esc(d.id)}" ${MS.inbox.space() && MS.inbox.space().id === d.id ? 'selected' : ''}>${esc(d.name)}</option>`).join('')}</select></label>
       <h3>Общие ссылки</h3>
       <p class="hint">Заметки, которыми вы поделились. Просроченные удаляются сами. Ссылки идут через сервер ссылок, если он подключён (файл share.json в репозитории данных), иначе через gist — тогда токену нужно право Gists: Read and write.</p>
       <div id="shares"><button type="button" class="btn" id="shares-load">Показать мои ссылки</button></div>
@@ -3745,6 +3794,7 @@ import { makeFields } from './fields.js';
 
       $('#open-trash', sh).addEventListener('click', () => { closeSheet(); view = 'trash'; query = ''; $('#search').value = ''; render(); });
       bindFilesSettings(sh);
+      $('#inbox-space', sh).addEventListener('change', (e) => { MS.inbox.setSpace(e.target.value); toast(`Входящие — в «${S.doc(e.target.value).name}»`); });
       $('#remind-on', sh).addEventListener('change', async (e) => {
         MS.cfg.remind = e.target.checked; S.saveCfg();
         if (!e.target.checked) return;
@@ -5010,6 +5060,11 @@ import { makeFields } from './fields.js';
       MS.time.refreshMirror();
       showTimer();
       renderSide();
+      if (MS.sync.state.inbox) {
+        const n = MS.sync.state.inbox;
+        MS.sync.state.inbox = 0;
+        toast(`Из входящих: ${n} ${plural(n, 'новая запись', 'новые записи', 'новых записей')} в «${(MS.inbox.space() || {}).name || ''}»`);
+      }
       if (MS.sync.state.status === 'ok') MS.share.cleanupExpired().catch(() => { /* нет права на gists или нет связи: попробуем позже */ });
       const typing = /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement.tagName);
       const conflictChanged = isVault() && shownConflict !== MS.sync.state.vaultConflict;
@@ -5046,6 +5101,10 @@ import { makeFields } from './fields.js';
   bind();
   render();
   showTimer();
+  {
+    const got = MS.inbox.fromQuery(location.search);
+    if (got) { history.replaceState(null, '', location.pathname + location.hash); inboxSheet(got); }
+  }
   MS.sync.now();
   if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
     navigator.serviceWorker.register('sw.js').catch(() => {});
