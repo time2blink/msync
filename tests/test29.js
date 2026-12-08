@@ -97,7 +97,7 @@ const TOKEN = 'ghp_TOKENVALUE123456';
   await A.evaluate(async (p) => { await MS.vaultApi.create(p); }, PASS);
   await A.click('[data-space="vault"]');
   await sleep(200);
-  await A.click('.views [data-view="coll"]');
+  await A.evaluate(() => document.querySelector('.views [data-view="coll"]').click());
   await sleep(250);
   const starts = await A.evaluate(() => [...document.querySelectorAll('.coll-starts [data-act="coll-tpl"]')].map((b) => b.firstChild.textContent.trim()));
   check('в сейфе первые заготовки — логины, почта, токены, серверы', starts.slice(0, 4).join(',') === 'Логины,Почтовые ящики,Токены,Серверы' && starts.length === 9, starts.join(','));
@@ -215,7 +215,7 @@ const TOKEN = 'ghp_TOKENVALUE123456';
     MS.cfg.collType = t.id; MS.store.saveCfg();
     return { id: t.id, exp: t.defs.find((d) => d.label === 'Действует до').expires, kDate: k['Действует до'] };
   }, TOKEN);
-  await A.click('.views [data-view="coll"]');
+  await A.evaluate(() => document.querySelector('.views [data-view="coll"]').click());
   await sleep(250);
   const tkView = await A.evaluate(() => ({
     line: document.querySelector('.coll-exp') ? document.querySelector('.coll-exp').textContent.replace(/\s+/g, ' ').trim() : '',

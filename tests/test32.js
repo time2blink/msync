@@ -67,8 +67,13 @@ const check = (n, ok, x = '') => res.push((ok ? 'PASS  ' : 'FAIL  ') + n + '  ' 
   check('CSV: BOM, «;», запятая в дробях, итог', core.csv.startsWith('\ufeffМесяц;Задачи') && core.csv.includes(`Декабрь ${y};0;0;99,5;0`) && core.csv.includes('Итого;7;135;1600;1'), core.csv.split('\r\n').slice(12, 14).join(' | '));
 
   // ---- Экран.
-  await page.click('.views [data-view="year"]');
+  // «Итоги года» — период «Год» в разделе «Итоги» (этап 15).
+  await page.evaluate(() => document.querySelector('.views [data-view="journal"]').click());
+  await sleep(200);
+  check('«Итоги»: переключатель «7 дней / 30 дней / Год / Всё время»', await page.evaluate(() => [...document.querySelectorAll('.sum-tabs button')].map((b) => b.textContent).join() === '7 дней,30 дней,Год,Всё время'));
+  await page.click('[data-act="open-year"]');
   await sleep(300);
+  check('«Год» открывает итоги года, в меню выделены «Итоги»', await page.evaluate(() => !!document.querySelector('.yr-tiles') && document.querySelector('.views .view.on').dataset.view === 'journal' && document.querySelector('[data-act="open-year"]').classList.contains('on')));
   const v0 = await page.evaluate(() => ({ y: document.querySelector('.yr-y').textContent, next: document.querySelector('[data-act="yr-year"][data-to]:last-of-type').disabled, tiles: [...document.querySelectorAll('.yr-tile')].map((t) => t.querySelector('.yr-tl').textContent + '=' + t.querySelector('.yr-tv').textContent + '|' + t.querySelector('.yr-td').textContent.trim()) }));
   check('экран открыт на текущем году, «вперёд» выключено', v0.y === String(Y) && v0.next === true, JSON.stringify(v0));
   check('плитка задач: 2 и падение к прошлому году', v0.tiles[0] === `Задач сделано=2|↓ 71% к ${y}`, v0.tiles[0]);
@@ -148,7 +153,7 @@ const check = (n, ok, x = '') => res.push((ok ? 'PASS  ' : 'FAIL  ') + n + '  ' 
   await page.evaluate(() => document.querySelector('[data-act="more-views"]').click());
   await sleep(250);
   const more = await page.evaluate(() => [...document.querySelectorAll('.ctx button, .ctx [role="menuitem"]')].map((b) => b.textContent.trim()));
-  check('на телефоне — в «Ещё»', more.some((x) => /Итоги года/.test(x)), JSON.stringify(more));
+  check('на телефоне — «Итоги» в «Ещё»', more.some((x) => /^Итоги$/.test(x)) && !more.some((x) => /Итоги года|Сделано/.test(x)), JSON.stringify(more));
 
   check('ошибок в консоли нет', errs.length === 0, errs.join(' ; '));
   console.log(res.join('\n'));

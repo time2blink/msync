@@ -158,6 +158,7 @@ const remoteJson = (p) => JSON.parse(Buffer.from(repo.get(p).content, 'base64').
     del: document.querySelectorAll('[data-tpl-del]').length,
   }));
   check('в настройках есть «Место» и кнопка размеров GitHub', ui.meter && ui.btn, JSON.stringify(ui));
+  await A.click('[data-set-tab="data"]');
   await A.click('#gh-sizes');
   await sleep(600);
   check('размеры файлов показаны в окне', await A.evaluate(() => /settings\.json/.test(document.querySelector('#gh-size-list').textContent)));

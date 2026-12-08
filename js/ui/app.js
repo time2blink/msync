@@ -136,11 +136,15 @@ import { makeFields } from './fields.js';
     ['money', 'Расходы', 'wallet'],
     ['tags', 'Теги', 'tag'],
     ['calendar', 'Календарь', 'cal'],
-    ['journal', 'Сделано', 'done'],
-    ['year', 'Итоги года', 'chart'],
+    ['journal', 'Итоги', 'chart'],
     ['trash', 'Корзина', 'trash'],
   ];
+  // «Итоги года» (view 'year') — не отдельный пункт меню, а период «Год» в разделе «Итоги» (journal).
+  // Под «Ещё»: на телефоне — меню над нижней панелью, на ноутбуке — сворачиваемая группа в боковой панели.
   const MORE_VIEWS = ['coll', 'money', 'tags', 'journal', 'year', 'trash'];
+  const menuView = () => (view === 'year' ? 'journal' : view);
+  // Боковая панель колонкой (широкий экран): «Ещё» раскрывает группу на месте, а не меню.
+  const sideCol = () => matchMedia('(min-width: 1100px)').matches;
   // Вид списка: отметка кружком (по умолчанию), номер или маркер. Хранится в записи списка (поле style).
   const LIST_STYLES = [['', 'Чек-лист'], ['num', 'Нумерованный'], ['bullet', 'Маркеры']];
   // Плотность задач: на этом устройстве (cfg.density), у отдельного списка — своя (поле density списка).
@@ -180,11 +184,16 @@ import { makeFields } from './fields.js';
         </button>`) + `
         <button class="space add-space" data-act="new-space">${icon('plus', 16)}<span class="space-name">Новый спейс</span></button>`;
 
-    $('#views').innerHTML = shownViews().map(([id, name, ic]) =>
-      `<button class="view ${view === id && !query ? 'on' : ''}" data-view="${id}">${icon(ic)}<span>${name}</span></button>`).join('') +
-      // Телефон: в нижнем меню помещаются пять разделов, «Теги» и «Сделано» — под кнопкой «Ещё».
-      (shownViews().some(([id]) => MORE_VIEWS.includes(id))
-        ? `<button class="view view-more ${MORE_VIEWS.includes(view) && !query ? 'on' : ''}" data-act="more-views" aria-haspopup="menu">${icon('dots')}<span>Ещё</span></button>` : '');
+    // Сначала главные разделы, потом «Ещё» и разделы под ним. На телефоне те, что под «Ещё», скрыты стилями
+    // (открываются меню), на ноутбуке группа раскрывается на месте; раздел, где вы сейчас, виден всегда.
+    const vBtn = ([id, name, ic]) => `<button class="view ${MORE_VIEWS.includes(id) ? 'is-more' : ''} ${menuView() === id && !query ? 'on' : ''}" data-view="${id}">${icon(ic)}<span>${name}</span></button>`;
+    const mainV = shownViews().filter(([id]) => !MORE_VIEWS.includes(id)), moreV = shownViews().filter(([id]) => MORE_VIEWS.includes(id));
+    const moreOn = MORE_VIEWS.includes(view) && !query && !sideCol();
+    $('#views').classList.toggle('more-open', !!MS.cfg.sideMore);
+    $('#views').innerHTML = mainV.map(vBtn).join('') +
+      (moreV.length
+        ? `<button class="view view-more ${moreOn ? 'on' : ''}" data-act="more-views" aria-haspopup="menu" aria-expanded="${!!MS.cfg.sideMore}">${icon('dots')}<span>Ещё</span><span class="vm-chev">${icon('down', 14)}</span></button>` : '') +
+      moreV.map(vBtn).join('');
 
     // Быстрый доступ: закреплённое по всем работам.
     const quick = F().pinnedEverywhere();
@@ -446,7 +455,7 @@ import { makeFields } from './fields.js';
       // Повторяющаяся задача создаёт следующую; отмена убирает и её.
       const next = F().completeTask(doc, t);
       render();
-      toast('Перенесено в «Сделано».' + doneHint(doc, t), () => {
+      toast('Перенесено в «Итоги».' + doneHint(doc, t), () => {
         if (next) S.remove(doc, next.id);
         t.done = false; t.doneAt = 0; t.status = 'todo'; S.put(doc, t); render();
       });
@@ -519,7 +528,7 @@ import { makeFields } from './fields.js';
       const t = doc && doc.items[card.dataset.id];
       if (!t) { render(); return; }
       if (F().statusOf(t, F().boardCols(doc)) !== to) {
-        if (to === 'done') { F().completeTask(doc, t); toast('Готово. Завтра задача уйдёт с доски в «Сделано»'); }
+        if (to === 'done') { F().completeTask(doc, t); toast('Готово. Завтра задача уйдёт с доски в «Итоги»'); }
         else F().setStatus(doc, t, to);
       }
       if (to !== 'done') ids.forEach((id, n) => { const x = doc.items[id]; if (x && x.boardOrder !== n + 1) { x.boardOrder = n + 1; S.put(doc, x); } });
@@ -915,14 +924,15 @@ import { makeFields } from './fields.js';
         .sort((a, b) => (isDone ? (b.doneAt || 0) - (a.doneAt || 0) : bo(a) - bo(b)));
       const over = c.limit > 0 && rows.length > c.limit;
       const head = isDone && c.name === 'Готово' ? 'Готово сегодня' : c.name;
-      return `<section class="col ${over ? 'over' : ''}" data-status="${esc(c.id)}"${c.color ? ` style="--cc:${c.color}"` : ''}><header class="list-head">${c.color ? '<span class="col-dot" aria-hidden="true"></span>' : ''}<h3${isDone ? ' title="Выполненные сегодня. Остальные — в «Сделано»"' : ''}>${esc(head)}</h3><span class="count">${rows.length}${c.limit ? `<span class="lim" title="Лимит колонки">/${c.limit}</span>` : ''}</span></header>
+      return `<section class="col ${over ? 'over' : ''}" data-status="${esc(c.id)}"${c.color ? ` style="--cc:${c.color}"` : ''}><header class="list-head">${c.color ? '<span class="col-dot" aria-hidden="true"></span>' : ''}<h3${isDone ? ' title="Выполненные сегодня. Остальные — в «Итогах»"' : ''}>${esc(head)}</h3><span class="count">${rows.length}${c.limit ? `<span class="lim" title="Лимит колонки">/${c.limit}</span>` : ''}</span></header>
         ${over ? `<p class="wip-note">${c.kind === 'doing' ? `Больше ${c.limit} в работе — закончи начатое` : `Больше ${c.limit} в колонке`}</p>` : ''}
         <ul class="cards">${rows.map((t) => `
           <li class="card" data-id="${esc(t.id)}">
             <button class="t-body" data-act="open">${esc(t.title)}</button>
+            ${cols.length > 1 ? `<button type="button" class="card-move" data-act="move-menu" aria-haspopup="menu" aria-label="Перенести в другую колонку" title="Перенести в другую колонку">${icon('right', 15)}</button>` : ''}
             ${cardMeta(t)}
             ${mover(i)}
-          </li>`).join('')}</ul>${isDone && olderDone ? `<button type="button" class="board-more" data-act="open-journal">Ещё ${olderDone} в «Сделано»</button>` : ''}</section>`;
+          </li>`).join('')}</ul>${isDone && olderDone ? `<button type="button" class="board-more" data-act="open-journal">Ещё ${olderDone} в «Итогах»</button>` : ''}</section>`;
     }).join('')}</div>`;
   }
 
@@ -1762,10 +1772,11 @@ import { makeFields } from './fields.js';
         <div class="cur-chips">${SETUP_CUR.map((c) => `<button type="button" class="chip-btn" data-act="money-base" data-code="${c}"><b>${esc(M.symbolOf(c))}</b> ${esc(M.nameOf(c))}</button>`).join('')}<button type="button" class="chip-btn" data-act="money-cur">Другая…</button></div>
       </section>` : '';
     const head = `<form class="money-add" data-money-add autocomplete="off">
-        <label class="money-input">${icon('wallet', 18)}<input name="q" placeholder="-500 кофе #еда" aria-label="Расход или доход: сумма, на что, #категория" enterkeyhint="done" maxlength="300"></label>
+        <label class="money-input">${icon('wallet', 18)}<input name="q" placeholder="-500 кофе #еда" aria-label="Расход или доход: сумма, на что, #категория" aria-describedby="money-tip" enterkeyhint="done" maxlength="300"></label>
         <button class="btn primary">Записать</button>
+        ${items.length ? `<p class="money-pop" id="money-tip">-500 кофе #еда — расход, +1000 $ зарплата — доход. Валюта: €, грн, лей или код (USD), курс: @17,85. Дата: «вчера» или 05.12.</p>` : ''}
       </form>
-      <p class="hint money-tip">-500 кофе #еда — расход, +1000 $ зарплата — доход. Валюта: €, грн, лей или код (USD), курс: @17,85. Дата: «вчера» или 05.12.</p>
+      ${items.length ? '' : `<p class="hint money-tip" id="money-tip">-500 кофе #еда — расход, +1000 $ зарплата — доход. Валюта: €, грн, лей или код (USD), курс: @17,85. Дата: «вчера» или 05.12.</p>`}
       ${setup}
       <div class="money-bar">
         <div class="month-nav">
@@ -2343,6 +2354,13 @@ import { makeFields } from './fields.js';
     return g;
   }
   const PERIODS = [['week', '7 дней'], ['month', '30 дней'], ['all', 'Всё время']];
+  // Переключатель раздела «Итоги»: «7 дней», «30 дней», «Всё время» — сделанное по дням (journal), «Год» — итоги года (year).
+  const sumTabs = () => {
+    const btn = (on, attrs, n) => `<button type="button" class="${on ? 'on' : ''}" ${attrs} aria-pressed="${on}">${n}</button>`;
+    const p = PERIODS.map(([id, n]) => btn(view !== 'year' && period === id, `data-period="${id}"`, n));
+    p.splice(2, 0, btn(view === 'year', 'data-act="open-year"', 'Год'));
+    return `<div class="seg sum-tabs" role="group" aria-label="Период итогов">${p.join('')}</div>`;
+  };
 
   function journalView(doc) {
     const tasks = doneTasks(doc);
@@ -2368,15 +2386,15 @@ import { makeFields } from './fields.js';
           </button></li>`).join('')}</ul></details>` : ''}
       </section>`;
     return `
-      ${timeHtml}
       <div class="row-actions">
-        <div class="seg" role="tablist">${PERIODS.map(([id, n]) => `<button class="${period === id ? 'on' : ''}" data-period="${id}">${n}</button>`).join('')}</div>
+        ${sumTabs()}
         ${filters}
         <span class="report-btns">
           <button class="btn" data-act="copy-report" ${tasks.length ? '' : 'disabled'}>${icon('copy', 16)} Скопировать отчёт</button>
           <button class="btn" data-act="save-report" ${tasks.length ? '' : 'disabled'}>Скачать .md</button>
         </span>
       </div>
+      ${timeHtml}
       ${tasks.length ? [...groupByDay(tasks)].map(([day, items]) => `
         <section class="list">
           <header class="list-head"><h3>${longDay(parseD(day))}</h3><span class="count">${items.length}</span></header>
@@ -2854,7 +2872,8 @@ import { makeFields } from './fields.js';
         </div>
         ${yrSpaces(r, showTime, showMoney)}
         ${yrTable(r, showTime, showMoney)}`;
-    return `<div class="yr${dark ? ' on-dark' : ''}">
+    return `<div class="row-actions">${sumTabs()}</div>
+      <div class="yr${dark ? ' on-dark' : ''}">
         <div class="row-actions yr-bar">
           <div class="yr-years" role="group" aria-label="Год">
             <button type="button" class="icon-btn" data-act="yr-year" data-to="${yrYear - 1}" ${yrYear <= minY ? 'disabled' : ''} aria-label="${yrYear - 1} год">${icon('left', 18)}</button>
@@ -3315,7 +3334,7 @@ import { makeFields } from './fields.js';
       </li>`).join('');
     openSheet(`
       <textarea class="sheet-title" id="ts-title" rows="1" aria-label="Название задачи">${esc(t.title)}</textarea>
-      <div class="fields">
+      <div class="fields ts-fields">
         <label>Срок<input type="date" id="ts-due" value="${esc(t.due || '')}"></label>
         <label>Время<input type="time" id="ts-time" value="${esc(t.time || '')}"></label>
         <label>Список<select id="ts-list">${lists.map((l) => `<option value="${esc(l.id)}" ${l.id === t.listId ? 'selected' : ''}>${esc(l.name)}</option>`).join('')}</select></label>
@@ -3338,6 +3357,7 @@ import { makeFields } from './fields.js';
         <button class="btn danger" id="ts-del">${icon('trash', 16)} Удалить задачу</button>
 
         ${t.done ? '' : `<button class="btn ${t.plan ? 'on' : ''}" id="ts-plan" aria-pressed="${!!t.plan}">${t.plan ? 'В плане дня' : 'На сегодня'}</button>`}
+        <button class="btn ${t.pinned ? 'on' : ''}" id="ts-pin" aria-pressed="${!!t.pinned}">${t.pinned ? 'Открепить' : 'Закрепить'}</button>
         <span class="grow"></span>
         <button class="btn primary" data-close>Готово</button>
       </div>
@@ -3381,6 +3401,13 @@ import { makeFields } from './fields.js';
       bindFields($('#ts-tf', sh), () => t, save);
       const tmv = $('#ts-move-go', sh);
       if (tmv) tmv.addEventListener('click', () => { if (moveTasksTo([t.id], $('#ts-move', sh).value)) closeSheet(); });
+      const pinBtn = $('#ts-pin', sh);
+      pinBtn.addEventListener('click', () => {
+        pinTask(cur(), id);
+        const on = !!(cur().items[id] || t).pinned;
+        pinBtn.classList.toggle('on', on); pinBtn.setAttribute('aria-pressed', String(on));
+        pinBtn.textContent = on ? 'Открепить' : 'Закрепить';
+      });
       const planBtn = $('#ts-plan', sh);
       if (planBtn) planBtn.addEventListener('click', () => {
         F().togglePlan(cur(), t, today());
@@ -3968,10 +3995,16 @@ import { makeFields } from './fields.js';
       ${groups.map(([g, rows]) => `<h3>${g}</h3><dl class="keys">${rows.map(([k, d]) => `<dt>${k}</dt><dd>${d}</dd>`).join('')}</dl>`).join('')}`);
   }
 
-  function settingsSheet() {
+  // Настройки по вкладкам: открывается та, что была открыта в прошлый раз (до перезагрузки страницы).
+  const SET_TABS = [['view', 'Вид'], ['sync', 'Синхронизация'], ['data', 'Данные и копии'], ['more', 'Дополнительно']];
+  let setTab = 'view';
+  function settingsSheet(tab) {
+    if (tab && SET_TABS.some(([id]) => id === tab)) setTab = tab;
     const gh = MS.cfg.gh || {};
     openSheet(`
       <h2>Настройки</h2>
+      <div class="seg set-tabs" role="tablist" aria-label="Разделы настроек">${SET_TABS.map(([id, n]) => `<button type="button" class="${setTab === id ? 'on' : ''}" role="tab" id="stt-${id}" aria-controls="stp-${id}" aria-selected="${setTab === id}" tabindex="${setTab === id ? 0 : -1}" data-set-tab="${id}">${n}</button>`).join('')}</div>
+      <section class="set-pane" role="tabpanel" id="stp-view" aria-labelledby="stt-view" ${setTab === 'view' ? '' : 'hidden'}>
       <h3>Оформление</h3>
       <div class="theme-grid" id="theme-grid" role="group" aria-label="Тема оформления">
         ${THEMES.map(([id, n, c]) => `<button type="button" class="theme-card ${readTheme() === id ? 'on' : ''}" data-theme-set="${id}" aria-pressed="${readTheme() === id}" style="--pb:${c[0]};--ps:${c[1]};--pt:${c[2]};--pa:${c[3]}"><span class="theme-prev"><i></i><b></b></span><span class="theme-name">${n}</span></button>`).join('')}
@@ -3985,11 +4018,6 @@ import { makeFields } from './fields.js';
       <div class="seg size-seg" id="dens-seg" role="group" aria-label="Плотность задач">
         ${DENSITIES.map(([id, n]) => `<button type="button" class="${density() === id ? 'on' : ''}" data-dens-set="${id}" aria-pressed="${density() === id}">${n}</button>`).join('')}
       </div>
-      <h3>Учёт времени</h3>
-      <p class="hint">По работе — таймер на весь спейс, кнопка внизу боковой панели. По задачам — ещё кнопка ▶ у каждой задачи: время копится на задаче и видно в списке. Таймер один на все устройства: идущий видно и можно остановить на другом.</p>
-      <div class="seg size-seg" id="tm-seg" role="group" aria-label="Учёт времени">
-        ${[['', 'По работе'], ['task', 'По задачам']].map(([id, n]) => `<button type="button" class="${(timeMode() ? 'task' : '') === id ? 'on' : ''}" data-tm-set="${id}" aria-pressed="${(timeMode() ? 'task' : '') === id}">${n}</button>`).join('')}
-      </div>
       <h3>Разделы</h3>
       <p class="hint">Снимите отметку с того, чем не пользуетесь на этом устройстве: раздел пропадёт из меню и палитры. Данные остаются, раздел можно вернуть.</p>
       <div class="check-grid" id="hide-views">
@@ -4000,9 +4028,8 @@ import { makeFields } from './fields.js';
       <div class="seg size-seg" id="plates-seg" role="group" aria-label="Картинки разделов">
         ${PLATES.map(([id, n]) => `<button type="button" class="${readPlates() === id ? 'on' : ''}" data-plates-set="${id}" aria-pressed="${readPlates() === id}">${n}</button>`).join('')}
       </div>
-      <h3>Напоминания</h3>
-      <p class="hint">Уведомление в момент срока у задач, где указано время. Работает, пока MSync открыт — вкладкой или приложением. Задачи сейфа не напоминаются: их текст попал бы в системное уведомление.</p>
-      <label class="check-row"><input type="checkbox" id="remind-on" ${MS.cfg.remind ? 'checked' : ''}> Напоминать о задачах со временем</label>
+      </section>
+      <section class="set-pane" role="tabpanel" id="stp-sync" aria-labelledby="stt-sync" ${setTab === 'sync' ? '' : 'hidden'}>
       <h3>Синхронизация через GitHub</h3>
       <p class="hint">Нужен приватный репозиторий и токен fine-grained с доступом только к нему (право Contents: Read and write). Токен хранится в этом браузере.</p>
       <form id="gh-form">
@@ -4019,8 +4046,10 @@ import { makeFields } from './fields.js';
       <h3>Общие ссылки</h3>
       <p class="hint">Заметки, которыми вы поделились. Просроченные удаляются сами. Ссылки идут через сервер ссылок, если он подключён (файл share.json в репозитории данных), иначе через gist — тогда токену нужно право Gists: Read and write.</p>
       <div id="shares"><button type="button" class="btn" id="shares-load">Показать мои ссылки</button></div>
+      </section>
+      <section class="set-pane" role="tabpanel" id="stp-data" aria-labelledby="stt-data" ${setTab === 'data' ? '' : 'hidden'}>
       <h3>Корзина</h3>
-      <p class="hint">Удалённые задачи и заметки текущего спейса можно вернуть в течение ${F().TRASH_DAYS} дней — раздел «Корзина» под «Сделано».</p>
+      <p class="hint">Удалённые задачи и заметки текущего спейса можно вернуть в течение ${F().TRASH_DAYS} дней — раздел «Корзина» в меню под «Ещё».</p>
       <div class="sheet-foot"><button type="button" class="btn" id="open-trash">Открыть корзину</button></div>
       <h3>Резервная копия</h3>
       <p class="hint">Файл со всеми спейсами. Сейф попадает в него зашифрованным.</p>
@@ -4036,6 +4065,21 @@ import { makeFields } from './fields.js';
       <div id="usage">${usageHtml()}</div>
       ${MS.sync.configured() ? `<div class="sheet-foot"><button type="button" class="btn" id="gh-sizes">Размер файлов на GitHub</button></div>
       <div id="gh-size-list"></div>` : ''}
+      <h3>Экспорт работы</h3>
+      <p class="hint">Текущая работа в файл .md: задачи по спискам и заметки. В CSV для Excel и Google Таблиц: все задачи текущей работы, время — по всем работам.</p>
+      <div class="sheet-foot"><button class="btn" id="md-space">Скачать работу в .md</button>
+        <button class="btn" id="csv-tasks">Задачи в CSV</button>
+        <button class="btn" id="csv-time">Время в CSV</button></div>
+      </section>
+      <section class="set-pane" role="tabpanel" id="stp-more" aria-labelledby="stt-more" ${setTab === 'more' ? '' : 'hidden'}>
+      <h3>Учёт времени</h3>
+      <p class="hint">По работе — таймер на весь спейс, кнопка внизу боковой панели. По задачам — ещё кнопка ▶ у каждой задачи: время копится на задаче и видно в списке. Таймер один на все устройства: идущий видно и можно остановить на другом.</p>
+      <div class="seg size-seg" id="tm-seg" role="group" aria-label="Учёт времени">
+        ${[['', 'По работе'], ['task', 'По задачам']].map(([id, n]) => `<button type="button" class="${(timeMode() ? 'task' : '') === id ? 'on' : ''}" data-tm-set="${id}" aria-pressed="${(timeMode() ? 'task' : '') === id}">${n}</button>`).join('')}
+      </div>
+      <h3>Напоминания</h3>
+      <p class="hint">Уведомление в момент срока у задач, где указано время. Работает, пока MSync открыт — вкладкой или приложением. Задачи сейфа не напоминаются: их текст попал бы в системное уведомление.</p>
+      <label class="check-row"><input type="checkbox" id="remind-on" ${MS.cfg.remind ? 'checked' : ''}> Напоминать о задачах со временем</label>
       <h3>Шаблоны списков</h3>
       <p class="hint">Шаблон создаёт список с задачами одним нажатием. Одна строка — одна задача. Шаблоны общие для всех устройств.</p>
       <form id="tpl-form">
@@ -4048,14 +4092,27 @@ import { makeFields } from './fields.js';
       <p class="hint">Типы задач, заметок и записей со своими полями: текст, число, деньги, дата, выбор, оценка и другие. Общие для всех спейсов и устройств. Записи — в разделе «Коллекции».</p>
       <div id="ty-rows">${typeRows()}</div>
       <div class="sheet-foot"><button type="button" class="btn" id="ty-new">${icon('plus', 16)} Новый тип</button></div>
-      <h3>Экспорт работы</h3>
-      <p class="hint">Текущая работа в файл .md: задачи по спискам и заметки. В CSV для Excel и Google Таблиц: все задачи текущей работы, время — по всем работам.</p>
-      <div class="sheet-foot"><button class="btn" id="md-space">Скачать работу в .md</button>
-        <button class="btn" id="csv-tasks">Задачи в CSV</button>
-        <button class="btn" id="csv-time">Время в CSV</button></div>`,
+      </section>`,
     (sh) => {
-
-
+      const tabs = $('.set-tabs', sh);
+      const showTab = (id, focus) => {
+        setTab = id;
+        $$('[data-set-tab]', tabs).forEach((b) => {
+          const on = b.dataset.setTab === id;
+          b.setAttribute('aria-selected', String(on)); b.tabIndex = on ? 0 : -1; b.classList.toggle('on', on);
+          if (on && focus) b.focus();
+        });
+        $$('.set-pane', sh).forEach((p) => { p.hidden = p.id !== 'stp-' + id; });
+        sh.scrollTop = 0;
+      };
+      tabs.addEventListener('click', (e) => { const b = e.target.closest('[data-set-tab]'); if (b) showTab(b.dataset.setTab); });
+      tabs.addEventListener('keydown', (e) => {
+        const ids = SET_TABS.map(([id]) => id), i = ids.indexOf(setTab);
+        const to = { ArrowRight: i + 1, ArrowLeft: i - 1, Home: 0, End: ids.length - 1 }[e.key];
+        if (to === undefined) return;
+        e.preventDefault();
+        showTab(ids[(to + ids.length) % ids.length], true);
+      });
       $('#open-trash', sh).addEventListener('click', () => { closeSheet(); view = 'trash'; query = ''; $('#search').value = ''; render(); });
       bindFilesSettings(sh);
       bindSharedSettings(sh);
@@ -4773,12 +4830,17 @@ import { makeFields } from './fields.js';
       const act = e.target.closest('[data-act]');
       if (!act) return;
       if (act.dataset.act === 'new-space') spaceSheet();
+      if (act.dataset.act === 'more-views' && sideCol()) {
+        MS.cfg.sideMore = !MS.cfg.sideMore; S.saveCfg(); renderSide();
+        const b = $('#views [data-act="more-views"]'); if (b) b.focus();
+        return;
+      }
       if (act.dataset.act === 'more-views') {
         const r = act.getBoundingClientRect();
         openCtx(r.left, r.top - 8, shownViews().filter(([id]) => MORE_VIEWS.includes(id))
           .map(([id, name]) => [name, () => { if (noteWide()) setNoteWide(false); view = id; query = ''; $('#search').value = ''; render(); }]), act);
       }
-      if (act.dataset.act === 'sync') { if (MS.sync.configured()) MS.sync.now(); else settingsSheet(); }
+      if (act.dataset.act === 'sync') { if (MS.sync.configured()) MS.sync.now(); else settingsSheet('sync'); }
       if (act.dataset.act === 'settings') settingsSheet();
       if (act.dataset.act === 'lock') lockVault();
       if (act.dataset.act === 'vault-overwrite') {
@@ -4810,7 +4872,7 @@ import { makeFields } from './fields.js';
         return;
       }
       const per = e.target.closest('[data-period]');
-      if (per) { period = per.dataset.period; renderMain(); return; }
+      if (per) { period = per.dataset.period; if (view === 'year') view = 'journal'; renderMain(); return; }
       const ld = e.target.closest('.list-date');
       if (ld) {
         const i = $('input', ld);
@@ -4964,7 +5026,7 @@ import { makeFields } from './fields.js';
           const r = act.getBoundingClientRect();
           openCtx(r.left, r.bottom + 4, cols.map((c) => [(c.id === here ? '✓ ' : '') + c.name, () => {
             if (c.id === here) return;
-            if (c.id === 'done') { F().completeTask(doc, t); toast('Готово. Завтра задача уйдёт с доски в «Сделано»'); }
+            if (c.id === 'done') { F().completeTask(doc, t); toast('Готово. Завтра задача уйдёт с доски в «Итоги»'); }
             else F().setStatus(doc, t, c.id);
             render();
           }]), act);
@@ -4974,11 +5036,12 @@ import { makeFields } from './fields.js';
           if (!act.dataset.to) return;
           const t = doc.items[li.dataset.id];
           // В «Готово» — как отметить выполненной: у повторяющейся задачи появляется следующая.
-          if (act.dataset.to === 'done') { F().completeTask(doc, t); render(); toast('Готово. Завтра задача уйдёт с доски в «Сделано»'); }
+          if (act.dataset.to === 'done') { F().completeTask(doc, t); render(); toast('Готово. Завтра задача уйдёт с доски в «Итоги»'); }
           else { F().setStatus(doc, t, act.dataset.to); render(); }
           return;
         }
         if (a === 'open-journal') { view = 'journal'; render(); return; }
+        if (a === 'open-year') { view = 'year'; renderMain(); return; }
         if (a === 'yr-year') {
           const back = +act.dataset.to < yrYear;
           yrYear = +act.dataset.to; renderMain();

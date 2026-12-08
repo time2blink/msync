@@ -151,7 +151,7 @@ const check = (n, ok, x = '') => res.push((ok ? 'PASS  ' : 'FAIL  ') + n + '  ' 
   await sleep(350);
   const boxes = await page.evaluate(() => [...document.querySelectorAll('[data-hide]')].map((x) => x.dataset.hide));
   check('флажки разделов (без «Задач»)', !boxes.includes('tasks') && boxes.includes('board') && boxes.includes('vault') && boxes.includes('timer'), JSON.stringify(boxes));
-  for (const id of ['board', 'coll', 'money', 'trash', 'tags', 'journal', 'year', 'vault', 'timer']) await page.click(`[data-hide="${id}"]`);
+  for (const id of ['board', 'coll', 'money', 'trash', 'tags', 'journal', 'vault', 'timer']) await page.click(`[data-hide="${id}"]`);
   await sleep(150);
   await page.keyboard.press('Escape');
   await sleep(350);
@@ -185,6 +185,7 @@ const check = (n, ok, x = '') => res.push((ok ? 'PASS  ' : 'FAIL  ') + n + '  ' 
   });
   await page.click('[data-act="settings"]');
   await sleep(350);
+  await page.click('[data-set-tab="data"]');
   await page.click('#csv-tasks');
   await page.click('#csv-time');
   await sleep(150);

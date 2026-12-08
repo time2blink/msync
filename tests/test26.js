@@ -79,6 +79,7 @@ async function fakeGithub(page) {
   // ---- Настройки → «Учёт времени»: по задачам.
   await A.click('[data-act="settings"]');
   await sleep(350);
+  await A.click('[data-set-tab="more"]');
   await A.click('[data-tm-set="task"]');
   await sleep(150);
   await A.keyboard.press('Escape');

@@ -92,7 +92,7 @@ async function fakeGithub(page) {
 
   // ---- Экран «Расходы»: пустой, затем первый расход строкой.
   check('раздел «Расходы» в меню', await A.evaluate(() => !!document.querySelector('.views [data-view="money"]')));
-  await A.click('.views [data-view="money"]');
+  await A.evaluate(() => document.querySelector('.views [data-view="money"]').click());
   await sleep(250);
   check('пустой экран с подсказкой', /Записей пока нет/.test(await text('.money-list')) && await A.evaluate(() => !MS.schema.typeById('ty-expense')));
   const T = await A.evaluate(() => {
@@ -163,7 +163,7 @@ async function fakeGithub(page) {
   check('обычный текст остаётся задачей', quick.tasks.length === before + 1 && quick.tasks.includes('купить хлеб'));
 
   // ---- Подписка: окно, списания с прошлых месяцев, без повторов.
-  await A.click('.views [data-view="money"]');
+  await A.evaluate(() => document.querySelector('.views [data-view="money"]').click());
   await sleep(200);
   await A.click('[data-act="sub-add"]');
   await sleep(350);
@@ -242,7 +242,7 @@ async function fakeGithub(page) {
     return { broken, fixed: X.typeById('ty-expense').defs.map((d) => d.key + ':' + d.kind).sort().join(',') };
   });
   check('ensureType возвращает сумму и дату', lock.fixed === 'amount:money,cat:select,date:date', JSON.stringify(lock));
-  await A.click('.views [data-view="coll"]');
+  await A.evaluate(() => document.querySelector('.views [data-view="coll"]').click());
   await sleep(200);
   await A.evaluate(() => [...document.querySelectorAll('.coll-tab')].find((b) => /Расходы/.test(b.textContent)).click());
   await sleep(200);

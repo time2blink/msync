@@ -81,7 +81,7 @@ const repoText = (r) => [...repos[r].values()].map((f) => Buffer.from(f.content,
     return page;
   };
   const sync = (p) => p.evaluate(async () => { await MS.sync.now(); return MS.sync.state.status + (MS.sync.state.error ? ': ' + MS.sync.state.error : ''); });
-  const openSettings = async (p) => { await p.click('[data-act="settings"]'); await sleep(300); };
+  const openSettings = async (p) => { await p.click('[data-act="settings"]'); await sleep(300); await p.click('[data-set-tab="sync"]'); };
   const closeSheet = async (p) => { await p.evaluate(() => { const b = document.querySelector('#sheet [data-close]'); if (b && document.body.classList.contains('sheet-open')) b.click(); }); await sleep(250); };
   const sharedId = () => { const f = [...repos['team/proj'].keys()].find((k) => /^spaces\/.+\.json$/.test(k)); return f ? f.slice(7, -5) : ''; };
 
