@@ -5,7 +5,7 @@ compatibility_date = "2026-11-01"
 workers_dev = true
 
 [vars]
-ALLOWED_ORIGINS = "https://time2blink.github.io"
+ALLOWED_ORIGINS = "https://msync.itqc.net,https://time2blink.github.io"
 
 [[d1_databases]]
 binding = "DB"
